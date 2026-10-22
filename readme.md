@@ -1,20 +1,117 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# FDPG Webapp
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+Vue 3 + TypeScript single-page application for the FDPG portal (Antragsportal), built with Vite and
+Element Plus, authenticated against Keycloak and talking to the FDPG API.
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+The repository produces **two** applications from one codebase:
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+- the **standard application**, the portal users work in, and
+- the **print application**, a stripped-down build of the same components that the PDF service
+  loads in headless Chromium to render proposal PDFs.
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## Prerequisites
+
+- Node.js 22 or newer (`.nvmrc` pins `22`, `package.json` requires `>=22`).
+- Yarn.
+- A reachable FDPG API and Keycloak. Point the app at a deployed environment, or at services you
+  run locally, through the `VITE_*` variables described under Configuration.
+
+### A note on the package manager
+
+Both `yarn.lock` and `package-lock.json` are committed. Every pipeline in the repository uses
+Yarn: the GitHub Actions workflows run `yarn install` with `cache: yarn`, and both Jenkinsfiles run
+`corepack enable` followed by `yarn install`. The commands below therefore use Yarn.
+
+The second lockfile is a pre-existing maintenance issue. Two lockfiles can drift apart and resolve
+the same dependency ranges to different versions, so a local `npm install` may not reproduce what
+CI builds. This README does not resolve it; neither lockfile has been changed.
+
+## Installation
+
+```bash
+yarn install
+```
+
+## Development
+
+```bash
+yarn dev        # standard application on http://localhost:8080
+yarn dev:print  # print application on http://localhost:8081
+```
+
+`yarn dev` runs Vite with `vite.config.app.ts` and the entry point `index.html`. `yarn dev:print`
+runs it with `vite.config.print.ts` against `src/print-module`.
+
+Both run in Vite's default mode, `development`, so they load `.env` and `.env.local`, plus
+`.env.development` and `.env.development.local` if those exist. `.env.dev` is **not** one of them:
+it is read only when you pass `--mode dev` explicitly.
+
+## Configuration
+
+Settings come from Vite env files. `.env` holds the committed defaults; `.env.dev`, `.env.prelive`,
+`.env.prod` and `.env.ed.dev` are selected with `--mode`. `.env.local` is gitignored and is the
+place for local overrides.
+
+- `VITE_BASE_PATH` - base path the app is served under.
+- `VITE_API_SERVER` - FDPG API base URL, including the `/api/v1` prefix.
+- `VITE_KEYCLOAK_BASE_URL` - Keycloak origin. The auth plugin appends
+  `/auth/realms/<realm>` itself, so give the origin only.
+- `VITE_KEYCLOAK_REALM` - realm name.
+- `VITE_KEYCLOAK_CLIENT_ID` - public client id used by the webapp.
+- `VITE_FEASIBILITY_HOST` - feasibility portal the dashboard links out to.
+
+## Translations
+
+```bash
+yarn i18n:build
+```
+
+This regenerates the locale JSON files under `src/locales/` from the shared translation
+spreadsheet, formats them with Prettier and applies the auto-fix pass. **It requires network
+access.**
+
+`i18n:build` is wired as `prebuild`, so it runs automatically before `yarn build`. It does _not_
+run before `yarn build:print`, because npm and Yarn match pre-hooks by exact script name and there
+is no `prebuild:print`. Run it by hand if a print build needs refreshed translations.
+
+## Build
+
+```bash
+yarn build --mode dev          # standard application -> dist/
+yarn build:print --mode prod   # print application    -> print-frontend/
+```
+
+Both scripts run `vue-tsc --noEmit` first, so a type error fails the build. Valid modes for the
+standard build are `dev`, `prelive`, `prod` and `ed.dev`, each matching the `.env.<mode>` file of
+that name. The print build is produced with `--mode prod` in CI.
+
+`build:print` finishes by renaming `print-frontend/index.print.html` to `print-frontend/index.html`.
+The PDF service serves the same build output as its static print frontend.
+
+Container images are built from the build output, not inside it: `Dockerfile` serves `dist/` with
+nginx, and `print.Dockerfile` packages `print-frontend/` into a busybox image.
+
+## Tests
+
+```bash
+yarn test:unit          # Vitest with coverage
+yarn test:unit --run    # single run instead of watch mode
+```
+
+`test:unit` is `vitest --coverage`. On a developer machine that starts Vitest in watch mode; add
+`--run` for a one-shot run. In CI, Vitest detects the CI environment and runs once.
+
+Tests execute in jsdom through `vitest.config.ts`, which extends the application Vite config.
+Results are written to `reports/junit.xml` and coverage to `reports/coverage/` (text, HTML, lcov,
+Cobertura and JSON).
+
+A Playwright setup exists under `e2e/` with `playwright.config.ts` pointing at
+`http://localhost:8080`, but it holds only an example spec and no package script is wired to it.
+Run it directly with `npx playwright test` against an already-running dev server.
+
+## Type checking and linting
+
+```bash
+yarn type-check  # vue-tsc against tsconfig.vitest.json
+yarn lint        # ESLint across .vue, .ts and .js sources, applying fixes
+```
