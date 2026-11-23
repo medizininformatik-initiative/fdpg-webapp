@@ -92,6 +92,7 @@ const currentProposalStatus = [
   ProposalStatus.DataCorrupt,
   ProposalStatus.FinishedProject,
   ProposalStatus.ReadyToArchive,
+  ProposalStatus.Archived,
 ]
 
 const status = computed(() => proposalStore.currentProposal?.status as ProposalStatus)

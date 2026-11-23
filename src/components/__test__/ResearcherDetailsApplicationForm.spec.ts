@@ -12,6 +12,8 @@ import type { IButtonConfig } from '@/types/button-config.interface'
 import { RouteName } from '@/types/route-name.enum'
 import { useMessageBoxStore, type IMessageBox } from '@/stores/messageBox.store'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
 
 vi.mock('vue-i18n', () => ({
   createI18n: vi.fn(),
@@ -153,6 +155,29 @@ describe('ResearcherDetailsApplicationForm', () => {
 
         expect(proposalStore.getProposalPdfFile).toHaveBeenCalledWith('proposalId')
       })
+    })
+  })
+
+  describe('Data delivery section', () => {
+    it.each([
+      ProposalStatus.ExpectDataDelivery,
+      ProposalStatus.DataResearch,
+      ProposalStatus.DataCorrupt,
+      ProposalStatus.FinishedProject,
+      ProposalStatus.ReadyToArchive,
+      ProposalStatus.Archived,
+    ])('renders the data delivery section in %s', async (status) => {
+      proposalStore.currentProposal!.status = status
+      await nextTick()
+
+      expect(wrapper.findComponent(ProjectDMSOverview).exists()).toBe(true)
+    })
+
+    it('does not render the data delivery section in CONTRACTING', async () => {
+      proposalStore.currentProposal!.status = ProposalStatus.Contracting
+      await nextTick()
+
+      expect(wrapper.findComponent(ProjectDMSOverview).exists()).toBe(false)
     })
   })
 })

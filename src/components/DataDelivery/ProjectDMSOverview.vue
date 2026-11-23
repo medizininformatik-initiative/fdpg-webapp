@@ -47,15 +47,15 @@
     </h2>
     <DmsDeliveryInfoOverview
       :data-delivery="dataDelivery!"
-      :can-initiate-dms="userRole === Role.FdpgMember && isDataDeliveryStatus"
+      :can-initiate-dms="userRole === Role.FdpgMember && isDeliveryActionStatus"
       :can-manual-initiate="
-        (userRole === Role.FdpgMember || userRole === Role.DataManagementOffice) && isDataDeliveryStatus
+        (userRole === Role.FdpgMember || userRole === Role.DataManagementOffice) && isDeliveryActionStatus
       "
-      :can-initiate-dsf-delivery="userRole === Role.FdpgMember && isDataDeliveryStatus"
-      :can-rate-delivery="userRole === Role.DataManagementOffice && isDataDeliveryStatus"
+      :can-initiate-dsf-delivery="userRole === Role.FdpgMember && isDeliveryActionStatus"
+      :can-rate-delivery="userRole === Role.DataManagementOffice && isDeliveryActionStatus"
       :can-fetch-results="
         [Role.DataSourceMember, Role.FdpgMember, Role.Researcher].includes(userRole ?? Role.UacMember) &&
-        isDataDeliveryStatus
+        isDeliveryActionStatus
       "
       @open-dialog:new-dms="setNewDmsDialogOpenState"
       @open-dialog:manual-delivery="setManualDeliveryInfoEntryDialogOpen"
@@ -116,7 +116,20 @@ const locationLookupMap = ref<Record<string, ILocation>>({})
 
 const userRole = computed(() => authStore.singleKnownRole)
 
-const isDataDeliveryStatus = computed(() => ProposalStatus.ExpectDataDelivery === proposalStore.currentProposal?.status)
+// Statuses in which deliveries can be created and handled. Each delivery's own
+// buttons still depend on that delivery's status (DmsDeliveryInfoOverview.vue).
+const DELIVERY_ACTION_STATUSES: readonly ProposalStatus[] = [
+  ProposalStatus.ExpectDataDelivery,
+  ProposalStatus.DataResearch,
+  ProposalStatus.FinishedProject,
+  ProposalStatus.ReadyToArchive,
+  ProposalStatus.Archived,
+]
+
+const isDeliveryActionStatus = computed(() => {
+  const status = proposalStore.currentProposal?.status
+  return status !== undefined && DELIVERY_ACTION_STATUSES.includes(status)
+})
 
 const dataDelivery = computed(() => proposalStore.currentProposal?.dataDelivery)
 const selectableLocations = computed(
