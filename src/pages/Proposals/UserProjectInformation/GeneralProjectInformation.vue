@@ -147,7 +147,7 @@
         </el-col>
         <el-col :sm="24">
           <FdpgFormItem prop="registerInfo.projectUrl">
-            <FdpgLabe html-for="proposal.projectUrl" />
+            <FdpgLabel html-for="proposal.projectUrl" />
             <FdpgInput
               v-model="registerInfoForm.projectUrl"
               data-testId="registerInfoForm.projectUrl"
@@ -258,6 +258,7 @@ const projectCategories = computed(() => [
   { value: 'category8', label: t('registeringForm.registerForm_projectCategory8') },
   { value: 'category9', label: t('registeringForm.registerForm_projectCategory9') },
   { value: 'category10', label: t('registeringForm.registerForm_projectCategory10') },
+  { value: 'category11', label: t('registeringForm.registerForm_projectCategory11') },
 ])
 
 const limitedStartDate = computed(() => {
