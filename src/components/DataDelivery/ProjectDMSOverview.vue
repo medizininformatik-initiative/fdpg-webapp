@@ -57,6 +57,7 @@
         [Role.DataSourceMember, Role.FdpgMember, Role.Researcher].includes(userRole ?? Role.UacMember) &&
         isDeliveryActionStatus
       "
+      :show-delivered-count="userRole === Role.DizMember"
       @open-dialog:new-dms="setNewDmsDialogOpenState"
       @open-dialog:manual-delivery="setManualDeliveryInfoEntryDialogOpen"
       @open-dialog:initiate-delivery="setInitiateDeliveryDialogOpenState"

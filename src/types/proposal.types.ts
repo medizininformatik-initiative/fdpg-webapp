@@ -803,6 +803,8 @@ export interface IDeliveryInfo {
   forwardedOnDate?: Date // forwarded or canceled date
   fetchedResultsOn?: Date
   dms: string
+  deliveredLocationCount?: number // sent only to DIZ members
+  locationCount?: number // sent only to DIZ members: rows that are not CANCELED
 }
 
 export interface ISubDelivery {

@@ -295,6 +295,62 @@ describe('ProjectDmsOverview.vue', () => {
       })
     })
   })
+
+  describe('the DIZ member view', () => {
+    // The API sends a DIZ member only its own row, the counts and no result link.
+    const dizDelivery = buildDeliveryInfo({
+      _id: 'D-DIZ',
+      name: 'DIZ delivery',
+      status: DeliveryInfoStatus.RESULTS_AVAILABLE,
+      forwardedOnDate: new Date('2026-11-01T00:00:00.000Z'),
+      subDeliveries: [{ _id: 'S-DIZ', location: 'UKT', status: SubDeliveryStatus.DELIVERED }],
+      deliveredLocationCount: 3,
+      locationCount: 8,
+    })
+
+    it.each([ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, ProposalStatus.Archived])(
+      'shows the heading and the count line without any action in %s',
+      (status) => {
+        authState.role = Role.DizMember
+        const { container } = setup({ proposal: buildProposalWithDeliveries(status, [dizDelivery]) })
+
+        expect(screen.getByRole('heading', { name: 'dataDelivery.dataDelivery', level: 2 })).toBeVisible()
+        expect(screen.getByTestId('delivered-count')).toHaveTextContent('dataDelivery.deliveredLocationsCount')
+        ALL_ACTION_BUTTONS.forEach((text) => expectButtonNotShown(text))
+        expect(container.querySelector('a')).toBeNull()
+      },
+    )
+
+    it('shows nothing for a location in no delivery', () => {
+      authState.role = Role.DizMember
+      const { container } = setup({ proposal: buildProposalWithDeliveries(ProposalStatus.ExpectDataDelivery, []) })
+
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+      expect(container.querySelector('section')).toBeNull()
+    })
+
+    it('shows the delivery list but not the data management site request while the site has not accepted', () => {
+      authState.role = Role.DizMember
+      const proposal = buildProposalWithDeliveries(ProposalStatus.ExpectDataDelivery, [dizDelivery])
+      proposal.dataDelivery!.acceptance = DeliveryAcceptance.PENDING
+
+      setup({ proposal })
+
+      expect(screen.getByRole('heading', { name: 'dataDelivery.dataDelivery', level: 2 })).toBeVisible()
+      expect(screen.getByTestId('delivered-count')).toBeInTheDocument()
+      expect(screen.queryByText('dataDelivery.dataManagementSiteAbbreviation')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('overview')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('missing-dms')).not.toBeInTheDocument()
+    })
+
+    it('shows no count line to an FDPG member', () => {
+      authState.role = Role.FdpgMember
+      setup({ proposal: buildProposalWithDeliveries(ProposalStatus.ExpectDataDelivery, [dizDelivery]) })
+
+      expect(screen.getByRole('heading', { name: 'dataDelivery.dataDelivery', level: 2 })).toBeVisible()
+      expect(screen.queryByTestId('delivered-count')).not.toBeInTheDocument()
+    })
+  })
 })
 
 interface SetupInput {

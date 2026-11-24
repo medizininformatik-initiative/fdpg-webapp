@@ -15,6 +15,7 @@
     <DIZDetailSection editable :project-todos="locationTodos" :is-disabled="proposalStore.currentProposal?.isLocked" />
     <ContractParticipants v-if="showContractingParticipants" />
     <LocationVotePanel v-if="showLocationVotePanel" />
+    <ProjectDMSOverview v-if="showDeliverySection" />
     <ProjectPublications v-if="showPublications"></ProjectPublications>
 
     <ProjectHistory />
@@ -57,6 +58,7 @@ import QuickInfo from '@/components/QuickInfo.vue'
 import SignDialog from '@/components/SignDialog.vue'
 import ContractParticipants from '@/components/ContractParticipants.vue'
 import LocationVotePanel from '@/components/LocationVotePanel.vue'
+import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
 import useNotifications from '@/composables/use-notifications'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
@@ -113,6 +115,19 @@ const currentProposalStatus = [
   ProposalStatus.FinishedProject,
   ProposalStatus.ReadyToArchive,
 ]
+
+// Statuses in which a location sees the data delivery section: the same as on the FDPG page.
+// The API sends the delivery data to DIZ members only in these statuses.
+const DELIVERY_SECTION_STATUSES: readonly ProposalStatus[] = [
+  ProposalStatus.ExpectDataDelivery,
+  ProposalStatus.DataResearch,
+  ProposalStatus.DataCorrupt,
+  ProposalStatus.FinishedProject,
+  ProposalStatus.ReadyToArchive,
+  ProposalStatus.Archived,
+]
+
+const showDeliverySection = computed(() => DELIVERY_SECTION_STATUSES.includes(status.value))
 const router = useRouter()
 
 const layoutStore = useLayoutStore()

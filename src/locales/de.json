@@ -1128,6 +1128,7 @@
     "subdeliveryStatus__DELIVERED": "Geliefert",
     "subdeliveryStatus__ACCEPTED": "Bestätigt",
     "subdeliveryStatus__REPEATED": "Wiederholt",
+    "deliveredLocationsCount": "Geliefert: {delivered} von {total} Standorten",
     "manualEntry": "Datenlieferung manuell eintragen",
     "createFurtherDataDelivery": "Weitere Datenlieferung anstoßen",
     "initiateDataDeliveryTitle": "Neue Datenlieferung anstoßen?",

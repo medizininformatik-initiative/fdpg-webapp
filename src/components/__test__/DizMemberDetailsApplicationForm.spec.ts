@@ -6,7 +6,8 @@ import { useCommentStore } from '@/stores/comment/comment.store'
 import type { MockedObject } from 'vitest'
 import useNotifications from '@/composables/use-notifications'
 import { mockProposal } from '@/mocks/proposal.mock'
-import type { IProposal } from '@/types/proposal.types'
+import { ProposalStatus, type IProposal } from '@/types/proposal.types'
+import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
 import { useRouter } from 'vue-router'
 import type { IButtonConfig } from '@/types/button-config.interface'
 import { RouteName } from '@/types/route-name.enum'
@@ -124,5 +125,36 @@ describe('DizMemberDetails', () => {
         expect(router.push).toHaveBeenCalledWith({ name: RouteName.ReviewProposal, params: { id: 'proposalId' } })
       })
     })
+  })
+
+  describe('Data delivery section', () => {
+    const mountWithStatus = (status: ProposalStatus) => {
+      const proposalWithStatus: IProposal = { ...JSON.parse(JSON.stringify(mockProposal)), status }
+      proposalStore.currentProposal = proposalWithStatus
+      proposalStore.setCurrentProposal.mockResolvedValueOnce(proposalWithStatus)
+      return mountComponent(false)
+    }
+
+    it.each([
+      ProposalStatus.ExpectDataDelivery,
+      ProposalStatus.DataResearch,
+      ProposalStatus.DataCorrupt,
+      ProposalStatus.FinishedProject,
+      ProposalStatus.ReadyToArchive,
+      ProposalStatus.Archived,
+    ])('is shown in %s', (status) => {
+      const statusWrapper = mountWithStatus(status)
+
+      expect(statusWrapper.findComponent(ProjectDMSOverview).exists()).toBe(true)
+    })
+
+    it.each([ProposalStatus.LocationCheck, ProposalStatus.Contracting, ProposalStatus.Rejected])(
+      'is not shown in %s',
+      (status) => {
+        const statusWrapper = mountWithStatus(status)
+
+        expect(statusWrapper.findComponent(ProjectDMSOverview).exists()).toBe(false)
+      },
+    )
   })
 })

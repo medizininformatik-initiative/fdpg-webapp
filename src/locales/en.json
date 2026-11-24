@@ -1128,6 +1128,7 @@
     "subdeliveryStatus__DELIVERED": "Delivered",
     "subdeliveryStatus__ACCEPTED": "Accepted",
     "subdeliveryStatus__REPEATED": "Repeated",
+    "deliveredLocationsCount": "Delivered: {delivered} of {total} locations",
     "manualEntry": "Enter data delivery manually",
     "createFurtherDataDelivery": "Create another data delivery",
     "initiateDataDeliveryTitle": "Create new delivery?",
