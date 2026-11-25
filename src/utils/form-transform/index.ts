@@ -164,6 +164,7 @@ export const transformForm = (
     type: form?.type,
     registerInfo: transformRegisterInfo(form?.registerInfo),
     registerFormId: form?.registerFormId,
+    statusBeforeFinish: form?.statusBeforeFinish,
     dataDelivery: form?.dataDelivery,
     projectAssignee: form?.projectAssignee,
     contractingSkipped: form?.contractingSkipped,

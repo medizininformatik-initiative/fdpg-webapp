@@ -605,6 +605,8 @@ export interface IProposal {
   selectedDataSources: PlatformIdentifier[]
   registerInfo?: IRegisterInfo
   registerFormId?: string
+  // The status FINISHED_PROJECT was entered from; sent to FDPG only.
+  statusBeforeFinish?: ProposalStatus
   // LOCATION Tasks --->
   // The following arrays should be used as a flow.
   // One location should only be in one state at the same time

@@ -241,7 +241,9 @@ const topBarButtons = computed<IButtonConfig[]>(() => [
     action: handleFinishProjectClick,
     position: 'right',
     isDisabled: proposalStore.currentProposal?.isLocked,
-    isHidden: status.value !== ProposalStatus.DataResearch,
+    isHidden: ![ProposalStatus.Contracting, ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch].includes(
+      status.value,
+    ),
   },
   {
     type: 'primary',
@@ -310,7 +312,6 @@ const actionButtons = computed<IDetailActionRow[]>(() => [
     isHidden: !(
       status.value === ProposalStatus.FdpgCheck ||
       status.value === ProposalStatus.LocationCheck ||
-      status.value === ProposalStatus.Contracting ||
       status.value === ProposalStatus.Rework
     ),
   },

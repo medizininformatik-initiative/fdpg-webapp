@@ -250,4 +250,64 @@ describe('FdpgMemberApplicationDetails', () => {
       expect(Array.isArray(vm.actionButtons)).toBe(true)
     })
   })
+
+  describe('Status buttons', () => {
+    const topBarButton = (status: ProposalStatus, testId: string) => {
+      wrapper = mountComponent(true, status)
+      return ((wrapper.vm as any).topBarButtons as IButtonConfig[]).find((button) => button.testId === testId)
+    }
+
+    const actionButton = (status: ProposalStatus, testId: string) => {
+      wrapper = mountComponent(true, status)
+      return ((wrapper.vm as any).actionButtons as IDetailActionRow[]).find((button) => button.testId === testId)
+    }
+
+    it.each([ProposalStatus.Contracting, ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch])(
+      'shows Finish Project in %s',
+      (status) => {
+        expect(topBarButton(status, 'button__finishProject')?.isHidden).toBe(false)
+      },
+    )
+
+    it.each([
+      ProposalStatus.LocationCheck,
+      ProposalStatus.DataCorrupt,
+      ProposalStatus.FinishedProject,
+      ProposalStatus.ReadyToArchive,
+      ProposalStatus.Archived,
+    ])('hides Finish Project in %s', (status) => {
+      expect(topBarButton(status, 'button__finishProject')?.isHidden).toBe(true)
+    })
+
+    it('disables Finish Project when the proposal is locked', () => {
+      const pinia = createTestingPinia()
+      const store = useProposalStore(pinia)
+      store.currentProposal = { ...mockProposal, status: ProposalStatus.Contracting, isLocked: true }
+      wrapper = shallowMount(FdpgMemberApplicationDetails, {
+        global: { plugins: [pinia, i18n], stubs: { DetailTopBar: true, DetailActionRow: true } },
+      })
+
+      const finishProject = ((wrapper.vm as any).topBarButtons as IButtonConfig[]).find(
+        (button) => button.testId === 'button__finishProject',
+      )
+      expect(finishProject?.isDisabled).toBe(true)
+    })
+
+    it.each([ProposalStatus.FdpgCheck, ProposalStatus.LocationCheck, ProposalStatus.Rework])(
+      'shows Reject application in %s',
+      (status) => {
+        expect(actionButton(status, 'button__rejectProposal')?.isHidden).toBe(false)
+      },
+    )
+
+    it('hides Reject application in CONTRACTING', () => {
+      expect(actionButton(ProposalStatus.Contracting, 'button__rejectProposal')?.isHidden).toBe(true)
+    })
+
+    it.each(Object.values(ProposalStatus))('shows Decline to finish Project in %s only if finished', (status) => {
+      expect(actionButton(status, 'button__finishProjectDecline')?.isHidden).toBe(
+        status !== ProposalStatus.FinishedProject,
+      )
+    })
+  })
 })

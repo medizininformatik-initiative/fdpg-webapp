@@ -19,6 +19,22 @@ export const getProjectStatus = (proposal: IProposal): IProjectStatus => {
       description: 'projectStatus.REJECTED',
     }
   }
+  // A site that had not signed when FDPG finished the project in CONTRACTING.
+  if (
+    proposal.status &&
+    [ProposalStatus.FinishedProject, ProposalStatus.ReadyToArchive, ProposalStatus.Archived].includes(
+      proposal.status,
+    ) &&
+    proposal.locationStatus &&
+    [
+      LocationState.UacApproved,
+      LocationState.ResearcherAcceptedContract,
+      LocationState.ConditionalApprovalAccepted,
+      LocationState.ConditionalApprovalPending,
+    ].includes(proposal.locationStatus)
+  ) {
+    return { type: ProjectStatusType.neutral, description: 'projectStatus.LOC_PROJECT_FINISHED_BEFORE_SIGNATURE' }
+  }
 
   switch (proposal.locationStatus) {
     default:

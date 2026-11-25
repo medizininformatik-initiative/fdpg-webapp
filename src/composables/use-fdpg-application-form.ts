@@ -25,6 +25,16 @@ export function useFdpgApplicationForm(
   const { t } = useI18n()
   const locationStore = useLocationStore()
 
+  // Deliveries that keep running after the project is finished.
+  const OPEN_DELIVERY_STATUSES = [DeliveryInfoStatus.PENDING, DeliveryInfoStatus.WAITING_FOR_DATA_SET]
+
+  // "Decline to finish Project" returns the project to the status it was finished from.
+  const DECLINE_FINISH_MESSAGES: Partial<Record<ProposalStatus, string>> = {
+    [ProposalStatus.Contracting]: 'proposal.declineProjectFinishToContracting',
+    [ProposalStatus.ExpectDataDelivery]: 'proposal.declineProjectFinishToExpectDataDelivery',
+    [ProposalStatus.DataResearch]: 'proposal.declineProjectFinishToDataResearch',
+  }
+
   const isInitiateContractDialogOpen = ref(false)
   const isSkipContractDialogOpen = ref(false)
 
@@ -185,27 +195,36 @@ export function useFdpgApplicationForm(
   }
 
   const handleFinishProjectClick = () => {
+    const openDeliveryNames = (proposalStore.currentProposal?.dataDelivery?.deliveryInfos ?? [])
+      .filter((deliveryInfo) => OPEN_DELIVERY_STATUSES.includes(deliveryInfo.status))
+      .map((deliveryInfo) => deliveryInfo.name)
+
     messageBoxStore.setMessageBoxInfo({
       ...messageBoxDefaults,
       title: 'proposal.toReadyToArchiveModalTitle',
-      message: 'proposal.toReadyToArchiveModalDescription',
+      message:
+        openDeliveryNames.length > 0
+          ? t('proposal.toReadyToArchiveModalDescriptionOpenDeliveries', { deliveries: openDeliveryNames.join(', ') })
+          : 'proposal.toReadyToArchiveModalDescription',
       confirmButtonText: 'proposal.finishProject',
       cancelButtonText: 'general.cancel',
       callback: async (decision: DecisionType) =>
         decision === 'confirm' ? await changeStatus(ProposalStatus.FinishedProject) : undefined,
-    })
+    } as IMessageBox)
   }
 
   const handleFinishProjectDeclineClick = () => {
+    // The API decides whether the move is allowed; this only mirrors its rule.
+    const target = proposalStore.currentProposal?.statusBeforeFinish ?? ProposalStatus.DataResearch
+
     messageBoxStore.setMessageBoxInfo({
       ...messageBoxDefaults,
       title: 'proposal.declineProjectFinish',
-      message: 'proposal.declineProjectFinish',
+      message: DECLINE_FINISH_MESSAGES[target] ?? 'proposal.declineProjectFinishToDataResearch',
       confirmButtonText: 'general.confirm',
       cancelButtonText: 'general.cancel',
-      callback: async (decision: DecisionType) =>
-        decision === 'confirm' ? await changeStatus(ProposalStatus.DataResearch) : undefined,
-    })
+      callback: async (decision: DecisionType) => (decision === 'confirm' ? await changeStatus(target) : undefined),
+    } as IMessageBox)
   }
 
   const handleDownloadLocationCsvClick = async () => {

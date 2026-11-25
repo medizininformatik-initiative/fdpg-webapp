@@ -160,4 +160,55 @@ describe('handling of proposal status for uac', () => {
       expect(result).toEqual(expectedResult)
     })
   })
+
+  describe('a project finished before the location signed', () => {
+    const notSignedStates = [
+      LocationState.UacApproved,
+      LocationState.ResearcherAcceptedContract,
+      LocationState.ConditionalApprovalAccepted,
+      LocationState.ConditionalApprovalPending,
+    ]
+    const finishedStatuses = [ProposalStatus.FinishedProject, ProposalStatus.ReadyToArchive, ProposalStatus.Archived]
+    const proposalWith = (status: ProposalStatus, locationStatus: LocationState, isLocked = false) =>
+      ({
+        isLocked,
+        status,
+        locationStatus,
+        dueDateForStatus: new Date(),
+        researcherSignedAt: new Date(),
+      }) as any as IProposal
+
+    test.each(
+      finishedStatuses.flatMap((status) =>
+        notSignedStates.map((state): [ProposalStatus, LocationState] => [status, state]),
+      ),
+    )('shows the finished text in %s for %s', (status, locationStatus) => {
+      expect(getProjectStatus(proposalWith(status, locationStatus))).toEqual({
+        type: ProjectStatusType.neutral,
+        description: 'projectStatus.LOC_PROJECT_FINISHED_BEFORE_SIGNATURE',
+      })
+    })
+
+    test.each(notSignedStates)('keeps the usual text in CONTRACTING for %s', (locationStatus) => {
+      expect(getProjectStatus(proposalWith(ProposalStatus.Contracting, locationStatus)).description).not.toBe(
+        'projectStatus.LOC_PROJECT_FINISHED_BEFORE_SIGNATURE',
+      )
+    })
+
+    test.each([LocationState.SignedContractAndContractingDone, LocationState.RequestedButExcluded])(
+      'keeps the usual text in FINISHED_PROJECT for %s',
+      (locationStatus) => {
+        expect(getProjectStatus(proposalWith(ProposalStatus.FinishedProject, locationStatus))).toEqual(
+          getProjectStatus(proposalWith(ProposalStatus.Contracting, locationStatus)),
+        )
+      },
+    )
+
+    it('still shows the lock first', () => {
+      expect(getProjectStatus(proposalWith(ProposalStatus.FinishedProject, LocationState.UacApproved, true))).toEqual({
+        type: ProjectStatusType.warning,
+        description: 'projectStatus.PROJECT_IS_LOCKED',
+      })
+    })
+  })
 })
