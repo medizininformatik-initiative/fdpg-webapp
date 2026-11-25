@@ -11,6 +11,7 @@ import {
   type IFdpgChecklist,
   type IParticipant,
   type IProjectAssignee,
+  type IProjectComponentUpdate,
   type IProposal,
   type IProposalDetail,
   type IProposalMarkConditionAcceptedReturnDto,
@@ -305,6 +306,10 @@ export class ProposalService {
 
   async updateDeadlines(proposalId: string, deadlines: Deadlines): Promise<void> {
     await this.apiClient.put(`${this.basePath}/${proposalId}/deadlines`, deadlines)
+  }
+
+  async updateProjectComponents(proposalId: string, projectComponents: IProjectComponentUpdate[]): Promise<void> {
+    await this.apiClient.put(`${this.basePath}/${proposalId}/project-components`, { projectComponents })
   }
 
   async uploadManualCohort(

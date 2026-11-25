@@ -21,7 +21,14 @@
           :disabled="isDisabled || positiveChildDisableButton"
           class="positive"
           :data-testId="projectTodo.testId + '__true'"
-          @click="projectTodo.action(true, uacCondition?.dataAmount, uacCondition?.conditionReasoning)"
+          @click="
+            projectTodo.action(
+              true,
+              uacCondition?.dataAmount,
+              uacCondition?.conditionReasoning,
+              uacCondition?.projectComponentIds,
+            )
+          "
         >
           <i class="bi bi-check2"></i>
         </el-button>

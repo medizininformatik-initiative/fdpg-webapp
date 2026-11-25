@@ -508,6 +508,8 @@ export interface IConditionalApproval {
   dataAmount: number
   uploadId?: string
   conditionReasoning?: string
+  // Ids of the project components the location ticked; absent for answers given before FDPG-48
+  projectComponentIds?: string[]
   _id: string
   createdAt: Date
   reviewedAt?: string
@@ -519,6 +521,8 @@ export interface IUacApproval {
   location: string
   dataAmount: number
   isContractSigned?: boolean
+  // Ids of the project components the location ticked; absent for answers given before FDPG-48
+  projectComponentIds?: string[]
   _id: string
   createdAt: Date
   signedAt?: string
@@ -641,7 +645,21 @@ export interface IProposal {
   type: ProposalType
   dataDelivery?: IDataDelivery
   projectAssignee?: IProjectAssignee
+  // Stored from LOCATION_CHECK on, derived from the types of use before (entries without _id)
+  projectComponents?: IProjectComponent[]
   contractingSkipped: boolean
+}
+
+export interface IProjectComponent {
+  _id?: string
+  name: string
+  crossedOut: boolean
+}
+
+export interface IProjectComponentUpdate {
+  _id?: string
+  name: string
+  crossedOut?: boolean
 }
 
 export enum FdpgTaskType {

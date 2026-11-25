@@ -2,6 +2,7 @@
   <el-container class="diz-proposal-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ReviewMemberCohortSelection
       v-if="proposalStore.currentProposal?.selectedDataSources?.includes?.(PlatformIdentifier.Mii)"
@@ -46,6 +47,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import DeclineDialog from '@/components/DeclineDialog.vue'
 import FdpgCheckNotes from '@/components/FdpgCheckNotes.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
@@ -74,6 +76,8 @@ import { RouteName } from '@/types/route-name.enum'
 import type { ContractDecision } from '@/types/sign-contract.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import type { UploadFile } from 'element-plus'
+import axios from 'axios'
+import { BadRequestError } from '@/types/bad-request-error.enum'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -160,17 +164,31 @@ const rejectConditionCheck = async (declineReason: string) => {
   }
 }
 
-const acceptConditionCheck = async (dataAmount: number, conditionReasoning?: string) => {
+const hasErrorCode = (error: unknown, code: BadRequestError): boolean =>
+  axios.isAxiosError(error) &&
+  (error.response?.data?.errors ?? []).some((apiError: { code?: string }) => apiError.code === code)
+
+const acceptConditionCheck = async (
+  dataAmount: number,
+  conditionReasoning?: string,
+  projectComponentIds?: string[],
+) => {
   try {
     await proposalStore.setDizConditionApproval(proposalId.value, {
       value: true,
       dataAmount,
       conditionReasoning,
+      projectComponentIds: projectComponentIds ?? [],
     })
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
-    showErrorMessage(t('general.failedSubmit'))
+    if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
+      showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
+      await proposalStore.setCurrentProposal(proposalId.value)
+    } else {
+      showErrorMessage(t('general.failedSubmit'))
+    }
   }
 }
 
@@ -334,8 +352,12 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
       {
         title: t('proposal.reviewUacConditionTitle'),
         description: t('proposal.reviewUacConditionDescription'),
-        action: (decision: boolean, dataAmount?: number, updatedConditionReasoning?: string) =>
-          handleConditionDecision(decision, dataAmount, updatedConditionReasoning),
+        action: (
+          decision: boolean,
+          dataAmount?: number,
+          updatedConditionReasoning?: string,
+          projectComponentIds?: string[],
+        ) => handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentIds),
         type: 'condition-check',
         testId: 'todo__button__review__uac__condition',
         condition: (conditionalApproval
@@ -343,8 +365,13 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
               ...conditionDraft,
               dataAmount: conditionalApproval.dataAmount,
               conditionReasoning: conditionalApproval.conditionReasoning,
+              projectComponentIds: conditionalApproval.projectComponentIds,
             }
-          : conditionDraft) ?? { conditionReasoning: '', dataAmount: uacVote.dataAmount },
+          : conditionDraft) ?? {
+          conditionReasoning: '',
+          dataAmount: uacVote.dataAmount,
+          projectComponentIds: uacVote.projectComponentIds,
+        },
         readonly: afterLocationCheck ? currentProposal.status !== ProposalStatus.Contracting : !isEditable,
         additionalData: { isDraft: !!conditionDraft },
       },
@@ -363,13 +390,18 @@ const updateAdditionalInformation = async (additionalInformation: IEditAdditiona
   }
 }
 
-const handleConditionDecision = async (decision: boolean, dataAmount?: number, updatedConditionReasoning?: string) => {
+const handleConditionDecision = async (
+  decision: boolean,
+  dataAmount?: number,
+  updatedConditionReasoning?: string,
+  projectComponentIds?: string[],
+) => {
   if (decision === true) {
     if (!dataAmount) {
       showErrorMessage(t('general.failedSubmit'))
       return
     }
-    await acceptConditionCheck(dataAmount, updatedConditionReasoning)
+    await acceptConditionCheck(dataAmount, updatedConditionReasoning, projectComponentIds)
   } else {
     isDeclineDialogOpen.value = true
   }

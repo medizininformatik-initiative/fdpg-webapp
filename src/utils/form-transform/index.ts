@@ -165,6 +165,8 @@ export const transformForm = (
     registerInfo: transformRegisterInfo(form?.registerInfo),
     registerFormId: form?.registerFormId,
     statusBeforeFinish: form?.statusBeforeFinish,
+    // Read-only here: only PUT /proposals/:id/project-components changes the list
+    projectComponents: transformToApi ? undefined : form?.projectComponents,
     dataDelivery: form?.dataDelivery,
     projectAssignee: form?.projectAssignee,
     contractingSkipped: form?.contractingSkipped,

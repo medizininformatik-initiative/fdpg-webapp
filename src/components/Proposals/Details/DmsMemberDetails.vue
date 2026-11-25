@@ -2,6 +2,7 @@
   <el-container class="diz-proposal-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
 
     <ProjectStatus :proposal-status="proposalStatus"></ProjectStatus>
@@ -18,6 +19,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
 import ProjectStatus from '@/components/ProjectStatus.vue'
 import ProjectHistory from '@/components/Proposals/Details/ProjectHistory.vue'

@@ -2,6 +2,7 @@
   <el-container v-if="proposalStore.currentProposal" class="fdpg-member-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos :project-todos="projectTodos"></ProjectTodos>
@@ -13,6 +14,7 @@
     <FdpgChangeDeadlines
       :deadlines="deadlines"
       :status="status"
+      :read-only="proposalStore.currentProposal?.isLocked"
       @saveDeadlines="handleSaveDeadlines"
     ></FdpgChangeDeadlines>
 
@@ -88,6 +90,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import ContractParticipants from '@/components/ContractParticipants.vue'
 import DetailActionRow from '@/components/DetailActionRow.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'

@@ -2,6 +2,7 @@ export interface IDizConditionApproval {
   value: true
   dataAmount: Number
   conditionReasoning?: string
+  projectComponentIds?: string[]
 }
 
 export interface IDeclineDizConditionApproval {

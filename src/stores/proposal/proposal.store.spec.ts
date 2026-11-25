@@ -709,4 +709,43 @@ describe('Proposal Store', () => {
       )
     }
   })
+
+  it('should call the service to update the project components and reload the proposal', async () => {
+    const store = useProposalStore()
+    const projectComponents = [{ _id: 'component-a', name: 'Alpha', crossedOut: true }, { name: 'New' }]
+    store.apiService.updateProjectComponents = vi.fn().mockResolvedValue(undefined)
+    store.apiService.get = vi.fn().mockResolvedValue({ ...mockProposal })
+
+    await store.updateProjectComponents('test-proposal-id', projectComponents)
+
+    expect(store.apiService.updateProjectComponents).toHaveBeenCalledWith('test-proposal-id', projectComponents)
+    expect(store.apiService.get).toHaveBeenCalledWith('test-proposal-id')
+  })
+
+  it('should keep the project components and their ticks when it loads a proposal', async () => {
+    const store = useProposalStore()
+    const projectComponents = [{ _id: 'component-a', name: 'Alpha', crossedOut: false }]
+    const uacApprovals = [{ location: 'UKT', dataAmount: 1, projectComponentIds: ['component-a'] }]
+    store.apiService.get = vi.fn().mockResolvedValue({ ...mockProposal, projectComponents, uacApprovals })
+
+    await store.setCurrentProposal('test-proposal-id')
+
+    expect(store.currentProposal?.projectComponents).toEqual(projectComponents)
+    expect(store.currentProposal?.uacApprovals?.[0].projectComponentIds).toEqual(['component-a'])
+  })
+
+  it('should not send the project components with the application form', () => {
+    const projectComponents = [{ _id: 'component-a', name: 'Alpha', crossedOut: false }]
+
+    expect(transformForm({ ...mockProposal, projectComponents }, true).projectComponents).toBeUndefined()
+  })
+
+  it('should not reload the proposal when updating the project components fails', async () => {
+    const store = useProposalStore()
+    store.apiService.updateProjectComponents = vi.fn().mockRejectedValue(new Error('400'))
+    store.apiService.get = vi.fn()
+
+    await expect(store.updateProjectComponents('test-proposal-id', [{ name: 'New' }])).rejects.toThrow('400')
+    expect(store.apiService.get).not.toHaveBeenCalled()
+  })
 })

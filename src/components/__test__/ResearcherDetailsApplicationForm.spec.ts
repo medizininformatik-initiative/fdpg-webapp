@@ -96,6 +96,10 @@ describe('ResearcherDetailsApplicationForm', () => {
       expect(wrapper).toBeTruthy()
     })
 
+    it('renders the project components area', () => {
+      expect(wrapper.findComponent({ name: 'ProjectComponents' }).exists()).toBe(true)
+    })
+
     beforeEach(() => {
       proposal = JSON.parse(JSON.stringify(mockProposal))
 

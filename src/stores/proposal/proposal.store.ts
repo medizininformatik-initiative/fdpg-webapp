@@ -13,6 +13,7 @@ import {
   type IFdpgChecklist,
   type IParticipant,
   type IProjectAssignee,
+  type IProjectComponentUpdate,
   type IProposal,
   type IProposalCount,
   type IProposalDetail,
@@ -444,6 +445,11 @@ export const useProposalStore = defineStore('Proposal', {
 
     async updateDeadlines(id: string, deadlines: Deadlines): Promise<void> {
       await this.apiService.updateDeadlines(id, deadlines)
+      await this.setCurrentProposal(id)
+    },
+
+    async updateProjectComponents(id: string, projectComponents: IProjectComponentUpdate[]): Promise<void> {
+      await this.apiService.updateProjectComponents(id, projectComponents)
       await this.setCurrentProposal(id)
     },
 

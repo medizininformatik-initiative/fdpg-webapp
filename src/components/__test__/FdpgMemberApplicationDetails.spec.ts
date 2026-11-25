@@ -11,6 +11,7 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import type { MockedObject } from 'vitest'
 import FdpgMemberApplicationDetails from '../Proposals/Details/FdpgMemberDetailsApplicationForm.vue'
+import FdpgChangeDeadlines from '../FdpgChangeDeadlines.vue'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { Role } from '@/types/oidc.types'
 import type { IDetailActionRow } from '@/types/detail-action-row.interface'
@@ -193,6 +194,26 @@ describe('FdpgMemberApplicationDetails', () => {
       wrapper = mountComponent()
       const appendixInfo = wrapper.findComponent({ name: 'AppendixInfo' })
       expect(appendixInfo.exists()).toBe(true)
+    })
+
+    it('renders ProjectComponents component', () => {
+      wrapper = mountComponent()
+      expect(wrapper.findComponent({ name: 'ProjectComponents' }).exists()).toBe(true)
+    })
+
+    it.each([
+      [true, true],
+      [false, false],
+      [undefined, false],
+    ])('passes isLocked %p to the deadlines editor as read-only %p', (isLocked, readOnly) => {
+      const pinia = createTestingPinia()
+      const store = useProposalStore(pinia)
+      store.currentProposal = { ...mockProposal, status: ProposalStatus.LocationCheck, isLocked } as IProposal
+      wrapper = shallowMount(FdpgMemberApplicationDetails, {
+        global: { plugins: [pinia, i18n], stubs: { 'el-container': false, DetailTopBar: true, DetailActionRow: true } },
+      })
+
+      expect(wrapper.findComponent(FdpgChangeDeadlines).props('readOnly')).toBe(readOnly)
     })
 
     it('renders FdpgProjectAssignee component', () => {
