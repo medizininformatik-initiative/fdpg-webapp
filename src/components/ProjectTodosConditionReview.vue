@@ -176,6 +176,15 @@ const emitPositiveButtonState = () => {
   emit('disableButton', { value: !(isDataAmountValid.value && hasRequiredTicks.value), button: 'positive' })
 }
 
+// A reloaded proposal (for example after "changed in the meantime") hands in a new condition object while this
+// component stays mounted. Start again from that object's stored answer, so refused ticks are not sent again.
+watch(
+  () => props.uacCondition,
+  () => {
+    selectedIds.value = getInitialSelection()
+  },
+)
+
 // The todo action reads the selection from the condition, as it reads the data amount (onValidate).
 watch(
   [() => [...selectedIds.value], () => props.uacCondition],

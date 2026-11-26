@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import ElementPlus from 'element-plus'
 import ProjectTodosConditionReview from '@/components/ProjectTodosConditionReview.vue'
+import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IConditionalApproval, IProjectComponent, IProposal } from '@/types/proposal.types'
 
 vi.mock('vue-router', async (importOriginal) => ({
@@ -215,6 +216,85 @@ describe('ProjectTodosConditionReview.vue', () => {
 
       expect(checkedIds(wrapper)).toEqual([ID_B])
       expect(checkboxes(wrapper).every((checkbox) => checkbox.classes().includes('is-disabled'))).toBe(true)
+    })
+  })
+
+  // After "changed in the meantime" the page reloads the proposal and hands in a new condition object, while the
+  // component instance stays. The checklist must then follow the reloaded state, not the refused ticks.
+  describe('after the proposal is reloaded', () => {
+    const ID_D = 'component-d'
+
+    const reload = async (
+      wrapper: VueWrapper,
+      projectComponents: IProjectComponent[],
+      condition: Partial<IConditionalApproval> = {},
+    ) => {
+      useProposalStore().currentProposal = { _id: 'proposal-id', projectComponents } as IProposal
+      const uacCondition = {
+        location: 'UKL',
+        conditionReasoning: '',
+        dataAmount: 10,
+        ...condition,
+      } as IConditionalApproval
+      await wrapper.setProps({ uacCondition })
+      await flushPromises()
+      return uacCondition
+    }
+
+    it('drops ticks on entries that were crossed out or removed in the meantime', async () => {
+      const { wrapper } = setup({
+        projectComponents: [
+          { _id: ID_A, name: 'Alpha', crossedOut: false },
+          { _id: ID_B, name: 'Beta', crossedOut: false },
+          { _id: ID_C, name: 'Gamma', crossedOut: false },
+        ],
+      })
+      await flushPromises()
+      const inputs = wrapper.findAll('[data-testId="project-components-checklist"] input[type="checkbox"]')
+      await inputs[1].setValue(true)
+      await inputs[2].setValue(true)
+      await flushPromises()
+      expect(checkedIds(wrapper)).toEqual([ID_B, ID_C])
+
+      // FDPG crossed out Beta and removed Gamma; the location's stored answer has no ticks.
+      const reloaded = await reload(wrapper, [
+        { _id: ID_A, name: 'Alpha', crossedOut: false },
+        { _id: ID_B, name: 'Beta', crossedOut: true },
+        { _id: ID_D, name: 'Delta', crossedOut: false },
+      ])
+
+      expect(checkedIds(wrapper)).toEqual([])
+      expect(reloaded.projectComponentIds).toEqual([])
+      expect(positiveEmissions(wrapper).at(-1)).toBe(true)
+    })
+
+    it('takes the ticks stored in the reloaded answer', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: { projectComponentIds: [ID_A] },
+      })
+      await flushPromises()
+
+      const reloaded = await reload(wrapper, twoActiveAndOneCrossedOut(), { projectComponentIds: [ID_B, ID_C] })
+
+      expect(checkedIds(wrapper)).toEqual([ID_B, ID_C])
+      expect(reloaded.projectComponentIds).toEqual([ID_B, ID_C])
+      expect(positiveEmissions(wrapper).at(-1)).toBe(false)
+    })
+
+    it('ticks the single remaining entry by default', async () => {
+      const { wrapper } = setup({ projectComponents: twoActiveAndOneCrossedOut() })
+      await flushPromises()
+      await wrapper.findAll('[data-testId="project-components-checklist"] input[type="checkbox"]')[1].setValue(true)
+      await flushPromises()
+
+      const reloaded = await reload(wrapper, [
+        { _id: ID_A, name: 'Alpha', crossedOut: false },
+        { _id: ID_B, name: 'Beta', crossedOut: true },
+      ])
+
+      expect(checkedIds(wrapper)).toEqual([ID_A])
+      expect(reloaded.projectComponentIds).toEqual([ID_A])
     })
   })
 })
