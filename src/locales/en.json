@@ -176,7 +176,6 @@
     "PARTICIPANT_REMOVED": "Participant {participantName} was removed from the project",
     "PARTICIPANT_UPDATED": "Participants were updated",
     "FDPG_PROJECT_ASSIGNEE_CHANGE": "New project assignee: {newAssigneeMail}",
-    "FDPG_PROJECT_COMPONENTS_CHANGE": "Project components were changed by FDPG",
     "PROPOSAL_COPY_AS_INTERNAL_REGISTRATION": "Copied from proposal {originalProposalAbbreviation} for internal registration by FDPG\n",
     "DMO_REQUEST": "{requestedDms} has been requested for role DMO",
     "DMO_DENY": "{location} has rejected the role DMO",
@@ -187,7 +186,8 @@
     "DATA_DELIVERY_CANCELED": "Data delivery {deliveryName} has been canceled",
     "DATA_DELIVERY_CONCLUDED": "Data delivery {deliveryName} has been concluded",
     "CONTRACTING_SKIPPED": "Contracting procedure was skipped",
-    "PROPOSAL_PUBLISHED": "The application has been published."
+    "PROPOSAL_PUBLISHED": "The application has been published.",
+    "FDPG_PROJECT_COMPONENTS_CHANGE": "Project components were changed by FDPG"
   },
   "header": {
     "login": "Login",
@@ -464,11 +464,6 @@
     "archiveProject": "Archive Project",
     "finishProject": "Finish Project",
     "finishProjectDecline": "Decline to finish Project",
-    "declineProjectFinish": "Decline to finish the project?",
-    "declineProjectFinishToContracting": "The project returns to Contracting, the status it was finished from. Contracts and signatures stay as they are.",
-    "declineProjectFinishToExpectDataDelivery": "The project returns to Data Delivery, the status it was finished from. The data deliveries stay as they are.",
-    "declineProjectFinishToDataResearch": "The project returns to Data Research.",
-    "toReadyToArchiveModalDescriptionOpenDeliveries": "The project is released for archiving and declared finished. These data deliveries are still open and keep running: {deliveries}. Cancel them first if they are no longer needed.",
     "toExpectDataDelivery": "Initiate Data Delivery",
     "messagesFromFdpg": "Messags from FDPG",
     "thereAreNoSignedContracts": "There are no signed contracts",
@@ -896,7 +891,12 @@
     "projectComponentsOneActiveRequired": "At least one entry must remain that is not crossed out.",
     "projectComponentsMaxCount": "A project can have at most 30 project components.",
     "projectComponentsChangedMeanwhile": "The project components were changed in the meantime. The page now shows the current list.",
-    "projectComponentsSelectDescription": "Please tick every project component your location takes part in. An approval needs at least one tick."
+    "projectComponentsSelectDescription": "Please tick every project component your location takes part in. An approval needs at least one tick.",
+    "declineProjectFinish": "Decline to finish the project?",
+    "declineProjectFinishToContracting": "The project returns to Contracting, the status it was finished from. Contracts and signatures stay as they are.",
+    "declineProjectFinishToExpectDataDelivery": "The project returns to Data Delivery, the status it was finished from. The data deliveries stay as they are.",
+    "declineProjectFinishToDataResearch": "The project returns to Data Research.",
+    "toReadyToArchiveModalDescriptionOpenDeliveries": "The project is released for archiving and declared finished. These data deliveries are still open and keep running: {deliveries}. Cancel them first if they are no longer needed."
   },
   "roles": {
     "FdpgMember": "FDPG Employee",
@@ -987,7 +987,7 @@
     "EXPECT_DATA_DELIVERY": "The project data/results are being prepared for collection.",
     "DATA_RESEARCH": "The project is in the analysis phase.",
     "DATA_CORRUPT": "The project data/results are in review.",
-    "FINISHED_PROJECT": "The project has been set to “Project finished” and is beeing check by the FDPG before project completion.",
+    "FINISHED_PROJECT": "The project has been set to “Project finished” and is being checked by the FDPG before project completion.",
     "READY_TO_ARCHIVE": "The project has been conclueded.",
     "LOC_DIZ_CHECK": "The project proposal must be reviewed by your DIZ by {date}.",
     "LOC_DIZ_APPROVED": "The project proposal needs to be reviewed by your UAC by {date}.",
@@ -1004,7 +1004,6 @@
     "LOC_RESEARCHER_ACCEPTED_CONTRACT": "Your location must sign the contract by {date}.",
     "LOC_CONDITIONAL_APPROVAL_ACCEPTED": "The contract requirements have been accepted. The contract for the project is in the process of being finalized.",
     "LOC_CONDITIONAL_APPROVAL_PENDING": "The contract requirements are being reviewed.",
-    "LOC_PROJECT_FINISHED_BEFORE_SIGNATURE": "The project was finished before your location signed the contract.",
     "PROJECT_IS_LOCKED": "The Proposal is currently locked for editing",
     "SUBSTATUS__DRAFT": "Draft",
     "SUBSTATUS__REJECTED": "Rejected",
@@ -1031,7 +1030,8 @@
     "SUBSTATUS__READY_TO_PUBLISH": "Ready to Publish",
     "SUBSTATUS__PUBLISHED": "Published",
     "SUBSTATUS__ARCHIVED": "Archived",
-    "PUBLISHED": "The project has been published."
+    "PUBLISHED": "The project has been published.",
+    "LOC_PROJECT_FINISHED_BEFORE_SIGNATURE": "The project was finished before your location signed the contract."
   },
   "locationStatus": {
     "DIZ_CHECK": "DIZ Check",
@@ -1151,7 +1151,6 @@
     "subdeliveryStatus__DELIVERED": "Delivered",
     "subdeliveryStatus__ACCEPTED": "Accepted",
     "subdeliveryStatus__REPEATED": "Repeated",
-    "deliveredLocationsCount": "Delivered: {delivered} of {total} locations",
     "manualEntry": "Enter data delivery manually",
     "createFurtherDataDelivery": "Create another data delivery",
     "initiateDataDeliveryTitle": "Create new delivery?",
@@ -1184,7 +1183,8 @@
     "copyToClipboard": "Copy link",
     "resultsFetched": "Fetch results",
     "confirmFetchedResultsTitle": "Fetch results",
-    "confirmFetchedResultsMessage": "Delivery will be marked as fetched"
+    "confirmFetchedResultsMessage": "Delivery will be marked as fetched",
+    "deliveredLocationsCount": "Delivered: {delivered} of {total} locations"
   },
   "registeringForm": {
     "syncDisabledMissingFields": "Cannot sync: Missing required fields {fields}. Please complete the Registration Info section before syncing.",
@@ -1225,7 +1225,6 @@
     "registerForm_projectCategory8": "Mental illnesses",
     "registerForm_projectCategory9": "Cardiovascular diseases",
     "registerForm_projectCategory10": "Effects of medications",
-    "registerForm_projectCategory11": "Stroke",
     "diagnoses": "Diagnoses",
     "diagnosesPlaceholder": "Enter diagnoses and press Enter",
     "procedures": "Procedures",
@@ -1239,6 +1238,7 @@
     "Step-ResearchProject": "Details of the research project ",
     "usageRegisterationForm": "Registeration Form",
     "removeParticipant": "Remove Institute",
-    "addAnotherPerson": "Add another Institute"
+    "addAnotherPerson": "Add another Institute",
+    "registerForm_projectCategory11": "Stroke"
   }
 }
