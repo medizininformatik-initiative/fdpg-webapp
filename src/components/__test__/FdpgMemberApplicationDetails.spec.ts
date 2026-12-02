@@ -254,6 +254,15 @@ describe('FdpgMemberApplicationDetails', () => {
         wrapper = mountFinished(ProposalStatus.ExpectDataDelivery)
         expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
       })
+
+      // An API version without statusBeforeFinish can return a project to DATA_RESEARCH and leave the value behind.
+      it.each([ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, ProposalStatus.DataCorrupt])(
+        'is shown in %s although a stale value says finished from CONTRACTING',
+        (status) => {
+          wrapper = mountFinished(status, ProposalStatus.Contracting)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+        },
+      )
     })
 
     it('renders FdpgProjectAssignee component', () => {
