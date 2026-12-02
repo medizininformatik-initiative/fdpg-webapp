@@ -65,7 +65,13 @@ export function useFdpgProposalCommon() {
     ProposalStatus.Archived,
   ]
 
-  const shouldDisplayDmsOverview = computed(() => showDmsCommentStatus.includes(status.value))
+  // A project finished from CONTRACTING never reached data delivery; the API refuses to create a delivery for it.
+  const isFinishedBeforeDataDelivery = computed(
+    () => proposalStore.currentProposal?.statusBeforeFinish === ProposalStatus.Contracting,
+  )
+  const shouldDisplayDmsOverview = computed(
+    () => showDmsCommentStatus.includes(status.value) && !isFinishedBeforeDataDelivery.value,
+  )
   const showDmsComments = computed(() => showDmsCommentStatus.includes(status.value))
 
   const possibleLocations = computed(() =>

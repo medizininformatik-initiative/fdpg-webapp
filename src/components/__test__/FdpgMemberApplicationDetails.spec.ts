@@ -216,6 +216,46 @@ describe('FdpgMemberApplicationDetails', () => {
       expect(wrapper.findComponent(FdpgChangeDeadlines).props('readOnly')).toBe(readOnly)
     })
 
+    describe('data delivery section', () => {
+      const mountFinished = (status: ProposalStatus, statusBeforeFinish?: ProposalStatus) => {
+        const pinia = createTestingPinia()
+        const store = useProposalStore(pinia)
+        store.currentProposal = {
+          ...mockProposal,
+          type: ProposalType.ApplicationForm,
+          status,
+          statusBeforeFinish,
+        } as IProposal
+        return shallowMount(FdpgMemberApplicationDetails, {
+          global: {
+            plugins: [pinia, i18n],
+            stubs: { 'el-container': false, DetailTopBar: true, DetailActionRow: true },
+          },
+        })
+      }
+
+      it.each([ProposalStatus.FinishedProject, ProposalStatus.ReadyToArchive, ProposalStatus.Archived])(
+        'is hidden in %s for a project finished from CONTRACTING',
+        (status) => {
+          wrapper = mountFinished(status, ProposalStatus.Contracting)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(false)
+        },
+      )
+
+      it.each([ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, undefined])(
+        'is shown in FINISHED_PROJECT for a project finished from %p',
+        (statusBeforeFinish) => {
+          wrapper = mountFinished(ProposalStatus.FinishedProject, statusBeforeFinish)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+        },
+      )
+
+      it('is shown in EXPECT_DATA_DELIVERY', () => {
+        wrapper = mountFinished(ProposalStatus.ExpectDataDelivery)
+        expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+      })
+    })
+
     it('renders FdpgProjectAssignee component', () => {
       wrapper = mountComponent()
       const fdpgProjectAssignee = wrapper.findComponent({ name: 'FdpgProjectAssignee' })
