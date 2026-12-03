@@ -14,7 +14,7 @@
     <ParticipatingResearcher v-if="proposalId"></ParticipatingResearcher>
 
     <ProjectDMSOverview
-      v-if="currentProposalStatus.includes(proposalStore.currentProposal?.status ?? ProposalStatus.Draft)"
+      v-if="dataDeliveryStatuses.includes(proposalStore.currentProposal?.status ?? ProposalStatus.Draft)"
     />
 
     <ProjectPublications
@@ -88,14 +88,16 @@ const { params } = useRoute()
 const proposalId = computed(() => params.id as string)
 const router = useRouter()
 const authStore = useAuthStore()
+// Publications and reports: in ARCHIVED only when the project has a publication (see fetchProposal).
 const currentProposalStatus = [
   ProposalStatus.ExpectDataDelivery,
   ProposalStatus.DataResearch,
   ProposalStatus.DataCorrupt,
   ProposalStatus.FinishedProject,
   ProposalStatus.ReadyToArchive,
-  ProposalStatus.Archived,
 ]
+// The data delivery section is also shown in ARCHIVED (FDPG-53).
+const dataDeliveryStatuses = [...currentProposalStatus, ProposalStatus.Archived]
 
 const status = computed(() => proposalStore.currentProposal?.status as ProposalStatus)
 

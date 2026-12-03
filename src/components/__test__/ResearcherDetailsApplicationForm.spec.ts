@@ -1,6 +1,6 @@
 import { createTestingPinia } from '@pinia/testing'
 import ResearcherDetailsApplicationForm from '../Proposals/Details/ResearcherDetailsApplicationForm.vue'
-import { shallowMount } from '@vue/test-utils'
+import { flushPromises, shallowMount } from '@vue/test-utils'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import { useCommentStore } from '@/stores/comment/comment.store'
 import type { MockedObject } from 'vitest'
@@ -14,6 +14,8 @@ import { useMessageBoxStore, type IMessageBox } from '@/stores/messageBox.store'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
+import ProjectPublications from '@/components/ProjectPublications.vue'
+import ProjectReports from '@/components/ProjectReports.vue'
 
 vi.mock('vue-i18n', () => ({
   createI18n: vi.fn(),
@@ -182,6 +184,56 @@ describe('ResearcherDetailsApplicationForm', () => {
       await nextTick()
 
       expect(wrapper.findComponent(ProjectDMSOverview).exists()).toBe(false)
+    })
+  })
+
+  describe('Publications and reports', () => {
+    const mountWith = async (status: ProposalStatus, publications: IProposal['publications']) => {
+      const loaded = { ...proposal, status, publications }
+      proposalStore.setCurrentProposal.mockReset()
+      proposalStore.setCurrentProposal.mockResolvedValueOnce(loaded)
+      proposalStore.currentProposal = loaded
+      const mounted = mountComponent(false)
+      await flushPromises()
+      return mounted
+    }
+
+    it.each([
+      ProposalStatus.ExpectDataDelivery,
+      ProposalStatus.DataResearch,
+      ProposalStatus.DataCorrupt,
+      ProposalStatus.FinishedProject,
+      ProposalStatus.ReadyToArchive,
+    ])('renders publications and reports in %s', async (status) => {
+      const mounted = await mountWith(status, [])
+
+      expect(mounted.findComponent(ProjectPublications).exists()).toBe(true)
+      expect(mounted.findComponent(ProjectReports).exists()).toBe(true)
+    })
+
+    it('does not render publications and reports in ARCHIVED without a publication', async () => {
+      const mounted = await mountWith(ProposalStatus.Archived, [])
+
+      expect(mounted.findComponent(ProjectPublications).exists()).toBe(false)
+      expect(mounted.findComponent(ProjectReports).exists()).toBe(false)
+      expect(mounted.findComponent(ProjectDMSOverview).exists()).toBe(true)
+    })
+
+    it('renders publications and reports in ARCHIVED with a publication', async () => {
+      const mounted = await mountWith(ProposalStatus.Archived, [
+        { _id: 'publication-1', title: 'Paper', doi: '10.1000/x', link: '' },
+      ] as unknown as IProposal['publications'])
+
+      expect(mounted.findComponent(ProjectPublications).exists()).toBe(true)
+      expect(mounted.findComponent(ProjectReports).exists()).toBe(true)
+      expect(mounted.findComponent(ProjectDMSOverview).exists()).toBe(true)
+    })
+
+    it('does not render publications and reports in CONTRACTING', async () => {
+      const mounted = await mountWith(ProposalStatus.Contracting, [])
+
+      expect(mounted.findComponent(ProjectPublications).exists()).toBe(false)
+      expect(mounted.findComponent(ProjectReports).exists()).toBe(false)
     })
   })
 })
