@@ -2,6 +2,7 @@ import type { IProjectStatus } from '@/types/project-status'
 import type { IProposal } from '@/types/proposal.types'
 import { LocationState, ProjectStatusType, ProposalStatus } from '@/types/proposal.types'
 import { getLocaleDateString } from '../date.util'
+import { isFinishedBeforeLocationSigned } from './finished-before-signature.util'
 
 export const getProjectStatus = (proposal: IProposal): IProjectStatus => {
   if (proposal.isLocked) {
@@ -20,19 +21,7 @@ export const getProjectStatus = (proposal: IProposal): IProjectStatus => {
     }
   }
   // A site that had not signed when FDPG finished the project in CONTRACTING.
-  if (
-    proposal.status &&
-    [ProposalStatus.FinishedProject, ProposalStatus.ReadyToArchive, ProposalStatus.Archived].includes(
-      proposal.status,
-    ) &&
-    proposal.locationStatus &&
-    [
-      LocationState.UacApproved,
-      LocationState.ResearcherAcceptedContract,
-      LocationState.ConditionalApprovalAccepted,
-      LocationState.ConditionalApprovalPending,
-    ].includes(proposal.locationStatus)
-  ) {
+  if (isFinishedBeforeLocationSigned(proposal.status, proposal.locationStatus)) {
     return { type: ProjectStatusType.neutral, description: 'projectStatus.LOC_PROJECT_FINISHED_BEFORE_SIGNATURE' }
   }
 
