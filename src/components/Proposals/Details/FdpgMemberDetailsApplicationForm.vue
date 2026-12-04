@@ -14,7 +14,6 @@
     <FdpgChangeDeadlines
       :deadlines="deadlines"
       :status="status"
-      :read-only="proposalStore.currentProposal?.isLocked"
       @saveDeadlines="handleSaveDeadlines"
     ></FdpgChangeDeadlines>
 

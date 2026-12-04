@@ -130,33 +130,6 @@ describe('FdpgChangeDeadlines.vue', () => {
     expect(orderList[1].isLocked).toBe(true)
   })
 
-  describe('readOnly', () => {
-    const mountWith = (props: Record<string, unknown>) =>
-      mount(FdpgChangeDeadlines, {
-        props: { deadlines: mockDeadlines, status: ProposalStatus.FdpgCheck, ...props },
-        global: { mocks: { $t } },
-      })
-
-    it('disables every deadline and the save button when set', async () => {
-      const readOnlyWrapper = mountWith({ readOnly: true })
-      await readOnlyWrapper.vm.$nextTick()
-
-      const items = readOnlyWrapper.findAllComponents({ name: 'FdpgDeadlineItem' })
-      expect(items).toHaveLength(2)
-      items.forEach((item) => expect(item.props('disabled')).toBe(true))
-      expect(readOnlyWrapper.find('.button-row button').attributes('disabled')).toBeDefined()
-    })
-
-    it('keeps the behaviour of today when not set', async () => {
-      const editableWrapper = mountWith({})
-      await editableWrapper.vm.$nextTick()
-
-      const items = editableWrapper.findAllComponents({ name: 'FdpgDeadlineItem' })
-      expect(items.map((item) => item.props('disabled'))).toEqual([false, true])
-      expect(editableWrapper.find('.button-row button').attributes('disabled')).toBeUndefined()
-    })
-  })
-
   it('handles empty deadlines object properly', () => {
     const emptyWrapper: any = mount(FdpgChangeDeadlines, {
       props: {

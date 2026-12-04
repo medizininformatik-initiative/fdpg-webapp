@@ -13,7 +13,7 @@
             v-model="proposalDeadlines[deadlineOrder.deadlineType]"
             :label="cleanDueDateKey(deadlineOrder.deadlineType)"
             :placeholder="$t(`proposal.dueDateNotSet`)"
-            :disabled="readOnly || deadlineOrder.isLocked"
+            :disabled="deadlineOrder.isLocked"
             :min-date="deadlineOrder.minDate"
             :max-date="deadlineOrder.maxDate"
           />
@@ -22,7 +22,7 @@
 
       <el-row justify="end" class="button-row">
         <el-col :span="3">
-          <el-button type="primary" :disabled="readOnly" @click="saveDeadlines">
+          <el-button type="primary" @click="saveDeadlines">
             {{ $t('general.save') }}
           </el-button>
         </el-col>
@@ -50,11 +50,6 @@ const props = defineProps({
   status: {
     type: String,
     required: true,
-  },
-  // A locked proposal cannot be changed; the API refuses the request.
-  readOnly: {
-    type: Boolean,
-    default: false,
   },
 })
 
