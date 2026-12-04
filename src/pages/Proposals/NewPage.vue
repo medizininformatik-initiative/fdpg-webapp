@@ -25,7 +25,7 @@
 
     <div class="form-container">
       <el-form v-if="proposalForm" ref="formRef" :model="proposalForm" :rules="rules" @validate="onValidate">
-        <div v-show="activeStep === CreatPrposalSteps.DataSources">
+        <div v-show="activeStep === CreatPrposalSteps.DataSources" :data-step="CreatPrposalSteps.DataSources">
           <div class="form-group">
             <el-row>
               <el-col :sm="18" :md="12" :lg="6">
@@ -80,7 +80,7 @@
           </div>
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.Variables">
+        <div v-show="activeStep === CreatPrposalSteps.Variables" :data-step="CreatPrposalSteps.Variables">
           <DIFEVariableSelection
             v-model="proposalForm.userProject.variableSelection"
             :platform="platform"
@@ -149,7 +149,11 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.Casesohort" v-if="!isRegisteringForm">
+        <div
+          v-show="activeStep === CreatPrposalSteps.Casesohort"
+          v-if="!isRegisteringForm"
+          :data-step="CreatPrposalSteps.Casesohort"
+        >
           <DifeSelectionOfCases
             v-if="isDifeSelected"
             v-model="proposalForm.userProject.selectionOfCases.difeSelectionOfCases"
@@ -174,7 +178,7 @@
           <TaskViewer :object-id="proposalForm.userProject?.selectionOfCases?._id" />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.DataUsage">
+        <div v-show="activeStep === CreatPrposalSteps.DataUsage" :data-step="CreatPrposalSteps.DataUsage">
           <TypeOfUse
             v-model="proposalForm.userProject.typeOfUse"
             :review-mode="isReviewMode"
@@ -197,7 +201,7 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ProjectDetails">
+        <div v-show="activeStep === CreatPrposalSteps.ProjectDetails" :data-step="CreatPrposalSteps.ProjectDetails">
           <FdpgLabel html-for="proposal.informationAboutTheUserProject" size="large" />
           <UserProjectInformation
             v-model="proposalForm.userProject"
@@ -211,7 +215,10 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ProjectParticipants">
+        <div
+          v-show="activeStep === CreatPrposalSteps.ProjectParticipants"
+          :data-step="CreatPrposalSteps.ProjectParticipants"
+        >
           <FdpgLabel size="large" html-for="proposal.applicant" v-if="!isRegisteringForm" />
           <ProjectApplicant
             v-model="proposalForm.applicant"
@@ -254,7 +261,7 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ResearchProject">
+        <div v-show="activeStep === CreatPrposalSteps.ResearchProject" :data-step="CreatPrposalSteps.ResearchProject">
           <ProjectDetails
             v-model="proposalForm.userProject.projectDetails"
             :requestedData="proposalForm.requestedData"
@@ -1383,6 +1390,16 @@ const scrollToAnchor = async () => {
     await nextTick()
     const element = document.getElementById(query.anchor as string)
     if (element) {
+      // The wizard only renders the active step's content (others are v-show hidden), so
+      // the anchor's step must become active before scrollIntoView can have any visible effect.
+      const stepWrapper = typeof element.closest === 'function' ? element.closest('[data-step]') : null
+      if (stepWrapper instanceof HTMLElement) {
+        const step = Number(stepWrapper.dataset.step) as CreatPrposalSteps
+        if (step && step !== layoutStore.activeStep) {
+          layoutStore.activeStep = step
+          await nextTick()
+        }
+      }
       element.scrollIntoView({ block: 'start', behavior: 'smooth' })
     }
   }
