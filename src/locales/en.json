@@ -186,7 +186,8 @@
     "DATA_DELIVERY_CANCELED": "Data delivery {deliveryName} has been canceled",
     "DATA_DELIVERY_CONCLUDED": "Data delivery {deliveryName} has been concluded",
     "CONTRACTING_SKIPPED": "Contracting procedure was skipped",
-    "PROPOSAL_PUBLISHED": "The application has been published."
+    "PROPOSAL_PUBLISHED": "The application has been published.",
+    "FDPG_PROJECT_COMPONENTS_CHANGE": "Project components were changed by FDPG"
   },
   "header": {
     "login": "Login",
@@ -874,7 +875,28 @@
     "institutePlaceholder": "Please select the location ",
     "parameter": "Parameter",
     "projectAbbreviationCheckFailed": "The project abbreviation could not be verified. Please check your connection and try again.",
-    "checkingProjectAbbreviation": "Checking availability…"
+    "checkingProjectAbbreviation": "Checking availability…",
+    "projectComponents": "Project components",
+    "projectComponentsEdit": "Edit project components",
+    "projectComponentsEditInfo": "Entries that a location has ticked cannot be removed. You can cross them out instead.",
+    "projectComponentsAdd": "Add entry",
+    "projectComponentsNamePlaceholder": "Name of the project component",
+    "projectComponentsRemove": "Remove",
+    "projectComponentsCrossOut": "Cross out",
+    "projectComponentsRestore": "Restore",
+    "projectComponentsCrossedOutLabel": "crossed out",
+    "projectComponentsEmpty": "There are no project components yet.",
+    "projectComponentsNameRequired": "Please enter a name.",
+    "projectComponentsNameDuplicate": "This name is already in the list.",
+    "projectComponentsOneActiveRequired": "At least one entry must remain that is not crossed out.",
+    "projectComponentsMaxCount": "A project can have at most 30 project components.",
+    "projectComponentsChangedMeanwhile": "The project components were changed in the meantime. The page now shows the current list.",
+    "projectComponentsSelectDescription": "Please tick every project component your location takes part in. An approval needs at least one tick.",
+    "declineProjectFinish": "Decline to finish the project?",
+    "declineProjectFinishToContracting": "The project returns to Contracting, the status it was finished from. Contracts and signatures stay as they are.",
+    "declineProjectFinishToExpectDataDelivery": "The project returns to Data Delivery, the status it was finished from. The data deliveries stay as they are.",
+    "declineProjectFinishToDataResearch": "The project returns to Data Research.",
+    "toReadyToArchiveModalDescriptionOpenDeliveries": "The project is released for archiving and declared finished. These data deliveries are still open and keep running: {deliveries}. Cancel them first if they are no longer needed."
   },
   "roles": {
     "FdpgMember": "FDPG Employee",
@@ -965,7 +987,7 @@
     "EXPECT_DATA_DELIVERY": "The project data/results are being prepared for collection.",
     "DATA_RESEARCH": "The project is in the analysis phase.",
     "DATA_CORRUPT": "The project data/results are in review.",
-    "FINISHED_PROJECT": "The project has been set to “Project finished” and is beeing check by the FDPG before project completion.",
+    "FINISHED_PROJECT": "The project has been set to “Project finished” and is being checked by the FDPG before project completion.",
     "READY_TO_ARCHIVE": "The project has been conclueded.",
     "LOC_DIZ_CHECK": "The project proposal must be reviewed by your DIZ by {date}.",
     "LOC_DIZ_APPROVED": "The project proposal needs to be reviewed by your UAC by {date}.",
@@ -1008,7 +1030,8 @@
     "SUBSTATUS__READY_TO_PUBLISH": "Ready to Publish",
     "SUBSTATUS__PUBLISHED": "Published",
     "SUBSTATUS__ARCHIVED": "Archived",
-    "PUBLISHED": "The project has been published."
+    "PUBLISHED": "The project has been published.",
+    "LOC_PROJECT_FINISHED_BEFORE_SIGNATURE": "The project was finished before your location signed the contract."
   },
   "locationStatus": {
     "DIZ_CHECK": "DIZ Check",
@@ -1160,7 +1183,8 @@
     "copyToClipboard": "Copy link",
     "resultsFetched": "Fetch results",
     "confirmFetchedResultsTitle": "Fetch results",
-    "confirmFetchedResultsMessage": "Delivery will be marked as fetched"
+    "confirmFetchedResultsMessage": "Delivery will be marked as fetched",
+    "deliveredLocationsCount": "Delivered: {delivered} of {total} locations"
   },
   "registeringForm": {
     "syncDisabledMissingFields": "Cannot sync: Missing required fields {fields}. Please complete the Registration Info section before syncing.",
@@ -1214,6 +1238,7 @@
     "Step-ResearchProject": "Details of the research project ",
     "usageRegisterationForm": "Registeration Form",
     "removeParticipant": "Remove Institute",
-    "addAnotherPerson": "Add another Institute"
+    "addAnotherPerson": "Add another Institute",
+    "registerForm_projectCategory11": "Stroke"
   }
 }

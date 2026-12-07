@@ -7,6 +7,18 @@
           <div class="delivery-info__el-collapse-item-title">
             {{ t('dataDelivery.deliveryName', { deliveryName: deliveryInfo.name }) }}
           </div>
+          <div
+            v-if="showDeliveredCount && deliveryInfo.locationCount !== undefined"
+            class="delivery-info__delivered-count"
+            data-testid="delivered-count"
+          >
+            {{
+              t('dataDelivery.deliveredLocationsCount', {
+                delivered: deliveryInfo.deliveredLocationCount ?? 0,
+                total: deliveryInfo.locationCount,
+              })
+            }}
+          </div>
           <div v-if="canInitiateDms" class="delivery-info__interaction">
             <el-button
               v-if="[DeliveryInfoStatus.PENDING, DeliveryInfoStatus.WAITING_FOR_DATA_SET].includes(deliveryInfo.status)"
@@ -336,6 +348,7 @@ const props = defineProps({
   canManualInitiate: { type: Boolean, default: false },
   canInitiateDsfDelivery: { type: Boolean, default: false },
   canFetchResults: { type: Boolean, default: false },
+  showDeliveredCount: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['openDialog:manualDelivery', 'openDialog:initiateDelivery', 'openDialog:newDms'])
@@ -551,6 +564,11 @@ onMounted(async () => {
   font-size: 1.25em;
   color: $gray-900;
   font-weight: bold;
+}
+
+.delivery-info__delivered-count {
+  color: $gray-900;
+  font-weight: normal;
 }
 
 .delivery-info__collapse-body {

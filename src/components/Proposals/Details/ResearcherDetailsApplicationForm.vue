@@ -2,6 +2,7 @@
   <el-container class="fdpg-proposal-details-page" v-if="proposalStore.currentProposal">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos
@@ -13,7 +14,7 @@
     <ParticipatingResearcher v-if="proposalId"></ParticipatingResearcher>
 
     <ProjectDMSOverview
-      v-if="currentProposalStatus.includes(proposalStore.currentProposal?.status ?? ProposalStatus.Draft)"
+      v-if="dataDeliveryStatuses.includes(proposalStore.currentProposal?.status ?? ProposalStatus.Draft)"
     />
 
     <ProjectPublications
@@ -71,6 +72,7 @@ import { computed, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppendixInfo from '../../AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
 import useDraftDownload from '@/composables/use-draft-download'
 import { useLocationStore } from '@/stores/locations/location.store'
@@ -86,6 +88,7 @@ const { params } = useRoute()
 const proposalId = computed(() => params.id as string)
 const router = useRouter()
 const authStore = useAuthStore()
+// Publications and reports: in ARCHIVED only when the project has a publication (see fetchProposal).
 const currentProposalStatus = [
   ProposalStatus.ExpectDataDelivery,
   ProposalStatus.DataResearch,
@@ -93,6 +96,8 @@ const currentProposalStatus = [
   ProposalStatus.FinishedProject,
   ProposalStatus.ReadyToArchive,
 ]
+// The data delivery section is also shown in ARCHIVED (FDPG-53).
+const dataDeliveryStatuses = [...currentProposalStatus, ProposalStatus.Archived]
 
 const status = computed(() => proposalStore.currentProposal?.status as ProposalStatus)
 

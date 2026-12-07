@@ -33,6 +33,29 @@
       </div>
     </section>
 
+    <section
+      v-if="components.length > 0"
+      class="section contract-conditions"
+      data-testId="project-components-checklist"
+    >
+      <h3 class="no-padding">{{ t('proposal.projectComponents') }}</h3>
+      <p>{{ t('proposal.projectComponentsSelectDescription') }}</p>
+      <el-checkbox-group v-model="selectedIds" class="contract-condition-row project-components-checklist">
+        <FdpgCheckbox
+          v-for="component in components"
+          :key="component._id"
+          :value="component._id as string"
+          :disabled="isDisabled || component.crossedOut"
+        >
+          <template v-if="component.crossedOut">
+            <s>{{ component.name }}</s>
+            <span class="visually-hidden"> ({{ t('proposal.projectComponentsCrossedOutLabel') }})</span>
+          </template>
+          <template v-else>{{ component.name }}</template>
+        </FdpgCheckbox>
+      </el-checkbox-group>
+    </section>
+
     <section class="section contract-conditions">
       <h3 class="no-padding">{{ $t('proposal.specifyTheAmountOfData') }}</h3>
       <p>{{ $t('proposal.asADataProviderYouMustSpecifyAQuantity') }}</p>
@@ -56,9 +79,10 @@ import useDownload from '@/composables/use-download'
 import useNotifications from '@/composables/use-notifications'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IConditionalApproval } from '@/types/proposal.types'
-import { computed, onMounted, reactive, ref, type PropType, type Ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch, type PropType, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FdpgTextEditor from './FdpgTextEditor.vue'
+import FdpgCheckbox from './FdpgCheckbox.vue'
 import { useI18n } from 'vue-i18n'
 import { useLocationStore } from '@/stores/locations/location.store'
 import type { ILocation } from '@/types/location.types'
@@ -119,14 +143,68 @@ const rules = ref<Record<string, any>>({
   dataVolume: [requiredValidation, { validator: requiredDataVolume, trigger: 'blur' }],
 })
 
+// Project components (FDPG-48). Entries without an id are the list derived before LOCATION_CHECK.
+const components = computed(() =>
+  (proposalStore.currentProposal?.projectComponents ?? []).filter((entry) => !!entry._id),
+)
+const activeComponentIds = computed(
+  () => new Set(components.value.filter((entry) => !entry.crossedOut).map((entry) => entry._id as string)),
+)
+
+const getInitialSelection = (): string[] => {
+  const listIds = new Set(components.value.map((entry) => entry._id))
+  const storedIds = (props.uacCondition.projectComponentIds ?? []).filter((id) => listIds.has(id))
+  if (storedIds.length > 0) {
+    return storedIds
+  }
+  // A single entry is ticked by default
+  const [onlyActiveId, ...otherActiveIds] = [...activeComponentIds.value]
+  return !props.isDisabled && onlyActiveId && otherActiveIds.length === 0 ? [onlyActiveId] : []
+}
+
+const selectedIds = ref<string[]>(getInitialSelection())
+
+// An approval needs a tick on an entry that is not crossed out, unless there is no such entry.
+const hasRequiredTicks = computed(
+  () => activeComponentIds.value.size === 0 || selectedIds.value.some((id) => activeComponentIds.value.has(id)),
+)
+
+const initialDataAmount = props.uacCondition.dataAmount
+const isDataAmountValid = ref<boolean>(typeof initialDataAmount === 'number' && initialDataAmount >= 0)
+
+const emitPositiveButtonState = () => {
+  emit('disableButton', { value: !(isDataAmountValid.value && hasRequiredTicks.value), button: 'positive' })
+}
+
+// A reloaded proposal (for example after "changed in the meantime") hands in a new condition object while this
+// component stays mounted. Start again from that object's stored answer, so refused ticks are not sent again.
+watch(
+  () => props.uacCondition,
+  () => {
+    selectedIds.value = getInitialSelection()
+  },
+)
+
+// The todo action reads the selection from the condition, as it reads the data amount (onValidate).
+watch(
+  [() => [...selectedIds.value], () => props.uacCondition],
+  () => {
+    // eslint-disable-next-line vue/no-mutating-props -- same hand-over as dataAmount; the parent sends the condition object
+    props.uacCondition.projectComponentIds = [...selectedIds.value]
+  },
+  { immediate: true },
+)
+watch(() => [...selectedIds.value], emitPositiveButtonState)
+
 const isValidToSubmit = ref<boolean>(false)
 const onValidate = (_field, value) => {
   isValidToSubmit.value = value
 
   if (value) {
     props.uacCondition.dataAmount = form.dataVolume
+    isDataAmountValid.value = true
 
-    emit('disableButton', { value: !value, button: 'positive' })
+    emitPositiveButtonState()
   }
 }
 
@@ -144,8 +222,7 @@ const getFileName = (uploadId?: string) => {
 }
 
 onMounted(async () => {
-  const dataAmount = props.uacCondition.dataAmount
-  emit('disableButton', { value: !(typeof dataAmount === 'number' && dataAmount >= 0), button: 'positive' })
+  emitPositiveButtonState()
   emit('disableButton', { value: props.isDisabled || !props.isDraft, button: 'negative' })
 
   const lm = await locationStore.getLocationLookupMap()
@@ -164,6 +241,23 @@ onMounted(async () => {
   .section {
     margin: unset;
   }
+}
+
+.project-components-checklist {
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .contract-conditions {
   margin-top: 1rem;

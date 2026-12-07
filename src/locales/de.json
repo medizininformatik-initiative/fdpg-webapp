@@ -186,7 +186,8 @@
     "DATA_DELIVERY_CANCELED": "Die Datenlieferung {deliveryName} wurde abgebrochen",
     "DATA_DELIVERY_CONCLUDED": "Die Datenlieferung {deliveryName} wurde beendet",
     "CONTRACTING_SKIPPED": "Vertragsschritt wurde übersprungen",
-    "PROPOSAL_PUBLISHED": "Die Bewerbung wurde veröffentlicht."
+    "PROPOSAL_PUBLISHED": "Die Bewerbung wurde veröffentlicht.",
+    "FDPG_PROJECT_COMPONENTS_CHANGE": "Projektkomponenten wurden durch FDPG geändert"
   },
   "header": {
     "login": "Anmelden",
@@ -874,7 +875,28 @@
     "institutePlaceholder": "Bitte wählen Sie den Standort",
     "parameter": "Parameter",
     "projectAbbreviationCheckFailed": "Das Projektkürzel konnte nicht überprüft werden. Bitte überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-    "checkingProjectAbbreviation": "Verfügbarkeit wird geprüft…"
+    "checkingProjectAbbreviation": "Verfügbarkeit wird geprüft…",
+    "projectComponents": "Projektkomponenten",
+    "projectComponentsEdit": "Projektkomponenten bearbeiten",
+    "projectComponentsEditInfo": "Einträge, die ein Standort angekreuzt hat, können nicht entfernt werden. Sie können sie stattdessen durchstreichen.",
+    "projectComponentsAdd": "Eintrag hinzufügen",
+    "projectComponentsNamePlaceholder": "Name der Projektkomponente",
+    "projectComponentsRemove": "Entfernen",
+    "projectComponentsCrossOut": "Durchstreichen",
+    "projectComponentsRestore": "Wiederherstellen",
+    "projectComponentsCrossedOutLabel": "durchgestrichen",
+    "projectComponentsEmpty": "Es gibt noch keine Projektkomponenten.",
+    "projectComponentsNameRequired": "Bitte geben Sie einen Namen ein.",
+    "projectComponentsNameDuplicate": "Dieser Name ist bereits in der Liste.",
+    "projectComponentsOneActiveRequired": "Mindestens ein Eintrag, der nicht durchgestrichen ist, muss bestehen bleiben.",
+    "projectComponentsMaxCount": "Ein Projekt kann höchstens 30 Projektkomponenten haben.",
+    "projectComponentsChangedMeanwhile": "Die Projektkomponenten wurden in der Zwischenzeit geändert. Die Seite zeigt jetzt die aktuelle Liste.",
+    "projectComponentsSelectDescription": "Bitte kreuzen Sie jede Projektkomponente an, an der sich Ihr Standort beteiligt. Für eine Zustimmung ist mindestens ein Kreuz nötig.",
+    "declineProjectFinish": "Projektabschluss ablehnen?",
+    "declineProjectFinishToContracting": "Das Projekt kehrt in den Status Vertrag zurück, aus dem es abgeschlossen wurde. Verträge und Unterschriften bleiben unverändert.",
+    "declineProjectFinishToExpectDataDelivery": "Das Projekt kehrt in den Status Datenlieferung zurück, aus dem es abgeschlossen wurde. Die Datenlieferungen bleiben unverändert.",
+    "declineProjectFinishToDataResearch": "Das Projekt kehrt in den Status Datenforschung zurück.",
+    "toReadyToArchiveModalDescriptionOpenDeliveries": "Das Projekt wird zum Archivieren freigegeben und als beendet erklärt. Diese Datenlieferungen sind noch offen und laufen weiter: {deliveries}. Brechen Sie sie vorher ab, wenn sie nicht mehr benötigt werden."
   },
   "roles": {
     "FdpgMember": "FDPG Mitarbeiter",
@@ -965,7 +987,7 @@
     "EXPECT_DATA_DELIVERY": "Die Projektdaten/-ergebnisse werden für die Abholung vorbereitet.",
     "DATA_RESEARCH": "Das Projekt befindet sich in der Analysephase.",
     "DATA_CORRUPT": "Die Projektdaten/-ergebnisse befinden sich in der Überprüfung.",
-    "FINISHED_PROJECT": "Das Projekt wurde durch die Forschenden auf “Projekt beendet” gesetzt. Die Voraussetzungen für den finalen Projektabschluss werden nun durch das FDPG geprüft.",
+    "FINISHED_PROJECT": "Das Projekt wurde auf “Projekt beendet” gesetzt. Die Voraussetzungen für den finalen Projektabschluss werden nun durch das FDPG geprüft.",
     "READY_TO_ARCHIVE": "Das Projekt ist abgeschlossen.",
     "LOC_DIZ_CHECK": "Der Projektvorschlag muss bis zum {date} von Ihrem DIZ geprüft werden.",
     "LOC_DIZ_APPROVED": "Der Projektvorschlag muss bis zum {date} von Ihrem UAC geprüft werden.",
@@ -1008,7 +1030,8 @@
     "SUBSTATUS__READY_TO_PUBLISH": "Bereit zur Veröffentlichung",
     "SUBSTATUS__PUBLISHED": "Veröffentlicht",
     "SUBSTATUS__ARCHIVED": "Archiviert",
-    "PUBLISHED": "Das Projekt wurde veröffentlicht."
+    "PUBLISHED": "Das Projekt wurde veröffentlicht.",
+    "LOC_PROJECT_FINISHED_BEFORE_SIGNATURE": "Das Projekt wurde beendet, bevor Ihr Standort den Vertrag unterschrieben hat."
   },
   "locationStatus": {
     "DIZ_CHECK": "DIZ Prüfung",
@@ -1160,7 +1183,8 @@
     "copyToClipboard": "Link kopieren",
     "resultsFetched": "Datenlieferung abholen",
     "confirmFetchedResultsTitle": "Datenlieferung abholen",
-    "confirmFetchedResultsMessage": "Lieferung wird als abgeholt markiert"
+    "confirmFetchedResultsMessage": "Lieferung wird als abgeholt markiert",
+    "deliveredLocationsCount": "Geliefert: {delivered} von {total} Standorten"
   },
   "registeringForm": {
     "syncDisabledMissingFields": "Synchronisierung nicht möglich: Fehlende erforderliche Felder {fields}. Bitte füllen Sie vor der Synchronisierung den Abschnitt „Registrierungsinformationen“ aus.",
@@ -1212,6 +1236,7 @@
     "Step-ResearchProject": "Details zum Forschungsprojekt",
     "usageRegisterationForm": "Registrierformular",
     "removeParticipant": "Institut entfernen",
-    "addAnotherPerson": "Weitere Institut hinzufügen"
+    "addAnotherPerson": "Weitere Institut hinzufügen",
+    "registerForm_projectCategory11": "Schlaganfall"
   }
 }

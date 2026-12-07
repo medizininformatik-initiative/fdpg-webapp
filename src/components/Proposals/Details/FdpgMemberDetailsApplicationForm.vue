@@ -2,6 +2,7 @@
   <el-container v-if="proposalStore.currentProposal" class="fdpg-member-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos :project-todos="projectTodos"></ProjectTodos>
@@ -88,6 +89,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import ContractParticipants from '@/components/ContractParticipants.vue'
 import DetailActionRow from '@/components/DetailActionRow.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
@@ -241,7 +243,9 @@ const topBarButtons = computed<IButtonConfig[]>(() => [
     action: handleFinishProjectClick,
     position: 'right',
     isDisabled: proposalStore.currentProposal?.isLocked,
-    isHidden: status.value !== ProposalStatus.DataResearch,
+    isHidden: ![ProposalStatus.Contracting, ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch].includes(
+      status.value,
+    ),
   },
   {
     type: 'primary',
@@ -310,7 +314,6 @@ const actionButtons = computed<IDetailActionRow[]>(() => [
     isHidden: !(
       status.value === ProposalStatus.FdpgCheck ||
       status.value === ProposalStatus.LocationCheck ||
-      status.value === ProposalStatus.Contracting ||
       status.value === ProposalStatus.Rework
     ),
   },

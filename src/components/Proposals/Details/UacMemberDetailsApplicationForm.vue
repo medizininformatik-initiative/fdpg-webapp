@@ -2,6 +2,7 @@
   <el-container class="uac-proposal-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ReviewMemberCohortSelection
       v-if="proposalStore.currentProposal?.selectedDataSources?.includes?.(PlatformIdentifier.Mii)"
@@ -36,6 +37,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import DeclineDialog from '@/components/DeclineDialog.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
 import MessageCenter from '@/components/MessageCenter.vue'

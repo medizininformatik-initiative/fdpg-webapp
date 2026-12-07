@@ -77,6 +77,48 @@ describe('LocationSelect.vue', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.at(-1)).toEqual(['KC', 'Charité'])
   })
 
+  it('should close the dropdown without error when modelValue is undefined', async () => {
+    const undefinedWrapper = mount(LocationSelect, {
+      props: {
+        modelValue: undefined as unknown as string[],
+        placeholder: 'placeholder',
+        minimumSelection: [],
+        allLocations: [...mockLocations],
+      },
+      global: {
+        plugins: [createTestingPinia()],
+        stubs: ['el-progress'],
+      },
+    })
+    const component = undefinedWrapper.findComponent(ElSelect)
+
+    await component.vm.$emit('visible-change', true)
+    await component.vm.$emit('visible-change', false)
+
+    expect(undefinedWrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should apply the minimum selection when the dropdown closes and modelValue is undefined', async () => {
+    const undefinedWrapper = mount(LocationSelect, {
+      props: {
+        modelValue: undefined as unknown as string[],
+        placeholder: 'placeholder',
+        minimumSelection: ['KC'],
+        allLocations: [...mockLocations],
+      },
+      global: {
+        plugins: [createTestingPinia()],
+        stubs: ['el-progress'],
+      },
+    })
+    const component = undefinedWrapper.findComponent(ElSelect)
+
+    await component.vm.$emit('visible-change', true)
+    await component.vm.$emit('visible-change', false)
+
+    expect(undefinedWrapper.emitted('update:modelValue')?.at(-1)?.at(-1)).toEqual(['KC'])
+  })
+
   describe('checkAll and indeterminate state', () => {
     it('should set indeterminate to true when some but not all locations are selected on mount', () => {
       // mounted with ['KC', 'KUM', 'MHH'] which is a subset of all locations
@@ -119,6 +161,24 @@ describe('LocationSelect.vue', () => {
 
       expect(emptyWrapper.vm.checkAll).toBe(false)
       expect(emptyWrapper.vm.indeterminate).toBe(false)
+    })
+
+    it('should mount without error and show nothing selected when modelValue is undefined', () => {
+      const undefinedWrapper = mount(LocationSelect, {
+        props: {
+          modelValue: undefined as unknown as string[],
+          placeholder: 'placeholder',
+          minimumSelection: [],
+          allLocations: [...mockLocations],
+        },
+        global: {
+          plugins: [createTestingPinia()],
+          stubs: ['el-progress'],
+        },
+      })
+
+      expect(undefinedWrapper.vm.checkAll).toBe(false)
+      expect(undefinedWrapper.vm.indeterminate).toBe(false)
     })
 
     it('should update indeterminate when modelValue changes from partial to all', async () => {

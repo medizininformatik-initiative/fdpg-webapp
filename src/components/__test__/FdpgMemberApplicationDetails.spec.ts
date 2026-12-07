@@ -195,6 +195,60 @@ describe('FdpgMemberApplicationDetails', () => {
       expect(appendixInfo.exists()).toBe(true)
     })
 
+    it('renders ProjectComponents component', () => {
+      wrapper = mountComponent()
+      expect(wrapper.findComponent({ name: 'ProjectComponents' }).exists()).toBe(true)
+    })
+
+    describe('data delivery section', () => {
+      const mountFinished = (status: ProposalStatus, statusBeforeFinish?: ProposalStatus) => {
+        const pinia = createTestingPinia()
+        const store = useProposalStore(pinia)
+        store.currentProposal = {
+          ...mockProposal,
+          type: ProposalType.ApplicationForm,
+          status,
+          statusBeforeFinish,
+        } as IProposal
+        return shallowMount(FdpgMemberApplicationDetails, {
+          global: {
+            plugins: [pinia, i18n],
+            stubs: { 'el-container': false, DetailTopBar: true, DetailActionRow: true },
+          },
+        })
+      }
+
+      it.each([ProposalStatus.FinishedProject, ProposalStatus.ReadyToArchive, ProposalStatus.Archived])(
+        'is hidden in %s for a project finished from CONTRACTING',
+        (status) => {
+          wrapper = mountFinished(status, ProposalStatus.Contracting)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(false)
+        },
+      )
+
+      it.each([ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, undefined])(
+        'is shown in FINISHED_PROJECT for a project finished from %p',
+        (statusBeforeFinish) => {
+          wrapper = mountFinished(ProposalStatus.FinishedProject, statusBeforeFinish)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+        },
+      )
+
+      it('is shown in EXPECT_DATA_DELIVERY', () => {
+        wrapper = mountFinished(ProposalStatus.ExpectDataDelivery)
+        expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+      })
+
+      // An API version without statusBeforeFinish can return a project to DATA_RESEARCH and leave the value behind.
+      it.each([ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, ProposalStatus.DataCorrupt])(
+        'is shown in %s although a stale value says finished from CONTRACTING',
+        (status) => {
+          wrapper = mountFinished(status, ProposalStatus.Contracting)
+          expect(wrapper.findComponent({ name: 'ProjectDMSOverview' }).exists()).toBe(true)
+        },
+      )
+    })
+
     it('renders FdpgProjectAssignee component', () => {
       wrapper = mountComponent()
       const fdpgProjectAssignee = wrapper.findComponent({ name: 'FdpgProjectAssignee' })
@@ -248,6 +302,66 @@ describe('FdpgMemberApplicationDetails', () => {
 
       expect(vm.actionButtons).toBeDefined()
       expect(Array.isArray(vm.actionButtons)).toBe(true)
+    })
+  })
+
+  describe('Status buttons', () => {
+    const topBarButton = (status: ProposalStatus, testId: string) => {
+      wrapper = mountComponent(true, status)
+      return ((wrapper.vm as any).topBarButtons as IButtonConfig[]).find((button) => button.testId === testId)
+    }
+
+    const actionButton = (status: ProposalStatus, testId: string) => {
+      wrapper = mountComponent(true, status)
+      return ((wrapper.vm as any).actionButtons as IDetailActionRow[]).find((button) => button.testId === testId)
+    }
+
+    it.each([ProposalStatus.Contracting, ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch])(
+      'shows Finish Project in %s',
+      (status) => {
+        expect(topBarButton(status, 'button__finishProject')?.isHidden).toBe(false)
+      },
+    )
+
+    it.each([
+      ProposalStatus.LocationCheck,
+      ProposalStatus.DataCorrupt,
+      ProposalStatus.FinishedProject,
+      ProposalStatus.ReadyToArchive,
+      ProposalStatus.Archived,
+    ])('hides Finish Project in %s', (status) => {
+      expect(topBarButton(status, 'button__finishProject')?.isHidden).toBe(true)
+    })
+
+    it('disables Finish Project when the proposal is locked', () => {
+      const pinia = createTestingPinia()
+      const store = useProposalStore(pinia)
+      store.currentProposal = { ...mockProposal, status: ProposalStatus.Contracting, isLocked: true }
+      wrapper = shallowMount(FdpgMemberApplicationDetails, {
+        global: { plugins: [pinia, i18n], stubs: { DetailTopBar: true, DetailActionRow: true } },
+      })
+
+      const finishProject = ((wrapper.vm as any).topBarButtons as IButtonConfig[]).find(
+        (button) => button.testId === 'button__finishProject',
+      )
+      expect(finishProject?.isDisabled).toBe(true)
+    })
+
+    it.each([ProposalStatus.FdpgCheck, ProposalStatus.LocationCheck, ProposalStatus.Rework])(
+      'shows Reject application in %s',
+      (status) => {
+        expect(actionButton(status, 'button__rejectProposal')?.isHidden).toBe(false)
+      },
+    )
+
+    it('hides Reject application in CONTRACTING', () => {
+      expect(actionButton(ProposalStatus.Contracting, 'button__rejectProposal')?.isHidden).toBe(true)
+    })
+
+    it.each(Object.values(ProposalStatus))('shows Decline to finish Project in %s only if finished', (status) => {
+      expect(actionButton(status, 'button__finishProjectDecline')?.isHidden).toBe(
+        status !== ProposalStatus.FinishedProject,
+      )
     })
   })
 })

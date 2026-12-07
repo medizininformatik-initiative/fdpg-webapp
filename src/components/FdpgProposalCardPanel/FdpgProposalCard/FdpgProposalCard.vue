@@ -7,7 +7,7 @@
     @keydown.prevent.esc="focusCard($event)"
     @focus="handleFocus($event)"
   >
-    <div class="header" :class="{ warn: proposal.computedDueDate !== undefined && proposal.computedDueDate < 0 }">
+    <div class="header" :class="{ warn: dueDate !== undefined && dueDate < 0 }">
       <h5 class="title">
         {{ proposal.projectAbbreviation }}
       </h5>
@@ -39,11 +39,11 @@
         </span>
       </span>
       <span v-else-if="!isRegisteringForm" class="due-date">
-        <template v-if="proposal.computedDueDate !== undefined && proposal.computedDueDate >= 0">{{
-          $t('dashboard.xDaysLeft', { x: proposal.computedDueDate })
+        <template v-if="dueDate !== undefined && dueDate >= 0">{{
+          $t('dashboard.xDaysLeft', { x: dueDate })
         }}</template>
-        <template v-else-if="proposal.computedDueDate !== undefined && proposal.computedDueDate < 0">{{
-          $t('dashboard.xDaysOverdue', { x: -proposal.computedDueDate })
+        <template v-else-if="dueDate !== undefined && dueDate < 0">{{
+          $t('dashboard.xDaysOverdue', { x: -dueDate })
         }}</template>
       </span>
     </div>
@@ -98,6 +98,7 @@ import { FdpgTaskType, ProposalStatus } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
 import { getDateDiff } from '@/utils/date.util'
+import { isFinishedBeforeLocationSigned } from '@/utils/project-status-handling/finished-before-signature.util'
 import type { PropType } from 'vue'
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -131,6 +132,13 @@ const emits = defineEmits(['delete', 'duplicate'])
 
 const submittedAgo = computed(() => Math.abs(getDateDiff(props.proposal.submittedAt, 0)))
 const editedAgo = computed(() => Math.abs(getDateDiff(props.proposal.updatedAt, 0)))
+
+// A site that had not signed when FDPG finished the project has no deadline left in it.
+const dueDate = computed(() =>
+  isFinishedBeforeLocationSigned(props.proposal.status, props.proposal.locationState)
+    ? undefined
+    : props.proposal.computedDueDate,
+)
 
 const authStore = useAuthStore()
 const showLocationVoting = computed(() => {
