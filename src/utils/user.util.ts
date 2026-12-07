@@ -13,6 +13,11 @@ export function userHasPermission(permittedRoles: Role[]): boolean {
   )
 }
 
+/** True when the role selected for this session is DataSourceAdmin (FA-36). */
+export function isDataSourceAdminSelected(): boolean {
+  return useAuthStore().singleKnownRole === Role.DataSourceAdmin
+}
+
 export function transformKeycloakAttributesToDataSource(
   dataSourceString: string | undefined,
   singleKnownRole: Role | undefined,

@@ -15,7 +15,7 @@ export const getPanelQuery = (type: CardType, userRole: Role, fetchingType: Proj
     } else if (isExtendedFdpgCardType(type)) {
       return PanelQueryObj[userRole][type][fetchingType]
     }
-  } else if (userRole !== Role.Admin) {
+  } else if (userRole !== Role.Admin && userRole !== Role.DataSourceAdmin) {
     const roleMap = PanelQueryObj[userRole]
     if (type in roleMap) {
       const typedType = type as keyof typeof roleMap

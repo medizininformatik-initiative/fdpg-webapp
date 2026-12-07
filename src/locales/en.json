@@ -111,7 +111,9 @@
     "operations": "Operations",
     "syncInProgress": "Sync is running",
     "syncInProgressMessage": "Sync is currently running",
-    "errorFetchingData": "There was an error while fetching the data."
+    "errorFetchingData": "There was an error while fetching the data.",
+    "dataSource": "Data source",
+    "dataSourceYouWorkOn": "Data source you work on"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -132,7 +134,8 @@
     "progress": "Progress:",
     "completed": "{progress}% filled out",
     "published": "P-Registration",
-    "overview": "Overview"
+    "overview": "Overview",
+    "myDataSource": "My data source"
   },
   "history": {
     "PROPOSAL_CREATING": "Proposal has been created",
@@ -238,7 +241,9 @@
     "dashboard": "Dashboard",
     "published": "Published",
     "archived": "Archived",
-    "pending": "Pending"
+    "pending": "Pending",
+    "noDataSourceAccessTitle": "You have no access to a data source yet",
+    "noDataSourceAccessText": "You work on a data source once its key is in your assignedDataSources in Keycloak and Admin has created it in the registry."
   },
   "proposal": {
     "mIIUsageApplicationForm": "Application form and study protocol",
@@ -459,7 +464,7 @@
     "proposalTask": "TODO from the Research Data Portal",
     "denyProposal": "Deny proposal",
     "acceptProposal": "Accept proposal",
-    "initiateContract": "Inititate contract",
+    "initiateContract": "Initiate contract",
     "toLocationCheck": "Forward application",
     "archiveProject": "Archive Project",
     "finishProject": "Finish Project",
@@ -919,7 +924,9 @@
     "participantRole_RESEARCHER": "Editor",
     "participantRole_RESPONSIBLE_SCIENTIST": "Responsible Scientist",
     "DataManagementOffice": "Data Management Office",
-    "HEADER_DataManagementOffice": "DMO"
+    "HEADER_DataManagementOffice": "DMO",
+    "DataSourceAdmin": "Data Source Admin",
+    "HEADER_DataSourceAdmin": "Data Source Admin"
   },
   "countries": {
     "AD": "Andorra",

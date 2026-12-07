@@ -111,7 +111,9 @@
     "operations": "Operationen",
     "syncInProgress": "Sync is running",
     "syncInProgressMessage": "Sync is currently running",
-    "errorFetchingData": "Beim Abrufen der Daten ist ein Fehler aufgetreten."
+    "errorFetchingData": "Beim Abrufen der Daten ist ein Fehler aufgetreten.",
+    "dataSource": "Datenquelle",
+    "dataSourceYouWorkOn": "Datenquelle, an der Sie arbeiten"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -132,7 +134,8 @@
     "progress": "Fortschritt:",
     "completed": "{progress}% ausgefüllt ",
     "published": "P-Registrierung",
-    "overview": "Überblick"
+    "overview": "Überblick",
+    "myDataSource": "Meine Datenquelle"
   },
   "history": {
     "PROPOSAL_CREATING": "Antrag wurde erstellt",
@@ -238,7 +241,9 @@
     "dashboard": "Dashboard",
     "published": "Veröffentlicht",
     "archived": "Abgelegt",
-    "pending": "Ausstehend"
+    "pending": "Ausstehend",
+    "noDataSourceAccessTitle": "Sie haben noch keinen Zugriff auf eine Datenquelle",
+    "noDataSourceAccessText": "Sie arbeiten an einer Datenquelle, sobald ihr Schlüssel in Ihren assignedDataSources in Keycloak steht und Admin sie im Register angelegt hat."
   },
   "proposal": {
     "mIIUsageApplicationForm": "Nutzungsantragsformular und Studienprotokoll",
@@ -919,7 +924,9 @@
     "participantRole_RESEARCHER": "Bearbeiter",
     "participantRole_RESPONSIBLE_SCIENTIST": "verantwortlichen Wissenschaftler",
     "DataManagementOffice": "Datenmanagementstelle",
-    "HEADER_DataManagementOffice": "DMST"
+    "HEADER_DataManagementOffice": "DMST",
+    "DataSourceAdmin": "Data Source Admin",
+    "HEADER_DataSourceAdmin": "Data Source Admin"
   },
   "countries": {
     "AD": "Andorra",

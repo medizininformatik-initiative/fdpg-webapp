@@ -45,7 +45,11 @@ const mainMenu: ComputedRef<SidebarMenu[]> = computed(() => {
   const baseMenu = [...(mainMenuMap[authStore.singleKnownRole] || [])]
 
   // Add published page to base menu if user has RegisteringMember role (but not for RegisteringMember themselves)
-  if (authStore.singleKnownRole !== Role.FdpgMember && authStore.singleKnownRole !== Role.RegisteringMember) {
+  if (
+    authStore.singleKnownRole !== Role.FdpgMember &&
+    authStore.singleKnownRole !== Role.RegisteringMember &&
+    authStore.singleKnownRole !== Role.DataSourceAdmin
+  ) {
     const hasRegisteringMemberRole = authStore.isRegisteringMember
     if (hasRegisteringMemberRole) {
       const publishedMenuItem: SidebarRouteMenu = {
@@ -115,6 +119,14 @@ const fdpgRoleSidebar: SidebarMenu[] = [
 ]
 
 const mainMenuMap: Menu = {
+  [Role.DataSourceAdmin]: [
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminHome,
+      title: 'sidebar.myDataSource',
+      icon: 'bi bi-house-fill',
+    },
+  ],
   [Role.Admin]: [
     {
       kind: MenuType.Route,
@@ -220,7 +232,8 @@ const secondaryMenu: SidebarMenu[] = [
 watch(
   () => authStore.singleKnownRole,
   (newRole, oldRole) => {
-    if (newRole !== oldRole) {
+    // A DataSourceAdmin never reads applications, and the API refuses the role on both calls (FA-36).
+    if (newRole !== oldRole && newRole !== Role.DataSourceAdmin) {
       proposalStore.getStatistics()
       configStore.getAlertConfig()
     }

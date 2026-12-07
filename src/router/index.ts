@@ -49,6 +49,15 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: '/ds',
+        name: RouteName.DataSourceAdminHome,
+        component: () => import('@/components/DataSourceAdmin/DataSourceAdminHome.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin],
+        },
+      },
+      {
         path: '/pending',
         name: RouteName.Pending,
         component: () => import('@/components/Dashboard/DashboardComponent.vue'),

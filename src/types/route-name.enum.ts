@@ -16,6 +16,7 @@ export enum RouteName {
   Locations = 'Locations',
   DataSources = 'DataSources',
   Overview = 'Overview',
+  DataSourceAdminHome = 'DataSourceAdminHome',
 }
 
 export type FdpgDashboardRoutes =
