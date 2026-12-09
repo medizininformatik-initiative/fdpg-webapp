@@ -314,6 +314,17 @@
             </FdpgUpload>
           </template>
         </div>
+        <!-- Phase 1: the configured data source's part of each page. Never shown for MII or DIfE. -->
+        <template v-if="isConfiguredApplication">
+          <ConfiguredStepPart
+            v-for="step in configuredPartSteps"
+            v-show="activeStep === step"
+            :key="step"
+            v-model="proposalForm"
+            :step="step"
+            :review-mode="isReviewMode"
+          />
+        </template>
         <ShoppingList v-model="proposalForm.selectedDataSources" />
       </el-form>
     </div>
@@ -431,6 +442,7 @@ import RegisterVariableSelection from './Variables/RegisterVariableSelection.vue
 import { debounce } from 'lodash-es'
 
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
+import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
 import type { ILocation } from '@/types/location.types'
 import { useLocationStore } from '@/stores/locations/location.store'
 // Map each step to its corresponding form fields
@@ -746,6 +758,13 @@ const isMIISelected = computed(() => {
 })
 const isDifeSelected = computed(() => {
   return platform?.value?.includes(PlatformIdentifier.DIFE)
+})
+
+// Phase 1: an application to a configured data source. MII and DIfE applications never have one.
+const isConfiguredApplication = computed(() => (proposalForm.value?.configuredDataSources?.length ?? 0) > 0)
+const configuredPartSteps = computed(() => layoutStore.filteredSteps.map((item) => item.step))
+watch(isConfiguredApplication, (isConfigured) => layoutStore.setIsConfiguredApplication(isConfigured), {
+  immediate: true,
 })
 
 // Keep biosamples state stable: clear/init only on BIOSAMPLE toggle to avoid empty autosaves

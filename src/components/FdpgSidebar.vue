@@ -126,6 +126,18 @@ const mainMenuMap: Menu = {
       title: 'sidebar.myDataSource',
       icon: 'bi bi-house-fill',
     },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminForm,
+      title: 'sidebar.formEditor',
+      icon: 'bi bi-ui-checks',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminVariables,
+      title: 'sidebar.variables',
+      icon: 'bi bi-table',
+    },
   ],
   [Role.Admin]: [
     {
@@ -139,6 +151,37 @@ const mainMenuMap: Menu = {
       to: RouteName.Archived,
       title: 'general.archive',
       icon: 'bi bi-archive-fill',
+    },
+    // Phase 1 (delivery A)
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminRecords,
+      title: 'sidebar.records',
+      icon: 'bi bi-cloud-download',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminDataHolders,
+      title: 'sidebar.dataHolders',
+      icon: 'bi bi-building',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminRegistry,
+      title: 'sidebar.registry',
+      icon: 'bi bi-database',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminReleases,
+      title: 'sidebar.releases',
+      icon: 'bi bi-check2-square',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminGuide,
+      title: 'sidebar.guidePage',
+      icon: 'bi bi-signpost',
     },
   ],
   [Role.FdpgMember]: [...fdpgRoleSidebar],

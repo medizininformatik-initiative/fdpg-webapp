@@ -160,6 +160,8 @@ export const transformForm = (
     conditionalApprovalsCount: form?.conditionalApprovalsCount,
     uacApprovalsCount: form?.uacApprovalsCount,
     selectedDataSources: form?.selectedDataSources ?? [],
+    // Absent on MII and DIfE applications, so nothing is sent for them.
+    configuredDataSources: form?.configuredDataSources,
     dizDetails: form?.dizDetails ?? [],
     type: form?.type,
     registerInfo: transformRegisterInfo(form?.registerInfo),

@@ -17,6 +17,18 @@ export enum RouteName {
   DataSources = 'DataSources',
   Overview = 'Overview',
   DataSourceAdminHome = 'DataSourceAdminHome',
+  // Phase 1 (delivery A): Admin
+  AdminRecords = 'AdminRecords',
+  AdminDataHolders = 'AdminDataHolders',
+  AdminRegistry = 'AdminRegistry',
+  AdminRegistryNew = 'AdminRegistryNew',
+  AdminRegistryDetail = 'AdminRegistryDetail',
+  AdminReleases = 'AdminReleases',
+  AdminReleaseDetail = 'AdminReleaseDetail',
+  AdminGuide = 'AdminGuide',
+  // Phase 1 (delivery A): DataSourceAdmin
+  DataSourceAdminForm = 'DataSourceAdminForm',
+  DataSourceAdminVariables = 'DataSourceAdminVariables',
 }
 
 export type FdpgDashboardRoutes =

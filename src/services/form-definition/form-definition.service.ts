@@ -1,0 +1,30 @@
+import { ApiClient } from '@/httpClients/api/api.client'
+import type { IBasicField, IFormDefinition, IFormDraftSave, IFormValidationResult } from '@/types/form-definition.types'
+
+/** The application forms of configured data sources. */
+export class FormDefinitionService {
+  private basePath = '/form-definitions'
+  private apiClient = new ApiClient().client
+
+  async getBasicFields(): Promise<IBasicField[]> {
+    const response = await this.apiClient.get(`${this.basePath}/basic-fields`)
+    return response.data
+  }
+
+  /** The data source's draft; the API answers 404 while there is none. */
+  async getDraft(key: string): Promise<IFormDefinition> {
+    const response = await this.apiClient.get(`${this.basePath}/${encodeURIComponent(key)}/draft`)
+    return response.data
+  }
+
+  async saveDraft(key: string, draft: IFormDraftSave): Promise<IFormDefinition> {
+    const response = await this.apiClient.put(`${this.basePath}/${encodeURIComponent(key)}/draft`, draft)
+    return response.data
+  }
+
+  /** "Check for problems". */
+  async validateDraft(key: string): Promise<IFormValidationResult> {
+    const response = await this.apiClient.post(`${this.basePath}/${encodeURIComponent(key)}/draft/validate`)
+    return response.data
+  }
+}

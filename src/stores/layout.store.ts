@@ -1,5 +1,5 @@
 import type { IBreadcrumb } from '@/types/breadcrumb.interface'
-import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
+import { CONFIGURED_ONLY_STEPS, CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { RouteName } from '@/types/route-name.enum'
 import { defineStore } from 'pinia'
 
@@ -15,6 +15,8 @@ interface ILayoutStore {
   validatedFields: number
   formTouched: boolean
   isRegisteringForm: boolean
+  /** The application holds a configured data source; it then shows the guide and final-check pages. */
+  isConfiguredApplication: boolean
 }
 export interface ICreateProposalStep {
   step: CreatPrposalSteps
@@ -28,12 +30,14 @@ export const useLayoutStore = defineStore('layout', {
     lastDashboard: RouteName.Dashboard,
     createProposalSteps: [
       { step: CreatPrposalSteps.DataSources, validation: null },
+      { step: CreatPrposalSteps.Guide, validation: null },
       { step: CreatPrposalSteps.Variables, validation: null },
       { step: CreatPrposalSteps.Casesohort, validation: null },
       { step: CreatPrposalSteps.DataUsage, validation: null },
       { step: CreatPrposalSteps.ProjectDetails, validation: null },
       { step: CreatPrposalSteps.ProjectParticipants, validation: null },
       { step: CreatPrposalSteps.ResearchProject, validation: null },
+      { step: CreatPrposalSteps.FinalCheck, validation: null },
     ],
     activeStep: CreatPrposalSteps.DataSources,
     isShoppingListOpen: false,
@@ -42,6 +46,7 @@ export const useLayoutStore = defineStore('layout', {
     validatedFields: 0,
     formTouched: false,
     isRegisteringForm: false,
+    isConfiguredApplication: false,
   }),
 
   actions: {
@@ -135,13 +140,20 @@ export const useLayoutStore = defineStore('layout', {
     setIsRegisteringForm(isRegistering: boolean) {
       this.isRegisteringForm = isRegistering
     },
+    setIsConfiguredApplication(isConfigured: boolean) {
+      this.isConfiguredApplication = isConfigured
+    },
   },
   getters: {
     filteredSteps: (state) => {
+      // MII and DIfE applications keep today's seven steps.
+      const steps = state.isConfiguredApplication
+        ? state.createProposalSteps
+        : state.createProposalSteps.filter((step) => !CONFIGURED_ONLY_STEPS.includes(step.step))
       if (state.isRegisteringForm) {
-        return state.createProposalSteps.filter((step) => step.step !== CreatPrposalSteps.Casesohort)
+        return steps.filter((step) => step.step !== CreatPrposalSteps.Casesohort)
       }
-      return state.createProposalSteps
+      return steps
     },
   },
 })

@@ -573,6 +573,15 @@ export interface IOwner {
 // Make sure to modify the transformForm method
 // src/utils/form-transform/index.ts
 // !!
+/** The part of an application that belongs to one configured data source (Phase 1, FDPG-7). */
+export interface IConfiguredDataSourcePart {
+  key: string
+  /** The released form version the application started with. */
+  formVersion: number
+  /** Answers by field id (`IFormElement.fieldId`). */
+  answers?: Record<string, unknown>
+}
+
 export interface IProposal {
   _id?: string
   applicant: IApplicant
@@ -607,6 +616,8 @@ export interface IProposal {
   isDoneOverview?: IIsDoneOverview
   openFdpgTasks: IOpenFdpgTask[]
   selectedDataSources: PlatformIdentifier[]
+  /** Parts of configured data sources (Phase 1). Absent on MII and DIfE applications. */
+  configuredDataSources?: IConfiguredDataSourcePart[]
   registerInfo?: IRegisterInfo
   registerFormId?: string
   // The status FINISHED_PROJECT was entered from; sent to FDPG only.
