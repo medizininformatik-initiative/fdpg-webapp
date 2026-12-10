@@ -1,40 +1,38 @@
 import { useProposalStore } from '@/stores/proposal/proposal.store'
-import { BadRequestError } from '@/types/bad-request-error.enum'
 import type { IUpload } from '@/types/proposal.types'
 import type { UploadType } from '@/types/upload.types'
 import { DirectUpload } from '@/types/upload.types'
-import axios from 'axios'
+import { getUploadErrorCode, resolveUploadErrorMessageKey } from '@/utils/upload-error.util'
 import type { UploadFile } from 'element-plus'
 import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export default (proposalId: Ref<string>, uploadTypes: UploadType[], errorCb?: (...args) => void) => {
-  const { t } = useI18n()
+  const { t, te } = useI18n()
   const proposalStore = useProposalStore()
 
   const isAppendixLoading = ref(false)
+  const lastUploadErrorCode = ref<string | undefined>(undefined)
 
   const uploadsForType = computed<IUpload[]>(() => {
     return proposalStore.currentProposal?.uploads?.filter((upload) => uploadTypes.includes(upload.type)) ?? []
   })
 
   const handleUploadError = (error: unknown) => {
-    let message: string | undefined
-    if (axios.isAxiosError(error) && error.response?.data?.errors) {
-      const isWrongMimetype = error.response?.data.errors.find(
-        (apiError: { code: string }) => apiError.code === BadRequestError.UploadMimetypeNotSupported,
-      )
-      if (isWrongMimetype) {
-        message = t('general.invalidMimetype')
-      }
-    }
+    const code = getUploadErrorCode(error)
+    lastUploadErrorCode.value = code
+
+    const messageKey = resolveUploadErrorMessageKey(code, (key) => te(key))
+    const message = messageKey ? t(messageKey) : undefined
+
     if (errorCb) {
       errorCb(message)
     }
   }
   const handleUploadFile = async (file: UploadFile) => {
     isAppendixLoading.value = true
+    lastUploadErrorCode.value = undefined
     try {
       const directUploadType = uploadTypes.find((type) =>
         Object.values(DirectUpload).includes(type as DirectUpload),
@@ -92,5 +90,6 @@ export default (proposalId: Ref<string>, uploadTypes: UploadType[], errorCb?: (.
     handleRemoveFiles,
     handleRemoveAllOfType,
     isAppendixLoading,
+    lastUploadErrorCode,
   }
 }

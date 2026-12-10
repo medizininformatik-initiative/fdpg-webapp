@@ -11,9 +11,14 @@ import type { MockedObject } from 'vitest'
 import { ref } from 'vue'
 import useUpload from '../use-upload'
 
+// Keys whose texts have been published. The content-type refusal text is not in the locale files
+// yet, so the composable has to fall back rather than show a key to the user.
+const publishedTranslations = new Set<string>(['general.invalidMimetype', 'general.genericError'])
+
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn().mockImplementation(() => ({
     t: vi.fn().mockImplementation((key: string) => key),
+    te: vi.fn().mockImplementation((key: string) => publishedTranslations.has(key)),
     locale: {
       value: 'de-DE',
     },
@@ -141,5 +146,51 @@ describe('UseNotifications', () => {
       ._id
     await handleRemoveFile(mockId as string)
     expect(errorCb).toHaveBeenCalledTimes(1)
+  })
+  describe('refusals from the upload checks', () => {
+    const uploadWithCode = async (code: string) => {
+      const proposalId = ref<string>(proposalStore.currentProposal?._id || '0')
+      const mockFile = vi.mocked({
+        name: 'a',
+        status: 'ready',
+        size: 10,
+        uid: 10,
+        raw: { ...new File(['a'], 'asdf'), uid: 10 } as UploadRawFile,
+      } as UploadFile)
+      const errorCb = vi.fn()
+      const upload = useUpload(proposalId, [DirectUpload.EthicVote], errorCb)
+
+      const error = new AxiosError()
+      error.response = { data: { errors: [{ code }] } } as any
+      vi.spyOn(proposalStore, 'uploadFile').mockRejectedValueOnce(error)
+
+      await upload.handleUploadFile(mockFile)
+      return { errorCb, upload }
+    }
+
+    it('reports a refusal the user can read while the text is unpublished', async () => {
+      const { errorCb } = await uploadWithCode(BadRequestError.UploadContentTypeMismatch)
+
+      expect(errorCb).toHaveBeenCalledWith('general.genericError')
+    })
+
+    it('keeps the code so the caller can tell the refusals apart', async () => {
+      const { upload } = await uploadWithCode(BadRequestError.UploadContentTypeMismatch)
+
+      expect(upload.lastUploadErrorCode.value).toBe(BadRequestError.UploadContentTypeMismatch)
+    })
+
+    it('uses the published text where there is one', async () => {
+      const { errorCb } = await uploadWithCode(BadRequestError.UploadMimetypeNotSupported)
+
+      expect(errorCb).toHaveBeenCalledWith('general.invalidMimetype')
+    })
+
+    it('says nothing specific for a code that is not an upload refusal', async () => {
+      const { errorCb, upload } = await uploadWithCode(BadRequestError.ProposalStatusNotSwitchable)
+
+      expect(errorCb).toHaveBeenCalledWith(undefined)
+      expect(upload.lastUploadErrorCode.value).toBeUndefined()
+    })
   })
 })
