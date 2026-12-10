@@ -3,10 +3,12 @@
   <div class="data-source-admin-variables" data-testid="data-source-admin-variables">
     <h2 class="title">{{ t('sidebar.variables') }}</h2>
     <el-empty :description="t('general.notBuiltYet')" />
+    <DataDictionaryWaveFiles />
   </div>
 </template>
 
 <script setup lang="ts">
+import DataDictionaryWaveFiles from '@/components/data-dictionary/DataDictionaryWaveFiles.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

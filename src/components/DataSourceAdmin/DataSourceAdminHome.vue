@@ -37,11 +37,10 @@
 <script setup lang="ts">
 import useNotifications from '@/composables/use-notifications'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
+import { pickDataSourceKey, SELECTED_DATA_SOURCE_STORAGE } from '@/utils/data-source-admin-key.util'
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const SELECTED_KEY_STORAGE = 'dataSourceAdminKey'
 
 const { t } = useI18n()
 const { showErrorMessage } = useNotifications()
@@ -64,12 +63,12 @@ const selectKey = async (key: string) => {
   try {
     const opened = await service.getOne(key)
     selectedKey.value = opened.key
-    localStorage.setItem(SELECTED_KEY_STORAGE, opened.key)
+    localStorage.setItem(SELECTED_DATA_SOURCE_STORAGE, opened.key)
   } catch (error) {
     selectedKey.value = undefined
     if (axios.isAxiosError(error) && error.response?.status === 403) {
       // The key is no longer assigned to the account.
-      localStorage.removeItem(SELECTED_KEY_STORAGE)
+      localStorage.removeItem(SELECTED_DATA_SOURCE_STORAGE)
     } else {
       failLoading()
     }
@@ -91,11 +90,10 @@ onMounted(async () => {
   }
 
   if (keys.value.length === 0) {
-    localStorage.removeItem(SELECTED_KEY_STORAGE)
+    localStorage.removeItem(SELECTED_DATA_SOURCE_STORAGE)
     return
   }
-  const remembered = localStorage.getItem(SELECTED_KEY_STORAGE)
-  await selectKey(remembered && keys.value.includes(remembered) ? remembered : keys.value[0])
+  await selectKey(pickDataSourceKey(keys.value)!)
 })
 </script>
 
