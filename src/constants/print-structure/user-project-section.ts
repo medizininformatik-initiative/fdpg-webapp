@@ -6,7 +6,7 @@ import type {
 import type { ILocation, ILocationKeyLabel } from '@/types/location.types'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import type { IUserProject, IProposal } from '@/types/proposal.types'
-import { shouldHideForPlatform } from '@/utils/shouldHideForPlatform.util'
+import { shouldHideForPlatform, shouldHideLegacyDife } from '@/utils/shouldHideForPlatform.util'
 
 const generalProjectInformationCard: IDefinitionCard<IUserProject, 'generalProjectInformation'> = {
   key: 'generalProjectInformation',
@@ -261,6 +261,7 @@ const addresseesCard = (
 const typeOfUseCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'typeOfUse',
   cardLabel: 'proposal.typeOfUse',
@@ -325,9 +326,10 @@ const typeOfUseCard = (
       definitions: [[{ key: 'targetFormatOther' }]],
     },
     {
-      label: 'proposal.DIFEtypeOfUse', // DIFE
+      // Legacy DIfE display (PHASE1-RULES decision 2)
+      label: 'proposal.DIFEtypeOfUse',
       size: 24,
-      shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+      shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
       definitions: [[{ key: 'difeUsage', isList: true, prefix: 'proposal.typeOfUse_', kind: 'translatable' }]],
     },
     {
@@ -340,13 +342,15 @@ const typeOfUseCard = (
   ],
 })
 
+// Legacy DIfE display (PHASE1-RULES decision 2)
 const variableSelectionCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'variableSelection',
   cardLabel: 'proposal.selectionOfVariablesHeader',
-  shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+  shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
   terms: [
     {
       label: 'proposal.typeOfUse', // DIFE
@@ -361,13 +365,15 @@ const variableSelectionCard = (
   ],
 })
 
+// Legacy DIfE display (PHASE1-RULES decision 2)
 const selectionOfCasesCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'selectionOfCases',
   cardLabel: 'proposal.selectionOfCases',
-  shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+  shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
   terms: [
     {
       label: 'proposal.difeSelectionOfCasesHeader',
@@ -403,6 +409,7 @@ const userProjectCards = (
   assignedDataSources: PlatformIdentifier[] = [],
   locationMap: Record<string, ILocationKeyLabel>,
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) =>
   [
     generalProjectInformationCard,
@@ -413,21 +420,28 @@ const userProjectCards = (
     plannedPublicationCardEmpty,
     plannedPublicationCard,
     addresseesCard(assignedDataSources, locationMap, selectedDataSources),
-    typeOfUseCard(assignedDataSources, selectedDataSources),
+    typeOfUseCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
     cohortsCard(assignedDataSources, selectedDataSources),
-    variableSelectionCard(assignedDataSources, selectedDataSources),
-    selectionOfCasesCard(assignedDataSources, selectedDataSources),
+    variableSelectionCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
+    selectionOfCasesCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
   ] as any
 
+/** `isConfiguredApplication`: the application holds a configured data source (FDPG-26); it hides the old DIfE parts. */
 export const userProjectSection = (
   assignedDataSources: PlatformIdentifier[] = [],
   locationMap: Record<string, ILocationKeyLabel>,
   selectedDataSources?: PlatformIdentifier[],
+  isConfiguredApplication = false,
 ): DefinitionSection<IProposal, 'userProject'> => {
   return {
     sectionLabel: 'proposal.informationAboutTheUserProject',
     kind: 'object',
     key: 'userProject',
-    mapping: userProjectCards(assignedDataSources, locationMap, selectedDataSources || [PlatformIdentifier.Mii]),
+    mapping: userProjectCards(
+      assignedDataSources,
+      locationMap,
+      selectedDataSources || [PlatformIdentifier.Mii],
+      isConfiguredApplication,
+    ),
   }
 }

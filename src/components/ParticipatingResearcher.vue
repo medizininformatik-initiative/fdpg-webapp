@@ -116,6 +116,7 @@ import { mapParticipant } from '@/utils/form-transform/participant-applicant-tra
 import { type DecisionType, useMessageBoxStore } from '@/stores/messageBox.store'
 import { isParticipantApplicant, isParticipatingScientist } from '@/utils/proposal-permissions.util'
 import { useLocationStore } from '@/stores/locations/location.store'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import type { ILocation } from '@/types/location.types'
 
 const { params } = useRoute()
@@ -172,7 +173,9 @@ const researcherCanEdit = computed(
     [ProposalStatus.Draft, ProposalStatus.Rework, ProposalStatus.FdpgCheck].includes(
       proposalStore.currentProposal.status,
     ) &&
-    !isParticipatingScientist(proposalStore.currentProposal, authStore.profile),
+    !isParticipatingScientist(proposalStore.currentProposal, authStore.profile) &&
+    // Legacy DIfE display (PHASE1-RULES decision 2): participants of an old DIfE application can no longer change.
+    !holdsLegacyDife(proposalStore.currentProposal),
 )
 
 const fdpgCanEdit = computed(() => {

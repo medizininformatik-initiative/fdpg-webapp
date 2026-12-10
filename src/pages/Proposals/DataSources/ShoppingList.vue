@@ -17,7 +17,7 @@
         </el-button>
       </div>
       <div class="data-source-list-drawer-content">
-        <el-collapse v-if="selectedSources.length > 0">
+        <el-collapse v-if="selectedSources.length > 0 || configuredKeys.length > 0">
           <el-collapse-item v-for="item in selectedSources" :key="item" class="data-source-list-drawer-content-item">
             <template #title>
               <div class="header">
@@ -56,6 +56,48 @@
               </div>
             </div>
           </el-collapse-item>
+          <!-- A configured data source (FDPG-26), listed apart from the built-in ones and never looked up by key in them. -->
+          <el-collapse-item
+            v-for="key in configuredKeys"
+            :key="`configured-${key}`"
+            class="data-source-list-drawer-content-item"
+            :data-testid="`cart-configured-${key}`"
+          >
+            <template #title>
+              <div class="header">
+                <div class="data-source-header">
+                  <h5 class="identifier">{{ offeredStore.configuredByKey[key]?.shortName ?? key }}</h5>
+                </div>
+                <div class="data-source-title">
+                  <FdpgLabel size="small">{{ configuredName(key) }}</FdpgLabel>
+                  <el-button
+                    type="primary"
+                    link
+                    @click.stop="removeConfigured(key)"
+                    aria-label="Remove source"
+                    data-testId="remove-configured-source"
+                  >
+                    <i class="fa-solid fa-trash"></i>
+                  </el-button>
+                </div>
+              </div>
+            </template>
+
+            <div>
+              <p v-if="configuredDescription(key)">{{ configuredDescription(key) }}</p>
+              <div class="data-source-footer">
+                <el-button
+                  type="primary"
+                  class="info-link"
+                  @click="goToStep(CreatPrposalSteps.Variables)"
+                  aria-label="Go to select variable"
+                >
+                  <i class="fa-solid fa-plus"></i>
+                  <span>{{ t('proposal.toSelectVariable') }}</span>
+                </el-button>
+              </div>
+            </div>
+          </el-collapse-item>
         </el-collapse>
         <div v-else class="empty-state">
           {{ t('proposal.noDataSourcesSelected') }}
@@ -75,7 +117,7 @@
           plain
           @click="nextStep"
           aria-label="Go to Next Step"
-          :disabled="selectedSources.length === 0"
+          :disabled="selectedSources.length === 0 && configuredKeys.length === 0"
         >
           {{ t('proposal.nextStep') }}
         </el-button>
@@ -88,13 +130,15 @@
 import FdpgLabel from '@/components/FdpgLabel.vue'
 import { useLayoutStore } from '@/stores/layout.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
-import type { IDataSource } from '@/types/proposal.types'
+import type { IConfiguredDataSourcePart } from '@/types/proposal.types'
 import { useVModel } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, watch, type PropType } from 'vue'
 import type { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { useConfigStore } from '@/stores/config/config.store'
-const { t } = useI18n()
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
+import { localizedText } from '@/utils/localized-text.util'
+const { t, locale } = useI18n()
 
 const props = defineProps({
   modelValue: {
@@ -102,9 +146,30 @@ const props = defineProps({
     required: true,
     default: () => [],
   },
+  /** The application's `configuredDataSources` (FDPG-26). */
+  configured: {
+    type: Array as PropType<IConfiguredDataSourcePart[]>,
+    default: undefined,
+  },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'update:configured'])
 const selectedSources = useVModel(props, 'modelValue', emit)
+const configuredParts = useVModel(props, 'configured', emit)
+const offeredStore = useOfferedDataSourcesStore()
+const configuredKeys = computed(() => (configuredParts.value ?? []).map((part) => part.key))
+const configuredName = (key: string) =>
+  localizedText(offeredStore.configuredByKey[key]?.name, locale.value) ||
+  offeredStore.configuredByKey[key]?.shortName ||
+  key
+const configuredDescription = (key: string) =>
+  localizedText(offeredStore.configuredByKey[key]?.description, locale.value)
+
+// The name of a data source the application holds, also once it is paused and no longer on page 1.
+watch(configuredKeys, (keys) => keys.forEach((key) => offeredStore.loadOne(key)), { immediate: true })
+
+const removeConfigured = (key: string) => {
+  configuredParts.value = (configuredParts.value ?? []).filter((part) => part.key !== key)
+}
 
 const layoutStore = useLayoutStore()
 const configStore = useConfigStore()

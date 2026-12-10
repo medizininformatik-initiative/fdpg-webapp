@@ -178,6 +178,7 @@ import {
   DataSourceConfigStatus,
   type IDataSourceConfig,
   type IDataSourceKeyAccount,
+  ReadinessItem,
 } from '@/types/data-source-config.types'
 import type { IDataSource } from '@/types/data-source.types'
 import { RouteName } from '@/types/route-name.enum'
@@ -189,6 +190,7 @@ import {
 } from '@/utils/data-source-key.util'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
+import axios from 'axios'
 import { ElMessageBox } from 'element-plus'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -326,10 +328,27 @@ const switchActive = async (active: boolean) => {
     show(await configService.setActive(dataSource.value.key, active))
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t('admin.registryDetail.switchFailed'))
+    const missing = httpStatus(error) === 409 ? missingBeforeResearchers(error) : []
+    if (missing.length) {
+      showErrorMessage(
+        [t('admin.registryDetail.notReady'), ...missing.map((item) => t(`admin.registryDetail.missing_${item}`))].join(
+          ' ',
+        ),
+      )
+    } else {
+      showErrorMessage(t('admin.registryDetail.switchFailed'))
+    }
   } finally {
     isSwitching.value = false
   }
+}
+
+/** What the API says is still missing before researchers can choose the data source (FDPG-26). */
+const missingBeforeResearchers = (error: unknown): ReadinessItem[] => {
+  const missing = axios.isAxiosError(error) ? error.response?.data?.missing : undefined
+  return Array.isArray(missing)
+    ? missing.filter((item): item is ReadinessItem => Object.values(ReadinessItem).includes(item))
+    : []
 }
 
 const onSwitchChange = (value: string | number | boolean) => switchActive(Boolean(value))

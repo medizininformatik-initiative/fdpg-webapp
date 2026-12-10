@@ -4,6 +4,7 @@ import type {
   IDataSourceConfigCreate,
   IDataSourceConfigUpdate,
   IDataSourceKeyAccount,
+  IOfferedDataSource,
 } from '@/types/data-source-config.types'
 
 export class DataSourceConfigService {
@@ -52,6 +53,18 @@ export class DataSourceConfigService {
   /** Admin switches the data source on or off for researchers. */
   async setActive(key: string, active: boolean): Promise<IDataSourceConfig> {
     const response = await this.apiClient.patch(`${this.basePath}/${encodeURIComponent(key)}/active`, { active })
+    return response.data
+  }
+
+  /** Page 1 (FDPG-26): the configured data sources researchers can choose now. */
+  async getOffered(): Promise<IOfferedDataSource[]> {
+    const response = await this.apiClient.get('/offered-data-sources')
+    return response.data
+  }
+
+  /** One configured data source as researchers see it, also while paused (404 while researchers cannot see it). */
+  async getOfferedOne(key: string): Promise<IOfferedDataSource> {
+    const response = await this.apiClient.get(`/offered-data-sources/${encodeURIComponent(key)}`)
     return response.data
   }
 }

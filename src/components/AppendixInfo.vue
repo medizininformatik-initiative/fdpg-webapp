@@ -141,6 +141,7 @@ import type { UploadFile } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import ESupportedMimetype from '@/types/supported-mimetype.enum'
 import { Role } from '@/types/oidc.types'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 
 const { params } = useRoute()
 const proposalId = computed(() => params.id as string)
@@ -172,11 +173,16 @@ const hideContracts = computed(() => {
 })
 
 const status = computed(() => proposalStore.currentProposal?.status)
+// Legacy DIfE display (PHASE1-RULES decision 2): the applicant can no longer change an old DIfE application.
+const isApplicantReadOnly = computed(
+  () => holdsLegacyDife(proposalStore.currentProposal) && !authStore.hasFdpgLevelPermissions(),
+)
 const isEditable = computed(
   () =>
-    status.value === ProposalStatus.Draft ||
-    status.value === ProposalStatus.Rework ||
-    (authStore.hasFdpgLevelPermissions() && status.value === ProposalStatus.FdpgCheck),
+    !isApplicantReadOnly.value &&
+    (status.value === ProposalStatus.Draft ||
+      status.value === ProposalStatus.Rework ||
+      (authStore.hasFdpgLevelPermissions() && status.value === ProposalStatus.FdpgCheck)),
 )
 const isContractEditable = computed(
   () => status.value === ProposalStatus.Contracting && authStore.hasFdpgLevelPermissions(),

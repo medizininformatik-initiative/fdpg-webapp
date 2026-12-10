@@ -6,12 +6,12 @@
 
     <ProjectPublications
       v-if="showPublicationsAndReports"
-      :is-disabled="proposalStore.currentProposal?.isLocked"
+      :is-disabled="proposalStore.currentProposal?.isLocked || isLegacyDife"
       access-for-maintenance
     ></ProjectPublications>
     <ProjectReports
       v-if="showPublicationsAndReports"
-      :is-disabled="proposalStore.currentProposal?.isLocked"
+      :is-disabled="proposalStore.currentProposal?.isLocked || isLegacyDife"
       access-for-maintenance
       :limit="3"
     ></ProjectReports>
@@ -39,6 +39,7 @@ import { CommentType } from '@/types/comment.interface'
 import { ProposalStatus } from '@/types/proposal.types'
 import type { IQuickInfo } from '@/types/quick-info.interface'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import { computed, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -69,11 +70,17 @@ const possibleLocations = computed(() =>
 )
 
 const status = computed(() => proposalStore.currentProposal?.status as ProposalStatus)
+// Legacy DIfE display (PHASE1-RULES decision 2): the applicant can no longer change an old DIfE registration.
+const isLegacyDife = computed(() => holdsLegacyDife(proposalStore.currentProposal))
 
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 
 const openReviewPage = () => {
-  router.push({ name: RouteName.EditRegisteredProject, params: { id: proposalId.value } })
+  // An old DIfE registration opens read-only (FDPG-26).
+  const name = holdsLegacyDife(proposalStore.currentProposal)
+    ? RouteName.ReviewProposal
+    : RouteName.EditRegisteredProject
+  router.push({ name, params: { id: proposalId.value } })
 }
 
 const { downloadFile, isDownloadLoading } = useDraftDownload(proposalId, showErrorMessage)
@@ -153,7 +160,9 @@ const topBarButtons = computed<IButtonConfig[]>(() => [
     label: 'proposal.archiveProject',
     testId: 'button__archiveProposal',
     action: handleArchiveProjectClick,
-    isHidden: !(status.value === ProposalStatus.Rejected || status.value === ProposalStatus.ReadyToArchive),
+    isHidden:
+      isLegacyDife.value ||
+      !(status.value === ProposalStatus.Rejected || status.value === ProposalStatus.ReadyToArchive),
     isDisabled: proposalStore.currentProposal?.isLocked,
   },
 ])

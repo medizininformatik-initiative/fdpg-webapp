@@ -7,6 +7,7 @@ import type { UploadType } from './upload.types'
 import type { IVersion } from './version.interface'
 import type { PublicationType } from './publication-type.enum'
 import type { Deadlines } from './due-date.enum'
+// Legacy DIfE display (PHASE1-RULES decision 2): the DIfE types below describe what old applications store.
 import type { DifeTypeOfUse } from './dife-type-of-use.enum'
 import type { PlatformIdentifier } from './platform-identifier.enum'
 import type { PseudonymizationInfoOptions } from './PseudonymizationInfo.enum'
@@ -200,6 +201,7 @@ export interface IResourceAndRecontact extends WithIdAndIsDone {
   urgentIncidentalReContactingText: string
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export interface IDifeSelectionOfCases {
   selectedCases: DifeSelectionOfCasesEntries[]
   otherExplanation?: string
@@ -227,12 +229,14 @@ export enum ProposalTypeOfUse {
   Biosample = 'BIOSAMPLE',
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export enum DIFEProposalTypeOfUse {
   DATA_SHIELD = 'DATA_SHIELD',
   EXTERNAL_SR = 'EXTERNAL_SR',
   INTERNAL_SR = 'INTERNAL_SR',
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export enum DifeSelectionOfCasesEntries {
   EPIC_Potsdam_Full_Cohort = 'EPIC_Potsdam_Full_Cohort',
   EPIC_Potsdam_Sub_Cohort = 'EPIC_Potsdam_Sub_Cohort',
@@ -293,6 +297,7 @@ export interface ITypeOfUse extends WithIdAndIsDone {
   dataPrivacyExtra?: string
   targetFormat: string
   targetFormatOther: string
+  // Legacy DIfE display (PHASE1-RULES decision 2)
   difeUsage: DIFEProposalTypeOfUse[]
   pseudonymizationInfo: PseudonymizationInfoOptions[]
   pseudonymizationInfoTexts: Record<PseudonymizationInfoOptions, string>
@@ -328,9 +333,11 @@ export interface IRequestedData extends WithIdAndIsDone {
 }
 
 export interface IVariableSelectionData extends WithIdAndIsDone {
+  // Legacy DIfE display (PHASE1-RULES decision 2)
   DIFE?: IDifeVariableSelectionData
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export interface IDifeVariableSelectionData {
   typeOfUse?: DifeTypeOfUse
   typeOfUseExplanation?: string
@@ -770,6 +777,8 @@ export type IDataSource = {
   title: string
   description: string
   externalLink: string
+  /** False for the retired built-in DIfE: only old applications hold it (FDPG-26). */
+  offered?: boolean
 }
 export type IDataSourceDto = {
   [key in PlatformIdentifier]: IDataSource

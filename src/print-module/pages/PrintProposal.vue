@@ -112,7 +112,12 @@ const sections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() =>
   projectResponsibilitySection(locationLookupMap.value),
   projectUserSection,
   participantSection(locationLookupMap.value),
-  userProjectSection(assignedDataSources.value, locationLookupMap.value, proposalData.value?.selectedDataSources),
+  userProjectSection(
+    assignedDataSources.value,
+    locationLookupMap.value,
+    proposalData.value?.selectedDataSources,
+    (proposalData.value?.configuredDataSources?.length ?? 0) > 0,
+  ),
   requestedDataSection,
   biosampleSection(assignedDataSources.value, proposalData.value?.selectedDataSources),
 ])

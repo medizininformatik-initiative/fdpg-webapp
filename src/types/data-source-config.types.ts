@@ -65,3 +65,35 @@ export interface IDataSourceConfigCreate {
   variableMethod: VariableMethod
   firstDataHolderId: string
 }
+
+/** What Admin must still do before researchers can choose the data source (answer 409 of the "Active" switch). */
+export enum ReadinessItem {
+  DataSourceAdminAccount = 'DATA_SOURCE_ADMIN_ACCOUNT',
+  VariablesReleased = 'VARIABLES_RELEASED',
+  FormVersionReleased = 'FORM_VERSION_RELEASED',
+}
+
+/** A text of the Hub record in one language. */
+export interface IHubRecordText {
+  language: string
+  value: string
+}
+
+/** A configured data source as researchers see it on page 1 (`GET /offered-data-sources`, FDPG-26). */
+export interface IOfferedDataSource {
+  key: string
+  shortName: string
+  name: ILocalizedText
+  description?: ILocalizedText
+  variableMethod: VariableMethod
+  /** The released form version a new application starts with. */
+  formVersion: number
+  status: DataSourceConfigStatus
+  dataHolders: { _id: string; name: ILocalizedText }[]
+  hubRecord?: {
+    externalIdentifier: string
+    titles: IHubRecordText[]
+    descriptions: IHubRecordText[]
+    keywords: string[]
+  }
+}

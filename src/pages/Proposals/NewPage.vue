@@ -16,7 +16,7 @@
           <img src="@/assets/img/proposal/save.svg" alt="save btn" />
         </el-button>
         <el-button type="primary" link @click="toggleShoppingList" data-test-id="shoppingList">
-          <el-badge :value="proposalForm?.selectedDataSources.length" class="item">
+          <el-badge :value="chosenDataSourceCount" class="item">
             <i class="fa-solid fa-rectangle-list"></i>
           </el-badge>
         </el-button>
@@ -73,6 +73,7 @@
               <el-col :sm="24">
                 <DataSourceSelection
                   v-model="proposalForm.selectedDataSources"
+                  v-model:configured="proposalForm.configuredDataSources"
                   :proposal-id="proposalForm._id"
                 ></DataSourceSelection>
               </el-col>
@@ -81,13 +82,6 @@
         </div>
 
         <div v-show="activeStep === CreatPrposalSteps.Variables" :data-step="CreatPrposalSteps.Variables">
-          <DIFEVariableSelection
-            v-model="proposalForm.userProject.variableSelection"
-            :platform="platform"
-            :review-mode="isReviewMode"
-            :form-ref="formRef"
-            v-if="isDifeSelected && !isRegisteringForm"
-          />
           <FdpgLabel html-for="proposal.MII" v-if="isMIISelected && !isRegisteringForm" size="large"></FdpgLabel>
 
           <RequestedData
@@ -121,7 +115,6 @@
             v-model="proposalForm.registerInfo!"
             :review-mode="isReviewMode"
             :all-locations="allLocations"
-            :selected-data-sources="proposalForm.selectedDataSources"
           />
 
           <FdpgFormItem class="form-label-mb-3" v-if="isMIISelected || isRegisteringForm">
@@ -154,11 +147,6 @@
           v-if="!isRegisteringForm"
           :data-step="CreatPrposalSteps.Casesohort"
         >
-          <DifeSelectionOfCases
-            v-if="isDifeSelected"
-            v-model="proposalForm.userProject.selectionOfCases.difeSelectionOfCases"
-            :review-mode="isReviewMode"
-          />
           <MiiCohortSelection
             v-if="isMIISelected"
             v-model="proposalForm.userProject.cohorts"
@@ -325,7 +313,10 @@
             :review-mode="isReviewMode"
           />
         </template>
-        <ShoppingList v-model="proposalForm.selectedDataSources" />
+        <ShoppingList
+          v-model="proposalForm.selectedDataSources"
+          v-model:configured="proposalForm.configuredDataSources"
+        />
       </el-form>
     </div>
 
@@ -340,7 +331,7 @@
           type="primary"
           data-test-id="nextStep"
           @click="nextStep"
-          :disabled="!proposalForm?.selectedDataSources?.length || !proposalId"
+          :disabled="!chosenDataSourceCount || !proposalId"
           v-if="activeStep !== CreatPrposalSteps.ResearchProject"
           >{{ t('proposal.nextStep') }}</el-button
         >
@@ -386,6 +377,7 @@ import type { IProposal, IUserProject } from '@/types/proposal.types'
 import { ProposalStatus, ProposalTypeOfUse } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { DirectUpload } from '@/types/upload.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import { transformForm } from '@/utils/form-transform'
@@ -426,7 +418,6 @@ import EthicVote from './ResearchProject/EthicVote.vue'
 import ProjectAddresses from './Variables/ProjectAddresses.vue'
 import RegisterProjectLocations from './Variables/RegisterProjectLocations.vue'
 import InformationOnBioSample from './Variables/InformationOnBioSample/InformationOnBioSample.vue'
-import DIFEVariableSelection from './Variables/DIFEVariableSelection.vue'
 import DataSourceSelection from './DataSources/DataSourceSelection.vue'
 import ShoppingList from './DataSources/ShoppingList.vue'
 import TargetFormat from './DataUsage/TargetFormat.vue'
@@ -436,7 +427,6 @@ import TaskViewer from '@/components/TaskViewer/TaskViewer.vue'
 import useDraftDownload from '@/composables/use-draft-download'
 
 import MiiCohortSelection from './Casesohort/MiiCohortSelection.vue'
-import DifeSelectionOfCases from './Casesohort/DifeSelectionOfCases.vue'
 import MiiVariableSelection from './Variables/MiiVariableSelection.vue'
 import RegisterVariableSelection from './Variables/RegisterVariableSelection.vue'
 import { debounce } from 'lodash-es'
@@ -450,26 +440,17 @@ const stepFieldsMap: Record<number, string[]> = {
   [CreatPrposalSteps.DataSources]: ['projectAbbreviation'],
   [CreatPrposalSteps.Variables]: [
     'requestedData.dataInfo',
-    'userProject.variableSelection.DIFE.typeOfUse',
-    'userProject.variableSelection.DIFE.typeOfUseExplanation',
     'userProject.informationOnRequestedBioSamples.laboratoryResources',
     'userProject.informationOnRequestedBioSamples.biosamples',
     'registerInfo.diagnoses',
     'registerInfo.procedures',
     'registerInfo.locations',
   ],
-  [CreatPrposalSteps.Casesohort]: [
-    'userProject.cohorts',
-    'userProject.selectionOfCases.difeSelectionOfCases',
-    'requestedData.patientInfo',
-    'userProject.selectionOfCases.difeSelectionOfCases.selectedCases',
-    'userProject.selectionOfCases.difeSelectionOfCases.otherExplanation',
-  ],
+  [CreatPrposalSteps.Casesohort]: ['userProject.cohorts', 'requestedData.patientInfo'],
   [CreatPrposalSteps.DataUsage]: [
     'userProject.typeOfUse.usage',
     'userProject.typeOfUse.dataPrivacyExtra',
     'userProject.resourceAndRecontact',
-    'userProject.typeOfUse.difeUsage',
     'userProject.typeOfUse.PseudonymizationInfo',
   ],
   [CreatPrposalSteps.ProjectDetails]: [
@@ -669,23 +650,10 @@ const rules = computed(() => ({
     typeOfUse: {
       usage: requiredValidationFunc('array'),
       dataPrivacyExtra: [maxLengthValidationFunc(10000)],
-      difeUsage: requiredValidationFunc('array'),
     },
     informationOnRequestedBioSamples: {
       laboratoryResources: [requiredValidationFunc('string'), maxLengthValidationFunc(1000)],
       //rest Handled in component
-    },
-    variableSelection: {
-      DIFE: {
-        typeOfUse: requiredValidationFunc('string'),
-        typeOfUseExplanation: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      },
-    },
-    selectionOfCases: {
-      difeSelectionOfCases: {
-        selectedCases: requiredValidationFunc('array'),
-        otherExplanation: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      },
     },
     cohorts: {
       selectedCohorts: [],
@@ -756,12 +724,14 @@ const hasBiosamples = computed(() => {
 const isMIISelected = computed(() => {
   return platform?.value?.includes(PlatformIdentifier.Mii)
 })
-const isDifeSelected = computed(() => {
-  return platform?.value?.includes(PlatformIdentifier.DIFE)
-})
 
 // Phase 1: an application to a configured data source. MII and DIfE applications never have one.
 const isConfiguredApplication = computed(() => (proposalForm.value?.configuredDataSources?.length ?? 0) > 0)
+/** Built-in and configured data sources the application holds (FDPG-26: never both). */
+const chosenDataSourceCount = computed(
+  () =>
+    (proposalForm.value?.selectedDataSources?.length ?? 0) + (proposalForm.value?.configuredDataSources?.length ?? 0),
+)
 const configuredPartSteps = computed(() => layoutStore.filteredSteps.map((item) => item.step))
 watch(isConfiguredApplication, (isConfigured) => layoutStore.setIsConfiguredApplication(isConfigured), {
   immediate: true,
@@ -826,17 +796,6 @@ const getFormValues = () => {
     delete formData.userProject?.projectDetails?.simpleProjectDescription
     delete formData.userProject?.projectDetails?.department
     delete formData.userProject?.projectDetails?.executiveSummaryUac
-  }
-
-  // If DIFE is not selected, remove DIFE-specific fields
-  if (!isDifeSelected.value) {
-    // Remove DIFE-specific fields
-    if (formData.userProject?.variableSelection) {
-      delete formData.userProject.variableSelection.DIFE
-    }
-    if (formData.userProject?.selectionOfCases) {
-      delete formData.userProject.selectionOfCases.difeSelectionOfCases
-    }
   }
 
   return formData
@@ -1643,34 +1602,11 @@ watch(
   { deep: true, immediate: true },
 )
 watch(
-  () => proposalForm.value?.selectedDataSources,
-  (newSelectedDataSources) => {
-    layoutStore.setDatasourceSelected(!!newSelectedDataSources?.length)
+  chosenDataSourceCount,
+  (count) => {
+    layoutStore.setDatasourceSelected(count > 0)
   },
-  { immediate: true, deep: true },
-)
-
-watch(
-  () => proposalForm.value?.selectedDataSources,
-  (newSelectedDataSources) => {
-    if (newSelectedDataSources?.includes(PlatformIdentifier.DIFE) && isRegisteringForm.value) {
-      const hasDifeLocation = allLocations.value.some((loc) => loc._id === 'DIFE')
-
-      if (!hasDifeLocation) {
-        const difeLocation: ILocation = {
-          _id: 'DIFE',
-          externalCode: 'DIFE',
-          display: 'DIFE',
-          consortium: 'DIFE',
-          dataIntegrationCenter: false,
-          dataManagementCenter: false,
-          deprecated: false,
-        }
-        allLocations.value.push(difeLocation)
-      }
-    }
-  },
-  { immediate: true, deep: true },
+  { immediate: true },
 )
 
 watch(
@@ -1704,6 +1640,11 @@ onMounted(async () => {
 
   try {
     await proposalStore.setCurrentProposal(params.id as string)
+    // An old DIfE application opens read-only on the review page, for every role (FDPG-26).
+    if (params.id && holdsLegacyDife(proposalStore.currentProposal)) {
+      await router.replace({ name: RouteName.ReviewProposal, params: { id: params.id as string } })
+      return
+    }
     await setUpPage()
   } catch (error) {
     showErrorMessage(t('general.failedToLoadData'))

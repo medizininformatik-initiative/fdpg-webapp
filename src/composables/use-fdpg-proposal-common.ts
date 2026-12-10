@@ -17,6 +17,7 @@ import {
 } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { DirectUpload, UseCaseUpload } from '@/types/upload.types'
 import { CommentType } from '@/types/comment.interface'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
@@ -272,7 +273,8 @@ export function useFdpgProposalCommon() {
   }
 
   const openReviewPage = () => {
-    if (isRegisteringForm.value) {
+    // An old DIfE registration opens read-only on the review page (FDPG-26).
+    if (isRegisteringForm.value && !holdsLegacyDife(proposalStore.currentProposal)) {
       router.push({ name: RouteName.EditRegisteredProject, params: { id: params.id } })
     } else {
       router.push({ name: RouteName.ReviewProposal, params: { id: params.id } })

@@ -169,6 +169,7 @@ const transformTypeOfUse = (typeOfUse?: DeepPartial<ITypeOfUse>): DeepPartial<IT
     dataPrivacyExtra: transformEmptyStringToUndefined(typeOfUse?.dataPrivacyExtra),
     targetFormat: transformEmptyStringToUndefined(typeOfUse?.targetFormat),
     targetFormatOther: transformEmptyStringToUndefined(typeOfUse?.targetFormatOther),
+    // Legacy DIfE display (PHASE1-RULES decision 2). Sent back as stored, so saving an MII application stays as today.
     difeUsage: typeOfUse?.difeUsage ?? [],
     pseudonymizationInfo: typeOfUse?.pseudonymizationInfo ?? [],
     pseudonymizationInfoTexts: {
@@ -242,27 +243,38 @@ export const transformBiosamples = (
   return transformToApi ? undefined : [mapBiosample()]
 }
 
+/**
+ * Legacy DIfE display (PHASE1-RULES decision 2): the DIfE answers are read for the review page and the print, and
+ * never sent to the API; old DIfE applications are read-only and new ones cannot take the built-in DIfE.
+ */
 const transformSelectionOfCases = (
   selectionOfCases?: DeepPartial<ISelectionOfCases>,
+  transformToApi?: boolean,
 ): DeepPartial<ISelectionOfCases> => {
   return {
-    difeSelectionOfCases: {
-      selectedCases: selectionOfCases?.difeSelectionOfCases?.selectedCases ?? [],
-      otherExplanation: transformEmptyStringToUndefined(selectionOfCases?.difeSelectionOfCases?.otherExplanation),
-    },
+    difeSelectionOfCases: transformToApi
+      ? undefined
+      : {
+          selectedCases: selectionOfCases?.difeSelectionOfCases?.selectedCases ?? [],
+          otherExplanation: transformEmptyStringToUndefined(selectionOfCases?.difeSelectionOfCases?.otherExplanation),
+        },
     _id: selectionOfCases?._id,
     isDone: selectionOfCases?.isDone ?? false,
   }
 }
 
+/** Legacy DIfE display (PHASE1-RULES decision 2): read for the review page and the print, never sent to the API. */
 const transformVariableSelection = (
   variableSelection?: DeepPartial<IVariableSelectionData>,
+  transformToApi?: boolean,
 ): DeepPartial<IVariableSelectionData> => {
   return {
-    [PlatformIdentifier.DIFE]: {
-      typeOfUse: variableSelection?.DIFE?.typeOfUse,
-      typeOfUseExplanation: variableSelection?.DIFE?.typeOfUseExplanation,
-    },
+    [PlatformIdentifier.LegacyDife]: transformToApi
+      ? undefined
+      : {
+          typeOfUse: variableSelection?.DIFE?.typeOfUse,
+          typeOfUseExplanation: variableSelection?.DIFE?.typeOfUseExplanation,
+        },
     _id: variableSelection?._id,
     isDone: variableSelection?.isDone ?? false,
   }
@@ -309,8 +321,8 @@ export const transformUserProject = (
       userProject?.typeOfUse,
       transformToApi,
     ),
-    variableSelection: transformVariableSelection(userProject?.variableSelection),
-    selectionOfCases: transformSelectionOfCases(userProject?.selectionOfCases),
+    variableSelection: transformVariableSelection(userProject?.variableSelection, transformToApi),
+    selectionOfCases: transformSelectionOfCases(userProject?.selectionOfCases, transformToApi),
     cohorts: transformCohorts(userProject?.cohorts),
   }
 }

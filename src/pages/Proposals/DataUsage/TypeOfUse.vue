@@ -1,11 +1,4 @@
 <template>
-  <DIFETypeOfUse
-    :reviewMode="reviewMode"
-    :platform="PlatformIdentifier.DIFE"
-    :formRef="formRef"
-    v-model="typeOfUseForm"
-    v-if="isDifeSelected && !isRegisteringForm"
-  />
   <MIITypeOfUse
     :reviewMode="reviewMode"
     :platform="PlatformIdentifier.Mii"
@@ -31,7 +24,6 @@ import { useVModel } from '@vueuse/core'
 import type { FormInstance } from 'element-plus'
 import { computed, type PropType } from 'vue'
 import MIITypeOfUse from './MIITypeOfUse.vue'
-import DIFETypeOfUse from './DIFETypeOfUse.vue'
 import PseudonymizationInfo from './PseudonymizationInfo.vue'
 
 const props = defineProps({
@@ -63,5 +55,4 @@ const emit = defineEmits(['update:modelValue'])
 const typeOfUseForm = useVModel(props, 'modelValue', emit)
 
 const isMiiSelected = computed(() => props.platform.includes(PlatformIdentifier.Mii))
-const isDifeSelected = computed(() => props.platform.includes(PlatformIdentifier.DIFE))
 </script>

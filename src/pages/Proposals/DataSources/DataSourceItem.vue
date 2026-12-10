@@ -16,7 +16,7 @@
             type="primary"
             class="action-button"
             @click="addSelection(platformIdentifier)"
-            :disabled="isSelected || !proposalId"
+            :disabled="isSelected || !proposalId || !canAdd"
           >
             <i class="fa-solid fa-plus"></i> {{ $t('proposal.addDataSource') }}
           </el-button>
@@ -46,6 +46,11 @@ const props = defineProps({
   },
   proposalId: {
     type: String,
+  },
+  /** False while the application holds a configured data source (FDPG-26: no mix). */
+  canAdd: {
+    type: Boolean,
+    default: true,
   },
 })
 

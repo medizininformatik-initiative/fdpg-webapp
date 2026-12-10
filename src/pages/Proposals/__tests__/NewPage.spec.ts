@@ -59,6 +59,7 @@ vi.mock('@/plugins/i18n', () => ({
 
 vi.mock('vue-router', () => {
   const pushMock = vi.fn()
+  const replaceMock = vi.fn()
   const MOCK_ID = 'proposalId'
   const mockRoute = { query: { anchor: 'anchorId' }, params: { id: MOCK_ID }, name: 'NewProposal' }
   return {
@@ -67,6 +68,7 @@ vi.mock('vue-router', () => {
     useRoute: vi.fn().mockReturnValue(mockRoute),
     useRouter: vi.fn(() => ({
       push: pushMock,
+      replace: replaceMock,
       currentRoute: { value: mockRoute },
     })),
   }
@@ -1021,5 +1023,50 @@ describe('Newpage.vue', () => {
         ).toBeDefined()
       })
     })
+  })
+})
+
+describe('Newpage.vue with an old DIfE application (FDPG-26)', () => {
+  const mountWith = (selectedDataSources: string[], configuredDataSources?: IProposal['configuredDataSources']) =>
+    shallowMount(NewPage, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            createSpy: vi.fn,
+            initialState: {
+              Proposal: {
+                currentProposal: {
+                  ...JSON.parse(JSON.stringify(mockProposal)),
+                  selectedDataSources,
+                  configuredDataSources,
+                },
+              },
+            },
+          }),
+        ],
+        mocks: { params: MOCK_PARAMS },
+      },
+      props: { userRole: Role.Researcher },
+    })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([[['DIFE']], [['MII', 'DIFE']]])('opens %j read-only on the review page', async (selectedDataSources) => {
+    mountWith(selectedDataSources)
+    await flushPromises()
+
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      name: RouteName.ReviewProposal,
+      params: { id: MOCK_PROPOSAL_ID },
+    })
+  })
+
+  it('opens an application to the configured DIfE in the form', async () => {
+    mountWith([], [{ key: 'DIFE', formVersion: 1 }])
+    await flushPromises()
+
+    expect(useRouter().replace).not.toHaveBeenCalled()
   })
 })

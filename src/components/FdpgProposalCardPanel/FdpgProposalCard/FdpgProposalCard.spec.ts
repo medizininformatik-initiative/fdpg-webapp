@@ -88,4 +88,36 @@ describe('FdpgProposalCard.vue', () => {
       expect(card.find('.header').classes()).not.toContain('warn')
     })
   })
+
+  describe('an old DIfE draft (FDPG-26)', () => {
+    const mountDraft = (selectedDataSources: string[]) =>
+      shallowMount(FdpgProposalCard, {
+        props: {
+          proposal: { ...mockProposalDetail, status: ProposalStatus.Draft, selectedDataSources },
+          type: CardType.Draft,
+        },
+        global: {
+          plugins: [createTestingPinia()],
+          stubs: ['el-col', 'el-row', 'el-progress'],
+        },
+      })
+
+    it('hides the duplicate icon and keeps the delete icon', () => {
+      const card = mountDraft(['DIFE'])
+
+      expect(card.find('[data-testid="card__duplicate"]').exists()).toBe(false)
+      expect(card.find('[data-testid="card__delete"]').exists()).toBe(true)
+    })
+
+    it('hides the duplicate icon on a mixed MII and DIfE draft', () => {
+      expect(mountDraft(['MII', 'DIFE']).find('[data-testid="card__duplicate"]').exists()).toBe(false)
+    })
+
+    it('keeps the duplicate icon on an MII draft', () => {
+      const card = mountDraft(['MII'])
+
+      expect(card.find('[data-testid="card__duplicate"]').exists()).toBe(true)
+      expect(card.find('[data-testid="card__delete"]').exists()).toBe(true)
+    })
+  })
 })

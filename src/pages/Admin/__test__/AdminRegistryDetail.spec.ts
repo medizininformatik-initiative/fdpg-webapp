@@ -177,6 +177,25 @@ describe('AdminRegistryDetail.vue', () => {
     expect(setActive).not.toHaveBeenCalled()
   })
 
+  it('names what is missing when the data source cannot be switched on yet (FDPG-26)', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const error = httpError(409)
+    error.response!.data = { missing: ['DATA_SOURCE_ADMIN_ACCOUNT', 'FORM_VERSION_RELEASED', 'SOMETHING_ELSE'] }
+    setActive.mockRejectedValue(error)
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('detail-active'))
+    await flushPromises()
+
+    expect(showErrorMessage).toHaveBeenCalledWith(
+      'admin.registryDetail.notReady admin.registryDetail.missing_DATA_SOURCE_ADMIN_ACCOUNT ' +
+        'admin.registryDetail.missing_FORM_VERSION_RELEASED',
+    )
+    expect(screen.getByTestId('detail-status')).toHaveTextContent(
+      `admin.registry.status.${DataSourceConfigStatus.InSetup}`,
+    )
+  })
+
   it('switches an active data source off without asking', async () => {
     const confirm = vi.spyOn(ElMessageBox, 'confirm')
     getOne.mockResolvedValue(dataSource({ status: DataSourceConfigStatus.Active }))

@@ -16,6 +16,8 @@ import { nextTick } from 'vue'
 import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
 import ProjectPublications from '@/components/ProjectPublications.vue'
 import ProjectReports from '@/components/ProjectReports.vue'
+import { PlatformIdentifier } from '@/types/platform-identifier.enum'
+import type { IProjectTodo } from '@/types/project-todo.interface'
 
 vi.mock('vue-i18n', () => ({
   createI18n: vi.fn(),
@@ -234,6 +236,56 @@ describe('ResearcherDetailsApplicationForm', () => {
 
       expect(mounted.findComponent(ProjectPublications).exists()).toBe(false)
       expect(mounted.findComponent(ProjectReports).exists()).toBe(false)
+    })
+  })
+
+  describe('an old DIfE application (FDPG-26)', () => {
+    const mountWith = async (status: ProposalStatus, selectedDataSources: PlatformIdentifier[]) => {
+      const loaded = { ...proposal, status, selectedDataSources, contractAcceptedByResearcher: false }
+      proposalStore.setCurrentProposal.mockReset()
+      proposalStore.setCurrentProposal.mockResolvedValueOnce(loaded)
+      proposalStore.currentProposal = loaded
+      const mounted = mountComponent(false)
+      await flushPromises()
+      return mounted
+    }
+    const archiveButton = (mounted: ReturnType<typeof mountComponent>) =>
+      (mounted.findComponent({ name: 'DetailTopBar' }).props('buttons') as IButtonConfig[]).find(
+        (button) => button.label === 'proposal.archiveProject',
+      )
+    const signContractTodo = (mounted: ReturnType<typeof mountComponent>) =>
+      (mounted.findComponent({ name: 'ProjectTodos' }).props('projectTodos') as IProjectTodo[]).find(
+        (todo) => todo.testId === 'todo__button__signContract',
+      )
+
+    it('hides the archive button from the researcher', async () => {
+      expect(archiveButton(await mountWith(ProposalStatus.Rejected, [PlatformIdentifier.LegacyDife]))?.isHidden).toBe(
+        true,
+      )
+      expect(archiveButton(await mountWith(ProposalStatus.Rejected, [PlatformIdentifier.Mii]))?.isHidden).toBe(false)
+    })
+
+    it('disables publications and reports', async () => {
+      const mounted = await mountWith(ProposalStatus.DataResearch, [PlatformIdentifier.Mii, PlatformIdentifier.LegacyDife])
+
+      expect(mounted.findComponent(ProjectPublications).props('isDisabled')).toBe(true)
+      expect(mounted.findComponent(ProjectReports).props('isDisabled')).toBe(true)
+    })
+
+    it('keeps publications and reports open on an MII application', async () => {
+      const mounted = await mountWith(ProposalStatus.DataResearch, [PlatformIdentifier.Mii])
+
+      expect(mounted.findComponent(ProjectPublications).props('isDisabled')).toBeFalsy()
+      expect(mounted.findComponent(ProjectReports).props('isDisabled')).toBeFalsy()
+    })
+
+    it('shows the contract decision read-only', async () => {
+      expect(signContractTodo(await mountWith(ProposalStatus.Contracting, [PlatformIdentifier.LegacyDife]))?.readonly).toBe(
+        true,
+      )
+      expect(signContractTodo(await mountWith(ProposalStatus.Contracting, [PlatformIdentifier.Mii]))?.readonly).toBe(
+        false,
+      )
     })
   })
 })
