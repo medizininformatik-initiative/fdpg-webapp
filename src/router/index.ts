@@ -39,16 +39,6 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: '/data-sources',
-        name: RouteName.DataSources,
-        component: () => import('@/components/DataSource/DataSourceOverview.vue'),
-        meta: {
-          resetBreadcrumbs: true,
-          setLastDashboard: true,
-          roles: [Role.FdpgMember],
-        },
-      },
-      {
         path: '/ds',
         name: RouteName.DataSourceAdminHome,
         component: () => import('@/components/DataSourceAdmin/DataSourceAdminHome.vue'),

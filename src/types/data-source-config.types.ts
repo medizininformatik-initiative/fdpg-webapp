@@ -36,6 +36,24 @@ export interface IDataSourceConfig extends IDataSourceConfigKey {
   dataHolderIds?: string[]
   status?: DataSourceConfigStatus
   createdAt?: string
+  /** Admin only: when the Hub record the data source was made from left the Health Study Hub. */
+  hubWithdrawnAt?: string
+}
+
+/** Admin edits these; fields left out stay as they are. */
+export interface IDataSourceConfigUpdate {
+  shortName?: string
+  name?: ILocalizedText
+  description?: ILocalizedText
+}
+
+/** A Keycloak account that holds a data source's key (warning before a key change). */
+export interface IDataSourceKeyAccount {
+  username: string
+  firstName?: string
+  lastName?: string
+  email?: string
+  roles: string[]
 }
 
 export interface IDataSourceConfigCreate {

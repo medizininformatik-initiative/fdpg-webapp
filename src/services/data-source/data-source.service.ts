@@ -5,39 +5,26 @@ import type {
   IDataSourceSearchParams,
   ISyncStatus,
   IUpdateStatusPayload,
-  IUpdateActivePayload,
 } from '@/types/data-source.types'
 
+/** Admin's Health Study Hub records (F1, page "Records"). */
 export class DataSourceService {
   private basePath = '/data-sources'
   private apiClient = new ApiClient().client
-
-  async search(params: IDataSourceSearchParams): Promise<IDataSourcePaginatedResult> {
-    const response = await this.apiClient.get(`${this.basePath}/search`, { params })
-    return response.data
-  }
 
   async searchOverview(params: IDataSourceSearchParams): Promise<IDataSourcePaginatedResult> {
     const response = await this.apiClient.get(`${this.basePath}/overview/search`, { params })
     return response.data
   }
 
-  async getById(id: string): Promise<IDataSource> {
-    const response = await this.apiClient.get(`${this.basePath}/${id}`)
-    return response.data
-  }
-
   async getByExternalIdentifier(externalIdentifier: string): Promise<IDataSource> {
-    const response = await this.apiClient.get(`${this.basePath}/external/${externalIdentifier}`)
+    const response = await this.apiClient.get(`${this.basePath}/external/${encodeURIComponent(externalIdentifier)}`)
     return response.data
   }
 
+  /** Approves a pending record with at least one data holder from the list. */
   async updateStatus(externalIdentifier: string, payload: IUpdateStatusPayload): Promise<void> {
-    await this.apiClient.patch(`${this.basePath}/${externalIdentifier}/status`, payload)
-  }
-
-  async updateActive(externalIdentifier: string, payload: IUpdateActivePayload): Promise<void> {
-    await this.apiClient.patch(`${this.basePath}/${externalIdentifier}/active`, payload)
+    await this.apiClient.patch(`${this.basePath}/${encodeURIComponent(externalIdentifier)}/status`, payload)
   }
 
   async triggerSync(): Promise<{ message: string; startedAt: Date }> {

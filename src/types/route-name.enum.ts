@@ -14,7 +14,6 @@ export enum RouteName {
   EditRegisteredProject = 'EditRegisteredProject',
   RegisterNewProject = 'RegisterNewProject',
   Locations = 'Locations',
-  DataSources = 'DataSources',
   Overview = 'Overview',
   DataSourceAdminHome = 'DataSourceAdminHome',
   // Phase 1 (delivery A): Admin

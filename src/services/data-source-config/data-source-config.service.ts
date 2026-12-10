@@ -1,5 +1,10 @@
 import { ApiClient } from '@/httpClients/api/api.client'
-import type { IDataSourceConfig, IDataSourceConfigCreate } from '@/types/data-source-config.types'
+import type {
+  IDataSourceConfig,
+  IDataSourceConfigCreate,
+  IDataSourceConfigUpdate,
+  IDataSourceKeyAccount,
+} from '@/types/data-source-config.types'
 
 export class DataSourceConfigService {
   private basePath = '/data-source-configs'
@@ -23,6 +28,30 @@ export class DataSourceConfigService {
   /** Admin creates a data source from an approved Hub record or by hand. */
   async create(dataSource: IDataSourceConfigCreate): Promise<IDataSourceConfig> {
     const response = await this.apiClient.post(this.basePath, dataSource)
+    return response.data
+  }
+
+  /** Admin edits the short name, the names and the description. */
+  async update(key: string, changes: IDataSourceConfigUpdate): Promise<IDataSourceConfig> {
+    const response = await this.apiClient.patch(`${this.basePath}/${encodeURIComponent(key)}`, changes)
+    return response.data
+  }
+
+  /** Admin changes the key while the data source is in setup; 409 when taken or switched on before. */
+  async changeKey(key: string, newKey: string): Promise<IDataSourceConfig> {
+    const response = await this.apiClient.patch(`${this.basePath}/${encodeURIComponent(key)}/key`, { key: newKey })
+    return response.data
+  }
+
+  /** The Keycloak accounts that hold the key in assignedDataSources (Admin). */
+  async getAccounts(key: string): Promise<IDataSourceKeyAccount[]> {
+    const response = await this.apiClient.get(`${this.basePath}/${encodeURIComponent(key)}/accounts`)
+    return response.data
+  }
+
+  /** Admin switches the data source on or off for researchers. */
+  async setActive(key: string, active: boolean): Promise<IDataSourceConfig> {
+    const response = await this.apiClient.patch(`${this.basePath}/${encodeURIComponent(key)}/active`, { active })
     return response.data
   }
 }
