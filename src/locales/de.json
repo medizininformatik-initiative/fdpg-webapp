@@ -111,7 +111,9 @@
     "operations": "Operationen",
     "syncInProgress": "Sync is running",
     "syncInProgressMessage": "Sync is currently running",
-    "errorFetchingData": "Beim Abrufen der Daten ist ein Fehler aufgetreten."
+    "errorFetchingData": "Beim Abrufen der Daten ist ein Fehler aufgetreten.",
+    "dataSource": "Datenquelle",
+    "dataSourceYouWorkOn": "Datenquelle, an der Sie arbeiten"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -132,7 +134,8 @@
     "progress": "Fortschritt:",
     "completed": "{progress}% ausgefüllt ",
     "published": "P-Registrierung",
-    "overview": "Überblick"
+    "overview": "Überblick",
+    "myDataSource": "Meine Datenquelle"
   },
   "history": {
     "PROPOSAL_CREATING": "Antrag wurde erstellt",
@@ -187,7 +190,8 @@
     "DATA_DELIVERY_CONCLUDED": "Die Datenlieferung {deliveryName} wurde beendet",
     "CONTRACTING_SKIPPED": "Vertragsschritt wurde übersprungen",
     "PROPOSAL_PUBLISHED": "Die Bewerbung wurde veröffentlicht.",
-    "FDPG_PROJECT_COMPONENTS_CHANGE": "Projektkomponenten wurden durch FDPG geändert"
+    "FDPG_PROJECT_COMPONENTS_CHANGE": "Projektkomponenten wurden durch FDPG geändert",
+    "LOCATION_PROJECT_COMPONENTS_CHANGE": "Standort {location} hat seine Projektkomponenten geändert"
   },
   "header": {
     "login": "Anmelden",
@@ -238,7 +242,9 @@
     "dashboard": "Dashboard",
     "published": "Veröffentlicht",
     "archived": "Abgelegt",
-    "pending": "Ausstehend"
+    "pending": "Ausstehend",
+    "noDataSourceAccessTitle": "Sie haben noch keinen Zugriff auf eine Datenquelle",
+    "noDataSourceAccessText": "Sie arbeiten an einer Datenquelle, sobald ihr Schlüssel in Ihren assignedDataSources in Keycloak steht und Admin sie im Register angelegt hat."
   },
   "proposal": {
     "mIIUsageApplicationForm": "Nutzungsantragsformular und Studienprotokoll",
@@ -891,12 +897,15 @@
     "projectComponentsOneActiveRequired": "Mindestens ein Eintrag, der nicht durchgestrichen ist, muss bestehen bleiben.",
     "projectComponentsMaxCount": "Ein Projekt kann höchstens 30 Projektkomponenten haben.",
     "projectComponentsChangedMeanwhile": "Die Projektkomponenten wurden in der Zwischenzeit geändert. Die Seite zeigt jetzt die aktuelle Liste.",
-    "projectComponentsSelectDescription": "Bitte kreuzen Sie jede Projektkomponente an, an der sich Ihr Standort beteiligt. Für eine Zustimmung ist mindestens ein Kreuz nötig.",
+    "projectComponentsSelectDescription": "Bitte kreuzen Sie jede Projektkomponente an, an der sich Ihr Standort beteiligt, und geben Sie für jede die Anzahl der Patienten/Fälle an. Für eine Zustimmung ist mindestens ein Kreuz nötig.",
     "declineProjectFinish": "Projektabschluss ablehnen?",
     "declineProjectFinishToContracting": "Das Projekt kehrt in den Status Vertrag zurück, aus dem es abgeschlossen wurde. Verträge und Unterschriften bleiben unverändert.",
     "declineProjectFinishToExpectDataDelivery": "Das Projekt kehrt in den Status Datenlieferung zurück, aus dem es abgeschlossen wurde. Die Datenlieferungen bleiben unverändert.",
     "declineProjectFinishToDataResearch": "Das Projekt kehrt in den Status Datenforschung zurück.",
-    "toReadyToArchiveModalDescriptionOpenDeliveries": "Das Projekt wird zum Archivieren freigegeben und als beendet erklärt. Diese Datenlieferungen sind noch offen und laufen weiter: {deliveries}. Brechen Sie sie vorher ab, wenn sie nicht mehr benötigt werden."
+    "toReadyToArchiveModalDescriptionOpenDeliveries": "Das Projekt wird zum Archivieren freigegeben und als beendet erklärt. Diese Datenlieferungen sind noch offen und laufen weiter: {deliveries}. Brechen Sie sie vorher ab, wenn sie nicht mehr benötigt werden.",
+    "projectComponentDataAmount": "Patienten/Fälle für diese Komponente",
+    "projectComponentDataAmountAboveTotal": "Die Zahl darf nicht höher sein als die Datenmenge.",
+    "componentAnswerNotChangeable": "Ihre Antwort kann an dieser Stelle nicht mehr geändert werden. Die Seite zeigt jetzt den aktuellen Stand."
   },
   "roles": {
     "FdpgMember": "FDPG Mitarbeiter",
@@ -919,7 +928,9 @@
     "participantRole_RESEARCHER": "Bearbeiter",
     "participantRole_RESPONSIBLE_SCIENTIST": "verantwortlichen Wissenschaftler",
     "DataManagementOffice": "Datenmanagementstelle",
-    "HEADER_DataManagementOffice": "DMST"
+    "HEADER_DataManagementOffice": "DMST",
+    "DataSourceAdmin": "Data Source Admin",
+    "HEADER_DataSourceAdmin": "Data Source Admin"
   },
   "countries": {
     "AD": "Andorra",

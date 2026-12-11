@@ -8,7 +8,7 @@
         />
         {{ projectTodo.title }}
       </h3>
-      <div v-if="hasActions" class="check-proposal-card-actions">
+      <div v-if="hasActions && conditionMode !== 'componentsOnly'" class="check-proposal-card-actions">
         <el-button
           :disabled="isDisabled || negativeChildDisableButton"
           class="negative"
@@ -26,7 +26,7 @@
               true,
               uacCondition?.dataAmount,
               uacCondition?.conditionReasoning,
-              uacCondition?.projectComponentIds,
+              uacCondition?.projectComponentDataAmounts,
             )
           "
         >
@@ -39,9 +39,10 @@
     </div>
     <div v-if="projectTodo.type === 'condition-check' && uacCondition">
       <ProjectTodosConditionReview
-        :is-disabled="isDisabled"
+        :mode="conditionMode"
         :uac-condition="uacCondition"
         @disableButton="onChildTriggeredDisableButton"
+        @save-components="onSaveComponents"
         :is-draft="!!projectTodo.additionalData?.isDraft"
       />
     </div>
@@ -56,7 +57,9 @@
 </template>
 
 <script setup lang="ts">
+import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
 import type { IProjectTodo } from '@/types/project-todo.interface'
+import type { IProjectComponentDataAmount } from '@/types/proposal.types'
 import { computed, type PropType, ref } from 'vue'
 import ProjectTodosConditionReview from './ProjectTodosConditionReview.vue'
 import ProjectTodosAdditionalLocationInformation from './ProjectTodosAdditionalLocationInformation.vue'
@@ -77,6 +80,16 @@ const props = defineProps({
 })
 
 const uacCondition = computed(() => props.projectTodo.condition)
+
+// A disabled step (locked project or read-only step) shows the answer read-only, whatever mode the page chose.
+const conditionMode = computed<ConditionReviewMode>(() =>
+  props.isDisabled ? 'readonly' : (props.projectTodo.conditionMode ?? 'full'),
+)
+
+// In componentsOnly the Save button hands the ticked components and their numbers to the step's action.
+const onSaveComponents = (entries: IProjectComponentDataAmount[]) => {
+  props.projectTodo.action(true, uacCondition.value?.dataAmount, uacCondition.value?.conditionReasoning, entries)
+}
 
 const positiveChildDisableButton = ref<boolean>(props.isDisabled)
 const negativeChildDisableButton = ref<boolean>(props.isDisabled)

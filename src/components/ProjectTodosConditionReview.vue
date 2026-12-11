@@ -27,7 +27,7 @@
             v-model="uacCondition.conditionReasoning"
             :placeholder="$t('proposal.acceptReasonPlaceholder')"
             :rows="2"
-            :disabled="isDisabled"
+            :disabled="mode !== 'full'"
           ></FdpgTextEditor>
         </div>
       </div>
@@ -41,19 +41,46 @@
       <h3 class="no-padding">{{ t('proposal.projectComponents') }}</h3>
       <p>{{ t('proposal.projectComponentsSelectDescription') }}</p>
       <el-checkbox-group v-model="selectedIds" class="contract-condition-row project-components-checklist">
-        <FdpgCheckbox
-          v-for="component in components"
-          :key="component._id"
-          :value="component._id as string"
-          :disabled="isDisabled || component.crossedOut"
-        >
-          <template v-if="component.crossedOut">
-            <s>{{ component.name }}</s>
-            <span class="visually-hidden"> ({{ t('proposal.projectComponentsCrossedOutLabel') }})</span>
-          </template>
-          <template v-else>{{ component.name }}</template>
-        </FdpgCheckbox>
+        <div v-for="component in components" :key="component._id" class="project-component-row">
+          <FdpgCheckbox :value="component._id as string" :disabled="mode === 'readonly' || component.crossedOut">
+            <template v-if="component.crossedOut">
+              <s>{{ component.name }}</s>
+              <span class="visually-hidden"> ({{ t('proposal.projectComponentsCrossedOutLabel') }})</span>
+            </template>
+            <template v-else>{{ component.name }}</template>
+          </FdpgCheckbox>
+          <div
+            v-if="selectedIds.includes(component._id as string)"
+            class="project-component-amount"
+            :data-testId="'project-component-amount__' + component._id"
+          >
+            <FdpgLabel required html-for="proposal.projectComponentDataAmount" />
+            <FdpgNumberInput
+              v-model="amounts[component._id as string]"
+              placeholder="proposal.acceptContractDataVolumePlaceholder"
+              :data-testId="'input__projectComponentDataAmount__' + component._id"
+              :readonly="mode === 'readonly'"
+            />
+            <p
+              v-if="getAmountError(component._id as string)"
+              class="project-component-amount-error"
+              :data-testId="'error__projectComponentDataAmount__' + component._id"
+            >
+              {{ getAmountError(component._id as string) }}
+            </p>
+          </div>
+        </div>
       </el-checkbox-group>
+      <div v-if="mode === 'componentsOnly'" class="contract-condition-row project-components-save">
+        <el-button
+          type="primary"
+          data-testId="button__saveProjectComponents"
+          :disabled="!isComponentAnswerValid"
+          @click="saveComponents"
+        >
+          {{ t('general.save') }}
+        </el-button>
+      </div>
     </section>
 
     <section class="section contract-conditions">
@@ -66,7 +93,7 @@
             v-model="form.dataVolume"
             placeholder="proposal.acceptContractDataVolumePlaceholder"
             data-testId="input__dataVolume"
-            :readonly="isDisabled"
+            :readonly="mode !== 'full'"
           />
         </FdpgFormItem>
       </el-form>
@@ -78,7 +105,8 @@
 import useDownload from '@/composables/use-download'
 import useNotifications from '@/composables/use-notifications'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
-import type { IConditionalApproval } from '@/types/proposal.types'
+import type { IConditionalApproval, IProjectComponentDataAmount } from '@/types/proposal.types'
+import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
 import { computed, onMounted, reactive, ref, watch, type PropType, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FdpgTextEditor from './FdpgTextEditor.vue'
@@ -92,16 +120,21 @@ const props = defineProps({
     type: Object as PropType<IConditionalApproval>,
     required: true,
   },
-  isDisabled: {
-    type: Boolean,
-    default: false,
+  // full: the whole answer is editable. componentsOnly: only the ticks and their numbers, saved with the Save button.
+  // readonly: nothing is editable.
+  mode: {
+    type: String as PropType<ConditionReviewMode>,
+    default: 'full',
   },
   isDraft: {
     type: Boolean,
     default: false,
   },
 })
-const emit = defineEmits(['disableButton'])
+const emit = defineEmits<{
+  disableButton: [payload: { value: boolean; button: 'positive' | 'negative' }]
+  saveComponents: [entries: IProjectComponentDataAmount[]]
+}>()
 
 const { params } = useRoute()
 const proposalId = computed(() => params.id as string)
@@ -159,10 +192,53 @@ const getInitialSelection = (): string[] => {
   }
   // A single entry is ticked by default
   const [onlyActiveId, ...otherActiveIds] = [...activeComponentIds.value]
-  return !props.isDisabled && onlyActiveId && otherActiveIds.length === 0 ? [onlyActiveId] : []
+  return props.mode !== 'readonly' && onlyActiveId && otherActiveIds.length === 0 ? [onlyActiveId] : []
 }
 
+// Stored numbers per ticked entry. An answer with ticks but without numbers (given before the numbers existed)
+// starts with empty inputs.
+const getInitialAmounts = (): Record<string, number | undefined> =>
+  Object.fromEntries(
+    (props.uacCondition.projectComponentDataAmounts ?? []).map((entry) => [entry.projectComponentId, entry.dataAmount]),
+  )
+
 const selectedIds = ref<string[]>(getInitialSelection())
+const amounts = ref<Record<string, number | undefined>>(getInitialAmounts())
+
+// The total that each number must not exceed (decision D1): the data volume entered below.
+const total = computed<number | undefined>(() => form.dataVolume ?? undefined)
+
+const isAmountValid = (id: string): boolean => {
+  const amount = amounts.value[id]
+  return (
+    typeof amount === 'number' &&
+    Number.isInteger(amount) &&
+    amount >= 1 &&
+    (typeof total.value !== 'number' || amount <= total.value)
+  )
+}
+
+const getAmountError = (id: string): string | undefined => {
+  const amount = amounts.value[id]
+  if (amount === undefined || amount === null) {
+    return undefined
+  }
+  if (!Number.isInteger(amount) || amount < 1) {
+    return t('general.requiredField')
+  }
+  if (typeof total.value === 'number' && amount > total.value) {
+    return t('proposal.projectComponentDataAmountAboveTotal')
+  }
+  return undefined
+}
+
+// The ticked entries in the order of the list, each with its number
+const selectedEntries = computed<IProjectComponentDataAmount[]>(() =>
+  components.value
+    .map((entry) => entry._id as string)
+    .filter((id) => selectedIds.value.includes(id))
+    .map((id) => ({ projectComponentId: id, dataAmount: amounts.value[id] as number })),
+)
 
 // An approval needs a tick on an entry that is not crossed out, unless there is no such entry.
 const hasRequiredTicks = computed(
@@ -172,29 +248,55 @@ const hasRequiredTicks = computed(
 const initialDataAmount = props.uacCondition.dataAmount
 const isDataAmountValid = ref<boolean>(typeof initialDataAmount === 'number' && initialDataAmount >= 0)
 
+// Every ticked entry has a valid number
+const hasValidAmounts = computed(() => selectedEntries.value.every((entry) => isAmountValid(entry.projectComponentId)))
+const isComponentAnswerValid = computed(() => hasRequiredTicks.value && hasValidAmounts.value)
+
 const emitPositiveButtonState = () => {
-  emit('disableButton', { value: !(isDataAmountValid.value && hasRequiredTicks.value), button: 'positive' })
+  emit('disableButton', { value: !(isDataAmountValid.value && isComponentAnswerValid.value), button: 'positive' })
 }
 
 // A reloaded proposal (for example after "changed in the meantime") hands in a new condition object while this
 // component stays mounted. Start again from that object's stored answer, so refused ticks are not sent again.
+// Synchronous, so that the hand-over below cannot write the old selection into the new object first.
 watch(
   () => props.uacCondition,
   () => {
     selectedIds.value = getInitialSelection()
+    amounts.value = getInitialAmounts()
+  },
+  { flush: 'sync' },
+)
+
+// Unticking an entry removes its number; ticking it again starts with an empty input.
+watch(
+  () => [...selectedIds.value],
+  (ids) => {
+    amounts.value = Object.fromEntries(Object.entries(amounts.value).filter(([id]) => ids.includes(id)))
   },
 )
 
-// The todo action reads the selection from the condition, as it reads the data amount (onValidate).
+// The step's action reads the selection and the numbers from the condition, as it reads the data amount (onValidate).
 watch(
-  [() => [...selectedIds.value], () => props.uacCondition],
+  [selectedEntries, () => props.uacCondition],
   () => {
-    // eslint-disable-next-line vue/no-mutating-props -- same hand-over as dataAmount; the parent sends the condition object
-    props.uacCondition.projectComponentIds = [...selectedIds.value]
+    /* eslint-disable vue/no-mutating-props -- same hand-over as dataAmount; the parent sends the condition object */
+    props.uacCondition.projectComponentIds = selectedEntries.value.map((entry) => entry.projectComponentId)
+    props.uacCondition.projectComponentDataAmounts = selectedEntries.value.map((entry) => ({ ...entry }))
+    /* eslint-enable vue/no-mutating-props */
   },
   { immediate: true },
 )
-watch(() => [...selectedIds.value], emitPositiveButtonState)
+watch(isComponentAnswerValid, emitPositiveButtonState)
+
+const saveComponents = () => {
+  if (isComponentAnswerValid.value) {
+    emit(
+      'saveComponents',
+      selectedEntries.value.map((entry) => ({ ...entry })),
+    )
+  }
+}
 
 const isValidToSubmit = ref<boolean>(false)
 const onValidate = (_field, value) => {
@@ -223,7 +325,7 @@ const getFileName = (uploadId?: string) => {
 
 onMounted(async () => {
   emitPositiveButtonState()
-  emit('disableButton', { value: props.isDisabled || !props.isDraft, button: 'negative' })
+  emit('disableButton', { value: props.mode !== 'full' || !props.isDraft, button: 'negative' })
 
   const lm = await locationStore.getLocationLookupMap()
   locationLookUpMapRef.value = lm
@@ -246,6 +348,29 @@ onMounted(async () => {
 .project-components-checklist {
   flex-direction: column;
   justify-content: flex-start;
+
+  .project-component-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .project-component-amount {
+    max-width: 24rem;
+    padding-left: 1.75rem;
+  }
+
+  .project-component-amount-error {
+    margin: 0.25rem 0 0;
+    font-size: 14px;
+    color: $error;
+  }
+}
+
+.project-components-save {
+  justify-content: flex-start;
+  margin-top: 1rem;
 }
 
 .visually-hidden {

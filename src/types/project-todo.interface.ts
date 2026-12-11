@@ -15,4 +15,5 @@ export interface IProjectTodo {
   additionalInformation?: IEditAdditionalLocationProposalInformation
   readonly: boolean
   additionalData?: { isDraft: boolean }
+  conditionMode?: 'full' | 'componentsOnly' | 'readonly'
 }

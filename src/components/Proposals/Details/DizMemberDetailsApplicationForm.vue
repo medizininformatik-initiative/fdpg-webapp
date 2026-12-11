@@ -68,8 +68,14 @@ import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IButtonConfig } from '@/types/button-config.interface'
 import { CommentType } from '@/types/comment.interface'
 import type { DizApprovalDecision } from '@/types/diz-approval.types'
+import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
 import type { IProjectTodo } from '@/types/project-todo.interface'
-import { LocationState, ProposalStatus, type IEditAdditionalLocationProposalInformation } from '@/types/proposal.types'
+import {
+  LocationState,
+  ProposalStatus,
+  type IEditAdditionalLocationProposalInformation,
+  type IProjectComponentDataAmount,
+} from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import type { IQuickInfo } from '@/types/quick-info.interface'
 import { RouteName } from '@/types/route-name.enum'
@@ -168,27 +174,46 @@ const hasErrorCode = (error: unknown, code: BadRequestError): boolean =>
   axios.isAxiosError(error) &&
   (error.response?.data?.errors ?? []).some((apiError: { code?: string }) => apiError.code === code)
 
+// The same error handling for both routes of the answer: the selection error means the list changed in the
+// meantime, 403 means the answer can no longer be changed this way. Both reload the page to the stored state.
+const showComponentAnswerError = async (error: unknown) => {
+  if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
+    showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
+    await proposalStore.setCurrentProposal(proposalId.value)
+  } else if (axios.isAxiosError(error) && error.response?.status === 403) {
+    showErrorMessage(t('proposal.componentAnswerNotChangeable'))
+    await proposalStore.setCurrentProposal(proposalId.value)
+  } else {
+    showErrorMessage(t('general.failedSubmit'))
+  }
+}
+
 const acceptConditionCheck = async (
   dataAmount: number,
   conditionReasoning?: string,
-  projectComponentIds?: string[],
+  projectComponentDataAmounts?: IProjectComponentDataAmount[],
 ) => {
   try {
     await proposalStore.setDizConditionApproval(proposalId.value, {
       value: true,
       dataAmount,
       conditionReasoning,
-      projectComponentIds: projectComponentIds ?? [],
+      projectComponentDataAmounts: projectComponentDataAmounts ?? [],
     })
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
-    if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
-      showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
-      await proposalStore.setCurrentProposal(proposalId.value)
-    } else {
-      showErrorMessage(t('general.failedSubmit'))
-    }
+    await showComponentAnswerError(error)
+  }
+}
+
+// componentsOnly: the location changes only its ticks and their numbers. The page stays open with the stored state.
+const saveComponentAnswer = async (projectComponentDataAmounts?: IProjectComponentDataAmount[]) => {
+  try {
+    await proposalStore.setLocationProjectComponents(proposalId.value, projectComponentDataAmounts ?? [])
+    showSuccessMessage(t('general.submitted'))
+  } catch (error) {
+    await showComponentAnswerError(error)
   }
 }
 
@@ -331,7 +356,7 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
   ]
 
   const [conditionalApproval] = currentProposal.conditionalApprovals
-  const isConditionFdpgAccepted = conditionalApproval?.isAccepted && conditionalApproval?.reviewedAt
+  const isConditionFdpgAccepted = !!(conditionalApproval?.isAccepted && conditionalApproval?.reviewedAt)
 
   const isEditable =
     !isConditionFdpgAccepted &&
@@ -348,6 +373,26 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
       return []
     }
 
+    // The API sends a DIZ member only its own location in these lists.
+    const isExcluded = (currentProposal.requestedButExcludedLocations ?? []).length > 0
+    const hasSigned =
+      (currentProposal.signedContracts ?? []).length > 0 ||
+      !!conditionalApproval?.isContractSigned ||
+      !!uacVote?.isContractSigned
+    const getMode = (): ConditionReviewMode => {
+      if (!afterLocationCheck) {
+        if (isEditable) {
+          return 'full'
+        }
+        return isConditionFdpgAccepted && !isExcluded ? 'componentsOnly' : 'readonly'
+      }
+      if (currentProposal.status !== ProposalStatus.Contracting || isExcluded) {
+        return 'readonly'
+      }
+      return hasSigned || isConditionFdpgAccepted ? 'componentsOnly' : 'full'
+    }
+    const mode = getMode()
+
     return [
       {
         title: t('proposal.reviewUacConditionTitle'),
@@ -356,8 +401,11 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
           decision: boolean,
           dataAmount?: number,
           updatedConditionReasoning?: string,
-          projectComponentIds?: string[],
-        ) => handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentIds),
+          projectComponentDataAmounts?: IProjectComponentDataAmount[],
+        ) =>
+          mode === 'componentsOnly'
+            ? saveComponentAnswer(projectComponentDataAmounts)
+            : handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentDataAmounts),
         type: 'condition-check',
         testId: 'todo__button__review__uac__condition',
         condition: (conditionalApproval
@@ -366,13 +414,16 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
               dataAmount: conditionalApproval.dataAmount,
               conditionReasoning: conditionalApproval.conditionReasoning,
               projectComponentIds: conditionalApproval.projectComponentIds,
+              projectComponentDataAmounts: conditionalApproval.projectComponentDataAmounts,
             }
           : conditionDraft) ?? {
           conditionReasoning: '',
           dataAmount: uacVote.dataAmount,
           projectComponentIds: uacVote.projectComponentIds,
+          projectComponentDataAmounts: uacVote.projectComponentDataAmounts,
         },
-        readonly: afterLocationCheck ? currentProposal.status !== ProposalStatus.Contracting : !isEditable,
+        readonly: mode === 'readonly',
+        conditionMode: mode,
         additionalData: { isDraft: !!conditionDraft },
       },
     ]
@@ -394,14 +445,14 @@ const handleConditionDecision = async (
   decision: boolean,
   dataAmount?: number,
   updatedConditionReasoning?: string,
-  projectComponentIds?: string[],
+  projectComponentDataAmounts?: IProjectComponentDataAmount[],
 ) => {
   if (decision === true) {
     if (!dataAmount) {
       showErrorMessage(t('general.failedSubmit'))
       return
     }
-    await acceptConditionCheck(dataAmount, updatedConditionReasoning, projectComponentIds)
+    await acceptConditionCheck(dataAmount, updatedConditionReasoning, projectComponentDataAmounts)
   } else {
     isDeclineDialogOpen.value = true
   }

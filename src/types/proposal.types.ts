@@ -366,6 +366,7 @@ export enum ProjectHistoryType {
   ContractSystemRejected = 'CONTRACT_SYSTEM_REJECTED',
   ContractingSkipped = 'CONTRACTING_SKIPPED',
   FdpgLocationVoteReverted = 'FDPG_LOCATION_VOTE_REVERTED',
+  LocationProjectComponentsChange = 'LOCATION_PROJECT_COMPONENTS_CHANGE',
   ParticipantAdded = 'PARTICIPANT_ADDED',
   ParticipantRemoved = 'PARTICIPANT_REMOVED',
   ParticipantUpdated = 'PARTICIPANT_UPDATED',
@@ -501,6 +502,12 @@ export interface IIsDoneOverview {
   fields: IsDoneDetail[]
 }
 
+// The patient number a location gives for one ticked project component (FDPG-48 follow-up)
+export interface IProjectComponentDataAmount {
+  projectComponentId: string
+  dataAmount: number
+}
+
 export interface IConditionalApproval {
   location: string
   isAccepted: boolean
@@ -510,6 +517,8 @@ export interface IConditionalApproval {
   conditionReasoning?: string
   // Ids of the project components the location ticked; absent for answers given before FDPG-48
   projectComponentIds?: string[]
+  // Patient number per ticked project component; absent for answers given before the FDPG-48 follow-up
+  projectComponentDataAmounts?: IProjectComponentDataAmount[]
   _id: string
   createdAt: Date
   reviewedAt?: string
@@ -523,6 +532,8 @@ export interface IUacApproval {
   isContractSigned?: boolean
   // Ids of the project components the location ticked; absent for answers given before FDPG-48
   projectComponentIds?: string[]
+  // Patient number per ticked project component; absent for answers given before the FDPG-48 follow-up
+  projectComponentDataAmounts?: IProjectComponentDataAmount[]
   _id: string
   createdAt: Date
   signedAt?: string

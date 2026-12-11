@@ -13,6 +13,7 @@ import {
   type IFdpgChecklist,
   type IParticipant,
   type IProjectAssignee,
+  type IProjectComponentDataAmount,
   type IProjectComponentUpdate,
   type IProposal,
   type IProposalCount,
@@ -154,6 +155,15 @@ export const useProposalStore = defineStore('Proposal', {
 
     async setDizConditionApproval(id: string, decision: DizConditionApprovalDecision): Promise<void> {
       await this.apiService.setDizConditionApproval(id, decision)
+    },
+
+    // The location changes its ticked project components and their numbers; the page then shows the stored state.
+    async setLocationProjectComponents(
+      id: string,
+      projectComponentDataAmounts: IProjectComponentDataAmount[],
+    ): Promise<void> {
+      await this.apiService.setLocationProjectComponents(id, projectComponentDataAmounts)
+      await this.setCurrentProposal(id)
     },
 
     async signContract(id: string, decision: ContractDecision): Promise<void> {

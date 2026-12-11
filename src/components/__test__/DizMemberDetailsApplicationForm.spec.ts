@@ -11,6 +11,7 @@ import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue
 import ProjectComponents from '@/components/ProjectComponents.vue'
 import ProjectTodos from '@/components/ProjectTodos.vue'
 import DeclineDialog from '@/components/DeclineDialog.vue'
+import DIZDetailSection from '@/components/DIZDetailSection.vue'
 import type { IProjectTodo } from '@/types/project-todo.interface'
 import { BadRequestError } from '@/types/bad-request-error.enum'
 import { AxiosError, type AxiosResponse } from 'axios'
@@ -146,6 +147,8 @@ describe('DizMemberDetails', () => {
         locationConditionDraft: [],
         conditionalApprovals: [],
         uacApprovals: [],
+        signedContracts: [],
+        requestedButExcludedLocations: [],
         projectComponents: [{ _id: ID_A, name: 'Alpha', crossedOut: false }],
         ...answer,
       }
@@ -156,10 +159,37 @@ describe('DizMemberDetails', () => {
       return answerWrapper
     }
 
+    // LOCATION CHECK shows the step in the open tasks, later statuses in the location section.
     const getConditionTodo = (todoWrapper: ReturnType<typeof mountComponent>): IProjectTodo =>
-      (todoWrapper.findComponent(ProjectTodos).props('projectTodos') as IProjectTodo[]).find(
-        (todo) => todo.type === 'condition-check',
-      ) as IProjectTodo
+      [
+        ...((todoWrapper.findComponent(ProjectTodos).props('projectTodos') as IProjectTodo[]) ?? []),
+        ...((todoWrapper.findComponent(DIZDetailSection).props('projectTodos') as IProjectTodo[]) ?? []),
+      ].find((todo) => todo.type === 'condition-check') as IProjectTodo
+
+    const entries = [{ projectComponentId: ID_A, dataAmount: 5 }]
+    const uacVote = (fields: Record<string, unknown> = {}) => ({
+      location: 'UKL',
+      dataAmount: 30,
+      _id: 'uac-id',
+      createdAt: new Date(),
+      ...fields,
+    })
+    const acceptedCondition = (fields: Record<string, unknown> = {}) =>
+      ({
+        location: 'UKL',
+        isAccepted: true,
+        reviewedAt: '2026-12-01T10:00:00Z',
+        dataAmount: 20,
+        conditionReasoning: 'Condition',
+        _id: 'conditional-id',
+        createdAt: new Date(),
+        ...fields,
+      }) as IConditionalApproval
+    const apiError = (status: number, code?: string) =>
+      new AxiosError('Error', String(status), undefined, undefined, {
+        status,
+        data: { errors: code ? [{ code }] : [] },
+      } as AxiosResponse)
 
     it('renders the project components area', () => {
       expect(wrapper.findComponent(ProjectComponents).exists()).toBe(true)
@@ -196,27 +226,38 @@ describe('DizMemberDetails', () => {
         conditionReasoning: '',
         dataAmount: 30,
         projectComponentIds: [ID_A],
+        projectComponentDataAmounts: undefined,
       })
     })
 
-    it('sends the ticked ids with an approval', async () => {
+    it('carries the stored numbers into the condition todo', async () => {
+      const todoWrapper = await mountWithAnswer({
+        uacApprovals: [uacVote({ projectComponentIds: [ID_A], projectComponentDataAmounts: entries })],
+      })
+
+      expect(getConditionTodo(todoWrapper).condition?.projectComponentDataAmounts).toEqual(entries)
+    })
+
+    it('sends the ticked components with their numbers with an approval and opens the dashboard', async () => {
       const todoWrapper = await mountWithAnswer({
         uacApprovals: [{ location: 'UKL', dataAmount: 30, _id: 'uac-id', createdAt: new Date() }],
       })
 
-      await getConditionTodo(todoWrapper).action(true, 30, 'Condition', [ID_A])
+      await getConditionTodo(todoWrapper).action(true, 30, 'Condition', entries)
       await flushPromises()
 
       expect(proposalStore.setDizConditionApproval).toHaveBeenCalledWith('proposalId', {
         value: true,
         dataAmount: 30,
         conditionReasoning: 'Condition',
-        projectComponentIds: [ID_A],
+        projectComponentDataAmounts: entries,
       })
+      expect(proposalStore.setLocationProjectComponents).not.toHaveBeenCalled()
       expect(showSuccessMessage).toHaveBeenCalledWith('general.submitted')
+      expect(useRouter().push).toHaveBeenCalledWith({ name: RouteName.Dashboard })
     })
 
-    it('sends an empty id list when the todo passes none', async () => {
+    it('sends an empty list when the todo passes none', async () => {
       const todoWrapper = await mountWithAnswer({
         uacApprovals: [{ location: 'UKL', dataAmount: 30, _id: 'uac-id', createdAt: new Date() }],
       })
@@ -228,7 +269,7 @@ describe('DizMemberDetails', () => {
         value: true,
         dataAmount: 30,
         conditionReasoning: '',
-        projectComponentIds: [],
+        projectComponentDataAmounts: [],
       })
     })
 
@@ -254,13 +295,10 @@ describe('DizMemberDetails', () => {
       })
       proposalStore.setCurrentProposal.mockClear()
       proposalStore.setDizConditionApproval.mockRejectedValueOnce(
-        new AxiosError('Bad Request', '400', undefined, undefined, {
-          status: 400,
-          data: { errors: [{ code: BadRequestError.ProjectComponentSelectionInvalid }] },
-        } as AxiosResponse),
+        apiError(400, BadRequestError.ProjectComponentSelectionInvalid),
       )
 
-      await getConditionTodo(todoWrapper).action(true, 30, '', [ID_A])
+      await getConditionTodo(todoWrapper).action(true, 30, '', entries)
       await flushPromises()
 
       expect(showErrorMessage).toHaveBeenCalledWith('proposal.projectComponentsChangedMeanwhile')
@@ -274,11 +312,165 @@ describe('DizMemberDetails', () => {
       proposalStore.setCurrentProposal.mockClear()
       proposalStore.setDizConditionApproval.mockRejectedValueOnce(new Error('network'))
 
-      await getConditionTodo(todoWrapper).action(true, 30, '', [ID_A])
+      await getConditionTodo(todoWrapper).action(true, 30, '', entries)
       await flushPromises()
 
       expect(showErrorMessage).toHaveBeenCalledWith('general.failedSubmit')
       expect(proposalStore.setCurrentProposal).not.toHaveBeenCalled()
+    })
+
+    it('shows that the answer can no longer be changed when the full route answers 403, and reloads', async () => {
+      const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+      proposalStore.setCurrentProposal.mockClear()
+      proposalStore.setDizConditionApproval.mockRejectedValueOnce(apiError(403))
+
+      await getConditionTodo(todoWrapper).action(true, 30, '', entries)
+      await flushPromises()
+
+      expect(showErrorMessage).toHaveBeenCalledWith('proposal.componentAnswerNotChangeable')
+      expect(proposalStore.setCurrentProposal).toHaveBeenCalledWith('proposalId')
+    })
+
+    // FDPG-48 follow-up, section 5.3: the mode of the step and the route its Save takes.
+    describe('mode of the step', () => {
+      it.each([
+        [
+          'LOCATION CHECK, answer without condition',
+          { status: ProposalStatus.LocationCheck, uacApprovals: [uacVote()] },
+          LocationState.UacApproved,
+          'full',
+        ],
+        [
+          'LOCATION CHECK, condition pending at FDPG',
+          {
+            status: ProposalStatus.LocationCheck,
+            conditionalApprovals: [acceptedCondition({ isAccepted: false, reviewedAt: undefined })],
+          },
+          LocationState.ConditionalApprovalPending,
+          'full',
+        ],
+        [
+          'LOCATION CHECK, condition accepted by FDPG',
+          { status: ProposalStatus.LocationCheck, conditionalApprovals: [acceptedCondition()] },
+          LocationState.ConditionalApprovalAccepted,
+          'componentsOnly',
+        ],
+        [
+          'LOCATION CHECK, accepted condition of an excluded location',
+          {
+            status: ProposalStatus.LocationCheck,
+            conditionalApprovals: [acceptedCondition()],
+            requestedButExcludedLocations: ['UKL'],
+          },
+          LocationState.RequestedButExcluded,
+          'readonly',
+        ],
+        [
+          'CONTRACTING, not signed, no condition',
+          { status: ProposalStatus.Contracting, uacApprovals: [uacVote()] },
+          LocationState.UacApproved,
+          'full',
+        ],
+        [
+          'CONTRACTING, not signed, condition pending at FDPG',
+          {
+            status: ProposalStatus.Contracting,
+            conditionalApprovals: [acceptedCondition({ isAccepted: false, reviewedAt: undefined })],
+          },
+          LocationState.ConditionalApprovalPending,
+          'full',
+        ],
+        [
+          'CONTRACTING, condition accepted by FDPG, not signed',
+          { status: ProposalStatus.Contracting, conditionalApprovals: [acceptedCondition()] },
+          LocationState.ResearcherAcceptedContract,
+          'componentsOnly',
+        ],
+        [
+          'CONTRACTING, signed (signedContracts), no condition',
+          { status: ProposalStatus.Contracting, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
+          LocationState.SignedContract,
+          'componentsOnly',
+        ],
+        [
+          'CONTRACTING, signed (isContractSigned), no condition',
+          { status: ProposalStatus.Contracting, uacApprovals: [uacVote({ isContractSigned: true })] },
+          LocationState.SignedContract,
+          'componentsOnly',
+        ],
+        [
+          'CONTRACTING, excluded location',
+          {
+            status: ProposalStatus.Contracting,
+            uacApprovals: [uacVote()],
+            requestedButExcludedLocations: ['UKL'],
+          },
+          LocationState.RequestedButExcluded,
+          'readonly',
+        ],
+        [
+          'EXPECT DATA DELIVERY, signed',
+          { status: ProposalStatus.ExpectDataDelivery, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
+          LocationState.SignedContract,
+          'readonly',
+        ],
+        [
+          'FINISHED PROJECT, signed',
+          { status: ProposalStatus.FinishedProject, conditionalApprovals: [acceptedCondition()] },
+          LocationState.SignedContract,
+          'readonly',
+        ],
+      ])('%s: %s', async (_label, answer, locationStatus, expected) => {
+        const todoWrapper = await mountWithAnswer(answer as Partial<IProposal>, locationStatus)
+        const todo = getConditionTodo(todoWrapper)
+
+        expect(todo.conditionMode).toBe(expected)
+        expect(todo.readonly).toBe(expected === 'readonly')
+      })
+
+      it('componentsOnly: Save calls the store, shows the success message and stays on the page', async () => {
+        const todoWrapper = await mountWithAnswer(
+          { status: ProposalStatus.Contracting, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
+          LocationState.SignedContract,
+        )
+
+        await getConditionTodo(todoWrapper).action(true, 30, '', entries)
+        await flushPromises()
+
+        expect(proposalStore.setLocationProjectComponents).toHaveBeenCalledWith('proposalId', entries)
+        expect(proposalStore.setDizConditionApproval).not.toHaveBeenCalled()
+        expect(showSuccessMessage).toHaveBeenCalledWith('general.submitted')
+        expect(useRouter().push).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        [
+          'the selection error',
+          apiError(400, BadRequestError.ProjectComponentSelectionInvalid),
+          'proposal.projectComponentsChangedMeanwhile',
+          true,
+        ],
+        ['403', apiError(403), 'proposal.componentAnswerNotChangeable', true],
+        ['any other error', new Error('network'), 'general.failedSubmit', false],
+      ])('componentsOnly: maps %s', async (_label, error, message, reloads) => {
+        const todoWrapper = await mountWithAnswer(
+          { status: ProposalStatus.LocationCheck, conditionalApprovals: [acceptedCondition()] },
+          LocationState.ConditionalApprovalAccepted,
+        )
+        proposalStore.setCurrentProposal.mockClear()
+        proposalStore.setLocationProjectComponents.mockRejectedValueOnce(error)
+
+        await getConditionTodo(todoWrapper).action(true, 20, 'Condition', entries)
+        await flushPromises()
+
+        expect(showErrorMessage).toHaveBeenCalledWith(message)
+        expect(showSuccessMessage).not.toHaveBeenCalled()
+        if (reloads) {
+          expect(proposalStore.setCurrentProposal).toHaveBeenCalledWith('proposalId')
+        } else {
+          expect(proposalStore.setCurrentProposal).not.toHaveBeenCalled()
+        }
+      })
     })
   })
 

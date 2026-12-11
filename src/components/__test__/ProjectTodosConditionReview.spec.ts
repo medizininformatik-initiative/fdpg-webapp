@@ -5,6 +5,7 @@ import ElementPlus from 'element-plus'
 import ProjectTodosConditionReview from '@/components/ProjectTodosConditionReview.vue'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IConditionalApproval, IProjectComponent, IProposal } from '@/types/proposal.types'
+import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -22,13 +23,14 @@ const ID_C = 'component-c'
 interface ISetupOptions {
   projectComponents?: IProjectComponent[]
   condition?: Partial<IConditionalApproval>
-  isDisabled?: boolean
+  mode?: ConditionReviewMode
+  isDraft?: boolean
 }
 
-const setup = ({ projectComponents = [], condition = {}, isDisabled = false }: ISetupOptions = {}) => {
+const setup = ({ projectComponents = [], condition = {}, mode = 'full', isDraft = false }: ISetupOptions = {}) => {
   const uacCondition = { location: 'UKL', conditionReasoning: '', dataAmount: 10, ...condition } as IConditionalApproval
   const wrapper = mount(ProjectTodosConditionReview, {
-    props: { uacCondition, isDisabled, isDraft: false },
+    props: { uacCondition, mode, isDraft },
     global: {
       plugins: [
         ElementPlus,
@@ -54,6 +56,22 @@ const positiveEmissions = (wrapper: VueWrapper) =>
     .map(([payload]) => payload as { value: boolean; button: string })
     .filter((payload) => payload.button === 'positive')
     .map((payload) => payload.value)
+
+const amountInputs = (wrapper: VueWrapper) => wrapper.findAllComponents({ name: 'FdpgNumberInput' })
+const amountInput = (wrapper: VueWrapper, id: string) =>
+  amountInputs(wrapper).find((input) => input.attributes('data-testid') === 'input__projectComponentDataAmount__' + id)
+const totalInput = (wrapper: VueWrapper) =>
+  amountInputs(wrapper).find((input) => input.attributes('data-testid') === 'input__dataVolume')
+const setAmount = async (wrapper: VueWrapper, id: string, value: number | undefined) => {
+  amountInput(wrapper, id)?.vm.$emit('update:modelValue', value)
+  await flushPromises()
+}
+const amountError = (wrapper: VueWrapper, id: string) =>
+  wrapper.find(`[data-testId="error__projectComponentDataAmount__${id}"]`)
+const tick = async (wrapper: VueWrapper, index: number, value: boolean) => {
+  await wrapper.findAll('[data-testId="project-components-checklist"] input[type="checkbox"]')[index].setValue(value)
+  await flushPromises()
+}
 
 const twoActiveAndOneCrossedOut = (): IProjectComponent[] => [
   { _id: ID_A, name: 'Alpha', crossedOut: false },
@@ -105,7 +123,7 @@ describe('ProjectTodosConditionReview.vue', () => {
       expect(checkboxes(wrapper)[2].find('s').text()).toBe('Gamma')
     })
 
-    it('ticks a single entry by default and enables the approve button', async () => {
+    it('ticks a single entry by default with an empty number and keeps the approve button disabled', async () => {
       const { wrapper, uacCondition } = setup({
         projectComponents: [
           { _id: ID_A, name: 'Alpha', crossedOut: false },
@@ -115,36 +133,117 @@ describe('ProjectTodosConditionReview.vue', () => {
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([ID_A])
+      expect(amountInputs(wrapper).map((input) => input.attributes('data-testid'))).toEqual([
+        'input__projectComponentDataAmount__' + ID_A,
+        'input__dataVolume',
+      ])
       expect(uacCondition.projectComponentIds).toEqual([ID_A])
-      expect(positiveEmissions(wrapper)).toEqual([false])
+      expect(positiveEmissions(wrapper)).toEqual([true])
+
+      await setAmount(wrapper, ID_A, 7)
+
+      expect(uacCondition.projectComponentDataAmounts).toEqual([{ projectComponentId: ID_A, dataAmount: 7 }])
+      expect(positiveEmissions(wrapper)).toEqual([true, false])
     })
 
-    it('ticks nothing by default with several entries and keeps the approve button disabled', async () => {
+    it('ticks nothing by default with several entries and shows no number input', async () => {
       const { wrapper, uacCondition } = setup({ projectComponents: twoActiveAndOneCrossedOut() })
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([])
+      expect(amountInput(wrapper, ID_A)).toBeUndefined()
+      expect(amountInput(wrapper, ID_B)).toBeUndefined()
       expect(uacCondition.projectComponentIds).toEqual([])
+      expect(uacCondition.projectComponentDataAmounts).toEqual([])
       expect(positiveEmissions(wrapper)).toEqual([true])
       ;(wrapper.vm as unknown as { onValidate: (field: string, valid: boolean) => void }).onValidate('dataVolume', true)
       expect(positiveEmissions(wrapper)).toEqual([true, true])
     })
 
-    it('enables the approve button once an entry is ticked and writes the selection to the condition', async () => {
+    it('adds an empty number input when an entry is ticked and needs a number before approving', async () => {
       const { wrapper, uacCondition } = setup({ projectComponents: twoActiveAndOneCrossedOut() })
       await flushPromises()
 
-      await wrapper.findAll('[data-testId="project-components-checklist"] input[type="checkbox"]')[1].setValue(true)
-      await flushPromises()
+      await tick(wrapper, 1, true)
 
+      expect(amountInput(wrapper, ID_B)).toBeDefined()
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBeUndefined()
       expect(uacCondition.projectComponentIds).toEqual([ID_B])
-      expect(positiveEmissions(wrapper)).toEqual([true, false])
+      expect(positiveEmissions(wrapper)).toEqual([true])
 
-      await wrapper.findAll('[data-testId="project-components-checklist"] input[type="checkbox"]')[1].setValue(false)
+      await setAmount(wrapper, ID_B, 4)
+
+      expect(uacCondition.projectComponentDataAmounts).toEqual([{ projectComponentId: ID_B, dataAmount: 4 }])
+      expect(positiveEmissions(wrapper)).toEqual([true, false])
+    })
+
+    it('removes the input and its number when the entry is unticked; ticking again starts empty', async () => {
+      const { wrapper, uacCondition } = setup({ projectComponents: twoActiveAndOneCrossedOut() })
+      await flushPromises()
+      await tick(wrapper, 1, true)
+      await setAmount(wrapper, ID_B, 4)
+
+      await tick(wrapper, 1, false)
+
+      expect(amountInput(wrapper, ID_B)).toBeUndefined()
+      expect(uacCondition.projectComponentIds).toEqual([])
+      expect(uacCondition.projectComponentDataAmounts).toEqual([])
+      expect(positiveEmissions(wrapper).at(-1)).toBe(true)
+
+      await tick(wrapper, 1, true)
+
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBeUndefined()
+      expect(positiveEmissions(wrapper).at(-1)).toBe(true)
+    })
+
+    it('hands the entries to the condition in the order of the list', async () => {
+      const { wrapper, uacCondition } = setup({ projectComponents: twoActiveAndOneCrossedOut() })
+      await flushPromises()
+      await tick(wrapper, 1, true)
+      await setAmount(wrapper, ID_B, 4)
+      await tick(wrapper, 0, true)
+      await setAmount(wrapper, ID_A, 6)
+
+      expect(uacCondition.projectComponentIds).toEqual([ID_A, ID_B])
+      expect(uacCondition.projectComponentDataAmounts).toEqual([
+        { projectComponentId: ID_A, dataAmount: 6 },
+        { projectComponentId: ID_B, dataAmount: 4 },
+      ])
+    })
+
+    it.each([
+      ['above the total', 11, 'proposal.projectComponentDataAmountAboveTotal'],
+      ['0', 0, 'general.requiredField'],
+      ['a fraction', 1.5, 'general.requiredField'],
+    ])('refuses a number %s with a message', async (_label, value, message) => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: {
+          projectComponentIds: [ID_A],
+          projectComponentDataAmounts: [{ projectComponentId: ID_A, dataAmount: 5 }],
+        },
+      })
+      await flushPromises()
+      expect(positiveEmissions(wrapper)).toEqual([false])
+      expect(amountError(wrapper, ID_A).exists()).toBe(false)
+
+      await setAmount(wrapper, ID_A, value)
+
+      expect(amountError(wrapper, ID_A).text()).toBe(message)
+      expect(positiveEmissions(wrapper)).toEqual([false, true])
+    })
+
+    it('accepts a number equal to the total', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: { projectComponentIds: [ID_A] },
+      })
       await flushPromises()
 
-      expect(uacCondition.projectComponentIds).toEqual([])
-      expect(positiveEmissions(wrapper)).toEqual([true, false, true])
+      await setAmount(wrapper, ID_A, 10)
+
+      expect(amountError(wrapper, ID_A).exists()).toBe(false)
+      expect(positiveEmissions(wrapper).at(-1)).toBe(false)
     })
 
     it('keeps the approve button disabled while the data amount is missing', async () => {
@@ -153,27 +252,55 @@ describe('ProjectTodosConditionReview.vue', () => {
         condition: { dataAmount: undefined },
       })
       await flushPromises()
+      await setAmount(wrapper, ID_A, 3)
 
       expect(checkedIds(wrapper)).toEqual([ID_A])
-      expect(positiveEmissions(wrapper)).toEqual([true])
+      expect(positiveEmissions(wrapper).at(-1)).toBe(true)
     })
 
-    it('ticks the stored ids that are still in the list', async () => {
+    it('starts from the stored ticks and numbers that are still in the list', async () => {
       const { wrapper, uacCondition } = setup({
         projectComponents: twoActiveAndOneCrossedOut(),
-        condition: { projectComponentIds: [ID_B, 'removed-id'] },
+        condition: {
+          projectComponentIds: [ID_B, 'removed-id'],
+          projectComponentDataAmounts: [
+            { projectComponentId: ID_B, dataAmount: 8 },
+            { projectComponentId: 'removed-id', dataAmount: 2 },
+          ],
+        },
       })
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([ID_B])
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBe('8')
       expect(uacCondition.projectComponentIds).toEqual([ID_B])
+      expect(uacCondition.projectComponentDataAmounts).toEqual([{ projectComponentId: ID_B, dataAmount: 8 }])
       expect(positiveEmissions(wrapper)).toEqual([false])
     })
 
-    it('disables a crossed-out entry and keeps its tick', async () => {
+    it('shows empty inputs for stored ticks without numbers (answers given before the numbers existed)', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: { projectComponentIds: [ID_A, ID_B] },
+      })
+      await flushPromises()
+
+      expect(checkedIds(wrapper)).toEqual([ID_A, ID_B])
+      expect(amountInput(wrapper, ID_A)?.attributes('modelvalue')).toBeUndefined()
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBeUndefined()
+      expect(positiveEmissions(wrapper)).toEqual([true])
+    })
+
+    it('disables a crossed-out entry and keeps its tick and number', async () => {
       const { wrapper, uacCondition } = setup({
         projectComponents: twoActiveAndOneCrossedOut(),
-        condition: { projectComponentIds: [ID_A, ID_C] },
+        condition: {
+          projectComponentIds: [ID_A, ID_C],
+          projectComponentDataAmounts: [
+            { projectComponentId: ID_A, dataAmount: 1 },
+            { projectComponentId: ID_C, dataAmount: 2 },
+          ],
+        },
       })
       await flushPromises()
 
@@ -182,40 +309,126 @@ describe('ProjectTodosConditionReview.vue', () => {
       expect(checkboxes(wrapper)[0].classes()).not.toContain('is-disabled')
       expect(checkedIds(wrapper)).toEqual([ID_A, ID_C])
       expect(uacCondition.projectComponentIds).toEqual([ID_A, ID_C])
+      expect(uacCondition.projectComponentDataAmounts).toEqual([
+        { projectComponentId: ID_A, dataAmount: 1 },
+        { projectComponentId: ID_C, dataAmount: 2 },
+      ])
     })
 
     it('needs a tick on an entry that is not crossed out', async () => {
       const { wrapper } = setup({
         projectComponents: twoActiveAndOneCrossedOut(),
-        condition: { projectComponentIds: [ID_C] },
+        condition: {
+          projectComponentIds: [ID_C],
+          projectComponentDataAmounts: [{ projectComponentId: ID_C, dataAmount: 2 }],
+        },
       })
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([ID_C])
       expect(positiveEmissions(wrapper)).toEqual([true])
     })
+  })
 
-    it('shows the ticks read-only without a default tick when disabled', async () => {
+  describe('modes', () => {
+    const storedAnswer = {
+      projectComponentIds: [ID_B],
+      projectComponentDataAmounts: [{ projectComponentId: ID_B, dataAmount: 8 }],
+      conditionReasoning: 'Condition',
+    }
+    const textEditor = (wrapper: VueWrapper) => wrapper.findComponent({ name: 'FdpgTextEditor' })
+
+    it('full: everything is editable and there is no Save button', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: storedAnswer,
+        isDraft: true,
+      })
+      await flushPromises()
+
+      expect(textEditor(wrapper).props('disabled')).toBe(false)
+      expect(totalInput(wrapper)?.props('readonly')).toBe(false)
+      expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(false)
+      expect(checkboxes(wrapper)[0].classes()).not.toContain('is-disabled')
+      expect(wrapper.find('[data-testId="button__saveProjectComponents"]').exists()).toBe(false)
+      expect(wrapper.emitted('disableButton')).toContainEqual([{ value: false, button: 'negative' }])
+    })
+
+    it('componentsOnly: condition text and total are read-only, ticks and numbers editable, Save emits', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: storedAnswer,
+        mode: 'componentsOnly',
+        isDraft: true,
+      })
+      await flushPromises()
+
+      expect(textEditor(wrapper).props('disabled')).toBe(true)
+      expect(totalInput(wrapper)?.props('readonly')).toBe(true)
+      expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(false)
+      expect(checkboxes(wrapper)[0].classes()).not.toContain('is-disabled')
+      expect(wrapper.emitted('disableButton')).toContainEqual([{ value: true, button: 'negative' }])
+
+      await tick(wrapper, 0, true)
+      const save = wrapper.find('[data-testId="button__saveProjectComponents"]')
+      expect(save.attributes('disabled')).toBeDefined()
+
+      await setAmount(wrapper, ID_A, 3)
+      expect(save.attributes('disabled')).toBeUndefined()
+      await save.trigger('click')
+
+      expect(wrapper.emitted('saveComponents')).toEqual([
+        [
+          [
+            { projectComponentId: ID_A, dataAmount: 3 },
+            { projectComponentId: ID_B, dataAmount: 8 },
+          ],
+        ],
+      ])
+    })
+
+    it('componentsOnly: a number above the stored total disables Save', async () => {
+      const { wrapper } = setup({
+        projectComponents: twoActiveAndOneCrossedOut(),
+        condition: storedAnswer,
+        mode: 'componentsOnly',
+      })
+      await flushPromises()
+
+      await setAmount(wrapper, ID_B, 11)
+
+      expect(wrapper.find('[data-testId="button__saveProjectComponents"]').attributes('disabled')).toBeDefined()
+      expect(amountError(wrapper, ID_B).text()).toBe('proposal.projectComponentDataAmountAboveTotal')
+    })
+
+    it('readonly: nothing is editable, no default tick and no Save button', async () => {
       const { wrapper } = setup({
         projectComponents: [{ _id: ID_A, name: 'Alpha', crossedOut: false }],
-        isDisabled: true,
+        mode: 'readonly',
+        isDraft: true,
       })
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([])
       expect(checkboxes(wrapper).every((checkbox) => checkbox.classes().includes('is-disabled'))).toBe(true)
+      expect(textEditor(wrapper).props('disabled')).toBe(true)
+      expect(totalInput(wrapper)?.props('readonly')).toBe(true)
+      expect(wrapper.find('[data-testId="button__saveProjectComponents"]').exists()).toBe(false)
+      expect(wrapper.emitted('disableButton')).toContainEqual([{ value: true, button: 'negative' }])
     })
 
-    it('shows the stored ticks read-only when disabled', async () => {
+    it('readonly: shows the stored ticks and numbers', async () => {
       const { wrapper } = setup({
         projectComponents: twoActiveAndOneCrossedOut(),
-        condition: { projectComponentIds: [ID_B] },
-        isDisabled: true,
+        condition: storedAnswer,
+        mode: 'readonly',
       })
       await flushPromises()
 
       expect(checkedIds(wrapper)).toEqual([ID_B])
       expect(checkboxes(wrapper).every((checkbox) => checkbox.classes().includes('is-disabled'))).toBe(true)
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBe('8')
+      expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(true)
     })
   })
 
@@ -275,10 +488,21 @@ describe('ProjectTodosConditionReview.vue', () => {
       })
       await flushPromises()
 
-      const reloaded = await reload(wrapper, twoActiveAndOneCrossedOut(), { projectComponentIds: [ID_B, ID_C] })
+      const reloaded = await reload(wrapper, twoActiveAndOneCrossedOut(), {
+        projectComponentIds: [ID_B, ID_C],
+        projectComponentDataAmounts: [
+          { projectComponentId: ID_B, dataAmount: 2 },
+          { projectComponentId: ID_C, dataAmount: 3 },
+        ],
+      })
 
       expect(checkedIds(wrapper)).toEqual([ID_B, ID_C])
       expect(reloaded.projectComponentIds).toEqual([ID_B, ID_C])
+      expect(reloaded.projectComponentDataAmounts).toEqual([
+        { projectComponentId: ID_B, dataAmount: 2 },
+        { projectComponentId: ID_C, dataAmount: 3 },
+      ])
+      expect(amountInput(wrapper, ID_B)?.attributes('modelvalue')).toBe('2')
       expect(positiveEmissions(wrapper).at(-1)).toBe(false)
     })
 

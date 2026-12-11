@@ -740,6 +740,42 @@ describe('Proposal Store', () => {
     expect(transformForm({ ...mockProposal, projectComponents }, true).projectComponents).toBeUndefined()
   })
 
+  it('should change the components of the location and reload the proposal', async () => {
+    const store = useProposalStore()
+    const entries = [{ projectComponentId: 'component-a', dataAmount: 5 }]
+    store.apiService.setLocationProjectComponents = vi.fn().mockResolvedValue(undefined)
+    store.apiService.get = vi.fn().mockResolvedValue({ ...mockProposal })
+
+    await store.setLocationProjectComponents('test-proposal-id', entries)
+
+    expect(store.apiService.setLocationProjectComponents).toHaveBeenCalledWith('test-proposal-id', entries)
+    expect(store.apiService.get).toHaveBeenCalledWith('test-proposal-id')
+  })
+
+  it('should not reload the proposal when changing the components of the location fails', async () => {
+    const store = useProposalStore()
+    store.apiService.setLocationProjectComponents = vi.fn().mockRejectedValue(new Error('403'))
+    store.apiService.get = vi.fn()
+
+    await expect(store.setLocationProjectComponents('test-proposal-id', [])).rejects.toThrow('403')
+    expect(store.apiService.get).not.toHaveBeenCalled()
+  })
+
+  it('should keep the numbers per component when it loads a proposal', async () => {
+    const store = useProposalStore()
+    const projectComponentDataAmounts = [{ projectComponentId: 'component-a', dataAmount: 7 }]
+    const conditionalApprovals = [
+      { location: 'UKT', dataAmount: 9, projectComponentIds: ['component-a'], projectComponentDataAmounts },
+    ]
+    store.apiService.get = vi.fn().mockResolvedValue({ ...mockProposal, conditionalApprovals })
+
+    await store.setCurrentProposal('test-proposal-id')
+
+    expect(store.currentProposal?.conditionalApprovals?.[0].projectComponentDataAmounts).toEqual(
+      projectComponentDataAmounts,
+    )
+  })
+
   it('should not reload the proposal when updating the project components fails', async () => {
     const store = useProposalStore()
     store.apiService.updateProjectComponents = vi.fn().mockRejectedValue(new Error('400'))
