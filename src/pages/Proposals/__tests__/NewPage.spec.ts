@@ -11,6 +11,7 @@ import type { MockedObject } from 'vitest'
 import { mockProposal } from '@/mocks/proposal.mock'
 import { ProposalStatus, ProposalTypeOfUse, type IProposal } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import useNotifications from '@/composables/use-notifications'
 import { useRouter } from 'vue-router'
 import { RouteName } from '@/types/route-name.enum'
@@ -1068,5 +1069,231 @@ describe('Newpage.vue with an old DIfE application (FDPG-26)', () => {
     await flushPromises()
 
     expect(useRouter().replace).not.toHaveBeenCalled()
+  })
+})
+
+const getCurrentGuide = vi.hoisted(() => vi.fn())
+vi.mock('@/services/guide/guide.service', () => ({
+  GuideService: vi.fn().mockImplementation(() => ({ getCurrent: getCurrentGuide })),
+}))
+
+describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', () => {
+  const releasedGuide = {
+    state: 'RELEASED',
+    version: 3,
+    blocks: [{ type: 'HEADING', text: { en: 'Before you start' } }],
+    statements: [
+      { statementId: 's1', text: { en: '<p>One</p>' } },
+      { statementId: 's2', text: { en: '<p>Two</p>' } },
+    ],
+  }
+
+  const mountWith = (proposal: Partial<IProposal>) => {
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      initialState: {
+        Proposal: { currentProposal: { ...JSON.parse(JSON.stringify(mockProposal)), ...proposal } },
+      },
+    })
+    const authStore = vi.mocked(useAuthStore(pinia))
+    authStore.profile = {
+      sub: 'a7fb1f28-8680-4453-92d8-ff5b153911c8',
+      email: 'lars.schaefer@appsfactory.de',
+    } as any
+    return shallowMount(NewPage, {
+      global: { plugins: [pinia], mocks: { params: MOCK_PARAMS } },
+      props: { userRole: Role.Researcher },
+    }) as any
+  }
+  const configured = {
+    selectedDataSources: [],
+    configuredDataSources: [{ key: 'GEMTEX', formVersion: 1 }],
+    status: ProposalStatus.Draft,
+  } as Partial<IProposal>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getCurrentGuide.mockResolvedValue(JSON.parse(JSON.stringify(releasedGuide)))
+  })
+
+  it('loads the released guide, so the wizard shows page 2', async () => {
+    mountWith(configured)
+    await flushPromises()
+
+    expect(getCurrentGuide).toHaveBeenCalledTimes(1)
+    expect(useLayoutStore().setHasReleasedGuide).toHaveBeenCalledWith(true)
+  })
+
+  it('skips page 2 while no guide is released', async () => {
+    getCurrentGuide.mockResolvedValue(undefined)
+    mountWith(configured)
+    await flushPromises()
+
+    expect(useLayoutStore().setHasReleasedGuide).toHaveBeenLastCalledWith(false)
+  })
+
+  it('never asks for the guide for an MII application', async () => {
+    mountWith({ selectedDataSources: ['MII'] } as Partial<IProposal>)
+    await flushPromises()
+
+    expect(getCurrentGuide).not.toHaveBeenCalled()
+  })
+
+  it("keeps today's steps and dialog for a registering form, even one that holds a configured data source", async () => {
+    const wrapper = mountWith({ ...configured, type: ProposalType.RegisteringForm })
+    await flushPromises()
+
+    expect(wrapper.vm.isConfiguredApplication).toBe(false)
+    expect(wrapper.vm.lastStep).toBe(CreatPrposalSteps.ResearchProject)
+    expect(useLayoutStore().setIsConfiguredApplication).not.toHaveBeenCalledWith(true)
+    expect(getCurrentGuide).not.toHaveBeenCalled()
+  })
+
+  it('never marks page 2 or an open page 9 as finished in the sidebar', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    vi.mocked(useLayoutStore().updateStepStatus).mockClear()
+
+    wrapper.vm.updateSingleStepStatus(CreatPrposalSteps.Guide, [])
+    wrapper.vm.updateSingleStepStatus(CreatPrposalSteps.FinalCheck, [])
+
+    expect(vi.mocked(useLayoutStore().updateStepStatus).mock.calls).toEqual([
+      ['Guide', null],
+      ['FinalCheck', null],
+    ])
+  })
+
+  it('marks page 9 as finished once the application is handed in', async () => {
+    mountWith({ ...configured, status: ProposalStatus.FdpgCheck })
+    await flushPromises()
+
+    expect(useLayoutStore().updateStepStatus).toHaveBeenCalledWith('FinalCheck', true)
+    expect(useLayoutStore().updateStepStatus).not.toHaveBeenCalledWith('Guide', true)
+  })
+
+  it("names the data source's part on page 9 by its name, not its key", async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', name: { en: 'GeMTeX cohort', de: 'GeMTeX-Kohorte' } },
+    } as never
+
+    const parts = wrapper.vm.buildFinalCheckParts()
+
+    expect(parts.map((part: { key: string; label: string }) => [part.key, part.label])).toEqual([
+      ['shared', 'proposal.finalCheck.sharedPart'],
+      ['GEMTEX', 'GeMTeX-Kohorte'],
+    ])
+  })
+
+  it('refuses the hand-in and says why while a statement is not ticked', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1']
+    await flushPromises()
+
+    expect(wrapper.vm.canHandInConfigured).toBe(false)
+    expect(wrapper.vm.finalCheckBlockers).toEqual({
+      missingAnswers: 0,
+      openStatements: 1,
+      openTasks: false,
+      notSaved: false,
+    })
+    expect(wrapper.vm.handInReason).toBe('proposal.finalCheck.notPossibleYet')
+    await wrapper.vm.handInConfiguredApplication()
+    expect(useProposalStore().updateProposal).not.toHaveBeenCalled()
+  })
+
+  it('hands in with the content and every ticked statement once the researcher confirms', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s2', 's1']
+    await flushPromises()
+
+    expect(wrapper.vm.handInReason).toBe('')
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(useProposalStore().updateProposal).toHaveBeenCalledWith(
+      mockProposal._id,
+      expect.objectContaining({
+        status: ProposalStatus.FdpgCheck,
+        configuredDataSources: [expect.objectContaining({ key: 'GEMTEX' })],
+        finalCheck: { guideVersion: 3, confirmedStatementIds: ['s2', 's1'] },
+      }),
+    )
+    expect(useRouter().push).toHaveBeenCalledWith({ name: RouteName.Dashboard })
+  })
+
+  it('shows the new statements when Admin released some since page 9 was opened (409)', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1', 's2']
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(
+      new AxiosError('Conflict', '409', undefined, undefined, {
+        status: 409,
+        statusText: '',
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    )
+    getCurrentGuide.mockResolvedValueOnce({
+      ...releasedGuide,
+      version: 4,
+      statements: [
+        { statementId: 's1', text: { en: '<p>One</p>' } },
+        { statementId: 's3', text: { en: '<p>New</p>' } },
+      ],
+    })
+
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.finalCheck.statementsChanged')
+    expect(wrapper.vm.currentGuide.version).toBe(4)
+    expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
+    expect(useRouter().push).not.toHaveBeenCalled()
+  })
+
+  it('clears the tick of a statement reworded under the same id (409)', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1', 's2']
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(
+      new AxiosError('Conflict', '409', undefined, undefined, {
+        status: 409,
+        statusText: '',
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    )
+    getCurrentGuide.mockResolvedValueOnce({
+      ...releasedGuide,
+      version: 4,
+      statements: [
+        { statementId: 's1', text: { en: '<p>One</p>' } },
+        { statementId: 's2', text: { en: '<p>Two</p>', de: '<p>Zwei, neu</p>' } },
+      ],
+    })
+
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
+    expect(wrapper.vm.canHandInConfigured).toBe(false)
   })
 })

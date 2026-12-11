@@ -5,6 +5,7 @@ import type { Role } from './oidc.types'
 import type { PanelQuery } from './sort-filter.types'
 import type { UploadType } from './upload.types'
 import type { IVersion } from './version.interface'
+import type { ILocalizedText } from './data-source-config.types'
 import type { PublicationType } from './publication-type.enum'
 import type { Deadlines } from './due-date.enum'
 // Legacy DIfE display (PHASE1-RULES decision 2): the DIfE types below describe what old applications store.
@@ -589,6 +590,17 @@ export interface IConfiguredDataSourcePart {
   answers?: Record<string, unknown>
 }
 
+/** The final-check statements confirmed at one hand-in (FDPG-6). Written by the API, never sent. */
+export interface IFinalCheckConfirmation {
+  /** The application version the hand-in created. */
+  proposalVersion: IVersion
+  /** The version of the guide page and statements shown on page 9. */
+  guideVersion: number
+  statements: { statementId: string; text: ILocalizedText }[]
+  confirmedAt: string
+  confirmedBy: string
+}
+
 export interface IProposal {
   _id?: string
   applicant: IApplicant
@@ -625,6 +637,8 @@ export interface IProposal {
   selectedDataSources: PlatformIdentifier[]
   /** Parts of configured data sources (Phase 1). Absent on MII and DIfE applications. */
   configuredDataSources?: IConfiguredDataSourcePart[]
+  /** Final-check statements confirmed at each hand-in (FDPG-6). Absent on MII and DIfE applications. */
+  finalCheckConfirmations?: IFinalCheckConfirmation[]
   registerInfo?: IRegisterInfo
   registerFormId?: string
   // The status FINISHED_PROJECT was entered from; sent to FDPG only.

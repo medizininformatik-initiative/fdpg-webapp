@@ -54,12 +54,29 @@ describe('Layout Store', () => {
     it('adds the guide as page 2 and the final check as page 9 for a configured application', () => {
       const store = useLayoutStore()
       store.setIsConfiguredApplication(true)
+      store.setHasReleasedGuide(true)
       expect(store.filteredSteps.map((s) => s.step)).toEqual([
         CreatPrposalSteps.DataSources,
         CreatPrposalSteps.Guide,
         ...TODAY.slice(1),
         CreatPrposalSteps.FinalCheck,
       ])
+    })
+
+    it('skips page 2 while no guide is released, and keeps page 9 (FDPG-6)', () => {
+      const store = useLayoutStore()
+      store.setIsConfiguredApplication(true)
+      expect(store.filteredSteps.map((s) => s.step)).toEqual([...TODAY, CreatPrposalSteps.FinalCheck])
+
+      store.setActiveStep(CreatPrposalSteps.DataSources)
+      store.nextStep()
+      expect(store.activeStep).toBe(CreatPrposalSteps.Variables)
+    })
+
+    it('never shows page 2 for MII and DIfE applications, even with a released guide (FDPG-6)', () => {
+      const store = useLayoutStore()
+      store.setHasReleasedGuide(true)
+      expect(store.filteredSteps.map((s) => s.step)).toEqual(TODAY)
     })
 
     it('still drops the cohort step for the registering form', () => {

@@ -62,6 +62,26 @@
       :number="`${getVisibleSections(sections).length + 2}.${cardIdx + 1}`"
     ></PrintCard>
   </section>
+
+  <!-- FDPG-6: the final-check statements confirmed at the latest hand-in, with the texts as they were then. -->
+  <template v-if="lastConfirmation">
+    <h2>{{ getVisibleSections(sections).length + 3 }}. {{ t('proposal.finalCheck.statementsTitle') }}</h2>
+    <section role="region" class="print-region" data-testid="print-final-check">
+      <p>
+        {{
+          t('proposal.finalCheck.confirmedAt', {
+            version: lastConfirmation.proposalVersion.mayor,
+            date: getLocaleDateString(lastConfirmation.confirmedAt),
+          })
+        }}
+      </p>
+      <ul>
+        <li v-for="statement in lastConfirmation.statements" :key="statement.statementId">
+          <div class="fdpg-formatted-text" v-html="localizedText(statement.text, locale)" />
+        </li>
+      </ul>
+    </section>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -85,6 +105,8 @@ import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { ProposalTypeOfUse } from '@/types/proposal.types'
 import type { IProposal } from '@/types/proposal.types'
 import { transformForm } from '@/utils/form-transform'
+import { getLocaleDateString } from '@/utils/date.util'
+import { localizedText } from '@/utils/localized-text.util'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -122,7 +144,10 @@ const sections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() =>
   biosampleSection(assignedDataSources.value, proposalData.value?.selectedDataSources),
 ])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+/** FDPG-6: what the researcher confirmed at the latest hand-in of a configured application. */
+const lastConfirmation = computed(() => proposalData.value?.finalCheckConfirmations?.at(-1))
 
 const overview = computed(() => {
   return {

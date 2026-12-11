@@ -302,6 +302,31 @@
             </FdpgUpload>
           </template>
         </div>
+        <!-- FDPG-6: page 2 (only while a guide is released) and page 9. Never shown for MII or DIfE. -->
+        <template v-if="isConfiguredApplication">
+          <div
+            v-if="currentGuide && layoutStore.hasReleasedGuide"
+            v-show="activeStep === CreatPrposalSteps.Guide"
+            :data-step="CreatPrposalSteps.Guide"
+          >
+            <GuidePage :guide="currentGuide" />
+          </div>
+          <div v-show="activeStep === CreatPrposalSteps.FinalCheck" :data-step="CreatPrposalSteps.FinalCheck">
+            <FinalCheckPage
+              v-model:confirmed-statement-ids="confirmedStatementIds"
+              :guide="currentGuide"
+              :parts="finalCheckParts"
+              :steps="configuredPartSteps"
+              :next-version="(proposalForm.version?.mayor ?? 0) + 1"
+              :disabled="isReviewMode || !isProposalEditable()"
+              :confirmation="proposalForm.finalCheckConfirmations?.at(-1)"
+              :can-download="!!proposalId"
+              :is-download-loading="isDownloadLoading"
+              @go-to-answer="goToAnswer"
+              @export-pdf="handleExportProposalPdfClick"
+            />
+          </div>
+        </template>
         <!-- Phase 1: the configured data source's part of each page. Never shown for MII or DIfE. -->
         <template v-if="isConfiguredApplication">
           <ConfiguredStepPart
@@ -332,9 +357,23 @@
           data-test-id="nextStep"
           @click="nextStep"
           :disabled="!chosenDataSourceCount || !proposalId"
-          v-if="activeStep !== CreatPrposalSteps.ResearchProject"
+          v-if="activeStep !== lastStep"
           >{{ t('proposal.nextStep') }}</el-button
         >
+        <!-- FDPG-6: a configured application is handed in on page 9, without today's terms dialog. -->
+        <template v-else-if="isConfiguredApplication">
+          <template v-if="!proposalStore.currentProposal || !isReviewMode">
+            <span v-if="handInReason" class="submit-why" data-testid="final-check-why">{{ handInReason }}</span>
+            <el-button
+              type="primary"
+              data-test-id="handleSubmit"
+              :disabled="!canHandInConfigured"
+              :loading="isHandingIn"
+              @click="handInConfiguredApplication"
+              >{{ t('proposal.submitApplication') }}</el-button
+            >
+          </template>
+        </template>
         <el-button
           type="primary"
           data-test-id="handleSubmit"
@@ -405,6 +444,8 @@ interface FormField {
   rules?: FormItemRule | FormItemRule[]
   validateState?: 'success' | 'error' | 'validating' | ''
   validateMessage?: string
+  /** The form item's element; page 9 reads the question from it (FDPG-6). */
+  $el?: HTMLElement
 }
 import ProjectApplicant from './ProjectApplicant.vue'
 import ProjectResponsibility from './ProjectResponsibility.vue'
@@ -433,6 +474,22 @@ import { debounce } from 'lodash-es'
 
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
 import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
+import GuidePage from '@/components/guide/GuidePage.vue'
+import FinalCheckPage from '@/components/guide/FinalCheckPage.vue'
+import { GuideService } from '@/services/guide/guide.service'
+import type {
+  IFinalCheckHandIn,
+  IFinalCheckMissingAnswer,
+  IFinalCheckPart,
+  IFinalCheckStatement,
+  IGuideVersion,
+} from '@/types/guide.types'
+import { canHandIn, getFinalCheckBlockers } from '@/utils/final-check.util'
+import { localizedText } from '@/utils/localized-text.util'
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
+import { httpStatus } from '@/utils/data-source-key.util'
+import type { DeepPartial } from '@/types/deep-partial.type'
+import { ElMessageBox } from 'element-plus'
 import type { ILocation } from '@/types/location.types'
 import { useLocationStore } from '@/stores/locations/location.store'
 // Map each step to its corresponding form fields
@@ -494,7 +551,7 @@ defineProps({
 
 // Currently only one platform supported
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const locationStore = useLocationStore()
 
@@ -726,7 +783,10 @@ const isMIISelected = computed(() => {
 })
 
 // Phase 1: an application to a configured data source. MII and DIfE applications never have one.
-const isConfiguredApplication = computed(() => (proposalForm.value?.configuredDataSources?.length ?? 0) > 0)
+// A registering form takes no configured data source in delivery A (FDPG-26): it keeps today's steps and dialog.
+const isConfiguredApplication = computed(
+  () => !isRegisteringForm.value && (proposalForm.value?.configuredDataSources?.length ?? 0) > 0,
+)
 /** Built-in and configured data sources the application holds (FDPG-26: never both). */
 const chosenDataSourceCount = computed(
   () =>
@@ -736,6 +796,54 @@ const configuredPartSteps = computed(() => layoutStore.filteredSteps.map((item) 
 watch(isConfiguredApplication, (isConfigured) => layoutStore.setIsConfiguredApplication(isConfigured), {
   immediate: true,
 })
+
+// FDPG-6: the guide page (page 2) and the final check (page 9) of a configured application.
+const guideService = new GuideService()
+const offeredDataSourcesStore = useOfferedDataSourcesStore()
+/** The released guide page and statements; empty while none is released. */
+const currentGuide = ref<IGuideVersion>()
+/** The statements ticked on page 9. Not saved: each hand-in confirms them again. */
+const confirmedStatementIds = ref<string[]>([])
+const finalCheckParts = ref<IFinalCheckPart[]>([])
+const isHandingIn = ref(false)
+/** The last step: page 9 for a configured application, today's step 7 for MII and DIfE. */
+const lastStep = computed(() =>
+  isConfiguredApplication.value ? CreatPrposalSteps.FinalCheck : CreatPrposalSteps.ResearchProject,
+)
+
+/** A statement's id with both its texts: a tick stays only while all three are unchanged. */
+const statementFingerprint = (statement: IFinalCheckStatement) =>
+  JSON.stringify([statement.statementId, statement.text?.de ?? '', statement.text?.en ?? ''])
+
+const loadGuide = async () => {
+  const shownBefore = new Set((currentGuide.value?.statements ?? []).map(statementFingerprint))
+  try {
+    currentGuide.value = await guideService.getCurrent()
+  } catch (error) {
+    // Page 2 is skipped and page 9 shows no statements; the hand-in then fails with 409 if some are released.
+    console.warn(error)
+    currentGuide.value = undefined
+  }
+  // A reworded statement keeps its id (FDPG-6): the researcher ticks it again after reading the new wording.
+  const unchangedIds = (currentGuide.value?.statements ?? [])
+    .filter((statement) => shownBefore.has(statementFingerprint(statement)))
+    .map((statement) => statement.statementId)
+  confirmedStatementIds.value = confirmedStatementIds.value.filter((id) => unchangedIds.includes(id))
+  layoutStore.setHasReleasedGuide(!!currentGuide.value?.blocks.length)
+}
+watch(
+  isConfiguredApplication,
+  async (isConfigured) => {
+    if (isConfigured) {
+      await loadGuide()
+    } else {
+      currentGuide.value = undefined
+      confirmedStatementIds.value = []
+      layoutStore.setHasReleasedGuide(false)
+    }
+  },
+  { immediate: true },
+)
 
 // Keep biosamples state stable: clear/init only on BIOSAMPLE toggle to avoid empty autosaves
 watch(hasBiosamples, async (enabled) => {
@@ -871,6 +979,135 @@ const handleTermsConfirm = async () => {
   }
 }
 
+// FDPG-6: the question a form item asks, as its page shows it.
+const questionOf = (field: FormField): string => {
+  const element = field.$el
+  const label =
+    element?.querySelector?.('.fdpg-label') ??
+    element?.previousElementSibling?.querySelector?.('.fdpg-label') ??
+    (element?.previousElementSibling?.classList?.contains('fdpg-label') ? element.previousElementSibling : null)
+  return label?.textContent?.trim() || String(field.prop)
+}
+
+/** Page 9's status lines: the shared questions, then each configured data source's own part. */
+const buildFinalCheckParts = (): IFinalCheckPart[] => {
+  const allFields = formRef.value?.fields || []
+  const missing: IFinalCheckMissingAnswer[] = []
+  if (isProposalEditable()) {
+    for (const step of configuredPartSteps.value) {
+      const stepFields = getStepFields(allFields, stepFieldsMap[step] || []).filter(fieldHasRules)
+      for (const field of stepFields) {
+        const isMissing =
+          field.validateState === 'error' || (field.validateState !== 'success' && !isFieldValidByValue(field))
+        if (isMissing && !missing.some((answer) => answer.prop === String(field.prop))) {
+          missing.push({ step, prop: String(field.prop), label: questionOf(field) })
+        }
+      }
+    }
+  }
+  return [
+    { key: 'shared', label: t('proposal.finalCheck.sharedPart'), missing },
+    // Stand-in until the configured form's own check exists (FDPG-7): a data source's part lists nothing missing.
+    ...(proposalForm.value?.configuredDataSources ?? []).map((part) => ({
+      key: part.key,
+      label: dataSourceName(part.key),
+      missing: [],
+    })),
+  ]
+}
+
+/** The data source's name, as on page 1 (decision 9); its short name or key while the record is not loaded. */
+const dataSourceName = (key: string): string => {
+  const dataSource = offeredDataSourcesStore.configuredByKey[key]
+  return localizedText(dataSource?.name, locale?.value ?? 'de') || dataSource?.shortName || key
+}
+
+const refreshFinalCheck = async () => {
+  if (!formRef.value) {
+    return
+  }
+  if (isProposalEditable()) {
+    await formRef.value.validate(() => {})
+    await waitForValidation()
+    await updateStepStatus()
+  }
+  await Promise.all(
+    (proposalForm.value?.configuredDataSources ?? []).map((part) => offeredDataSourcesStore.loadOne(part.key)),
+  )
+  finalCheckParts.value = buildFinalCheckParts()
+}
+
+const goToAnswer = (answer: IFinalCheckMissingAnswer) => {
+  layoutStore.setActiveStep(answer.step as CreatPrposalSteps)
+  // After the page's own scroll to the top (layout store, 100 ms).
+  setTimeout(() => formRef.value?.scrollToField(answer.prop), 200)
+}
+
+const finalCheckBlockers = computed(() =>
+  getFinalCheckBlockers({
+    parts: finalCheckParts.value,
+    guide: currentGuide.value,
+    confirmedStatementIds: confirmedStatementIds.value,
+    hasOpenTasks: hasOpenReworkTasks(),
+    isSaved: !!proposalId.value,
+  }),
+)
+const canHandInConfigured = computed(() => canHandIn(finalCheckBlockers.value) && !isHandingIn.value)
+/** Why "Submit application" is not possible yet; empty when it is. */
+const handInReason = computed(() => {
+  const blockers = finalCheckBlockers.value
+  const reasons = [
+    blockers.notSaved ? t('proposal.finalCheck.whyNotSaved') : '',
+    blockers.missingAnswers ? t('proposal.finalCheck.whyAnswers', { count: blockers.missingAnswers }) : '',
+    blockers.openStatements ? t('proposal.finalCheck.whyStatements', { count: blockers.openStatements }) : '',
+    blockers.openTasks ? t('proposal.finalCheck.whyTasks') : '',
+  ].filter(Boolean)
+  return reasons.length ? t('proposal.finalCheck.notPossibleYet', { reasons: reasons.join('; ') }) : ''
+})
+
+const handInConfiguredApplication = async () => {
+  if (!proposalId.value || !canHandInConfigured.value) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      t('proposal.finalCheck.confirmHandIn', {
+        version: (proposalForm.value?.version?.mayor ?? 0) + 1,
+        abbreviation: proposalForm.value?.projectAbbreviation ?? '',
+      }),
+      t('proposal.submitApplication'),
+      { confirmButtonText: t('general.confirm'), cancelButtonText: t('general.cancel') },
+    )
+  } catch {
+    return
+  }
+  isHandingIn.value = true
+  try {
+    const finalCheck: IFinalCheckHandIn = {
+      guideVersion: currentGuide.value?.version,
+      confirmedStatementIds: [...confirmedStatementIds.value],
+    }
+    const handIn: DeepPartial<IProposal> & { finalCheck: IFinalCheckHandIn } = {
+      ...getFormValues(),
+      status: ProposalStatus.FdpgCheck,
+      finalCheck,
+    }
+    await proposalStore.updateProposal(proposalId.value, handIn)
+    showSuccessMessage(t('general.submitted'))
+    router.push({ name: RouteName.Dashboard })
+  } catch (error: unknown) {
+    if (httpStatus(error) === 409) {
+      // Admin released new statements since page 9 was opened: show them, to be ticked again.
+      await loadGuide()
+      showErrorMessage(t('proposal.finalCheck.statementsChanged'))
+    } else {
+      handleSaveError(error)
+    }
+  } finally {
+    isHandingIn.value = false
+  }
+}
+
 // Helper function to get applied rules for a field
 const getAppliedRules = (field: FormField) => {
   return {
@@ -918,6 +1155,10 @@ const validateStepFields = async (stepFields: FormField[]): Promise<boolean> => 
 
 // Helper function to get step progression order
 const getStepProgressionOrder = () => {
+  // FDPG-6: a configured application goes by page order, so "Next Step" on page 2 checks page 1 only.
+  if (isConfiguredApplication.value) {
+    return configuredPartSteps.value
+  }
   return Object.keys(CreatPrposalSteps).map((key) => CreatPrposalSteps[key as keyof typeof CreatPrposalSteps])
 }
 
@@ -1005,8 +1246,37 @@ const getStepKey = (stepValue: number) => {
   return CreatPrposalSteps[stepValue] as keyof typeof CreatPrposalSteps
 }
 
+/**
+ * FDPG-6: pages 2 and 9 have no fields of their own. Page 2 never blocks and is never "finished"; page 9 is finished
+ * by the hand-in only. `undefined` for every other page, whose status comes from its fields.
+ */
+const finalCheckPageStatusOf = (stepValue: number): boolean | null | undefined => {
+  if (stepValue === CreatPrposalSteps.Guide) {
+    return null
+  }
+  if (stepValue === CreatPrposalSteps.FinalCheck) {
+    const status = proposalForm.value?.status
+    return status && status !== ProposalStatus.Draft && status !== ProposalStatus.Rework ? true : null
+  }
+  return undefined
+}
+watch(
+  [isConfiguredApplication, () => proposalForm.value?.status],
+  ([isConfigured]) => {
+    if (isConfigured) {
+      layoutStore.updateStepStatus('FinalCheck', finalCheckPageStatusOf(CreatPrposalSteps.FinalCheck) ?? null)
+    }
+  },
+  { flush: 'post' },
+)
+
 // Helper function to update a single step status
 const updateSingleStepStatus = (stepValue: number, allFields: FormField[]) => {
+  const fixedStatus = finalCheckPageStatusOf(stepValue)
+  if (fixedStatus !== undefined) {
+    layoutStore.updateStepStatus(getStepKey(stepValue), fixedStatus)
+    return
+  }
   const stepFieldPaths = stepFieldsMap[stepValue] || []
   const stepFields = getStepFields(allFields, stepFieldPaths)
   const isStepValid = isStepValidByFieldStates(stepFields)
@@ -1611,6 +1881,15 @@ watch(
 
 watch(
   () => activeStep.value,
+  async (step) => {
+    if (step === CreatPrposalSteps.FinalCheck && isConfiguredApplication.value) {
+      await refreshFinalCheck()
+    }
+  },
+)
+
+watch(
+  () => activeStep.value,
   async (newStep, oldStep) => {
     if (newStep !== oldStep) {
       const allFields = formRef.value?.fields || []
@@ -1812,6 +2091,11 @@ onMounted(async () => {
 
     .text-right {
       text-align: right;
+    }
+
+    .submit-why {
+      margin-right: 12px;
+      color: $gray-900;
     }
 
     @media (max-width: $sm) {

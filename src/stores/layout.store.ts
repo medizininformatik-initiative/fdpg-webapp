@@ -17,6 +17,8 @@ interface ILayoutStore {
   isRegisteringForm: boolean
   /** The application holds a configured data source; it then shows the guide and final-check pages. */
   isConfiguredApplication: boolean
+  /** A guide page is released (FDPG-6); without one, a configured application skips page 2. */
+  hasReleasedGuide: boolean
 }
 export interface ICreateProposalStep {
   step: CreatPrposalSteps
@@ -47,6 +49,7 @@ export const useLayoutStore = defineStore('layout', {
     formTouched: false,
     isRegisteringForm: false,
     isConfiguredApplication: false,
+    hasReleasedGuide: false,
   }),
 
   actions: {
@@ -143,12 +146,15 @@ export const useLayoutStore = defineStore('layout', {
     setIsConfiguredApplication(isConfigured: boolean) {
       this.isConfiguredApplication = isConfigured
     },
+    setHasReleasedGuide(hasReleasedGuide: boolean) {
+      this.hasReleasedGuide = hasReleasedGuide
+    },
   },
   getters: {
     filteredSteps: (state) => {
       // MII and DIfE applications keep today's seven steps.
       const steps = state.isConfiguredApplication
-        ? state.createProposalSteps
+        ? state.createProposalSteps.filter((step) => step.step !== CreatPrposalSteps.Guide || state.hasReleasedGuide)
         : state.createProposalSteps.filter((step) => !CONFIGURED_ONLY_STEPS.includes(step.step))
       if (state.isRegisteringForm) {
         return steps.filter((step) => step.step !== CreatPrposalSteps.Casesohort)

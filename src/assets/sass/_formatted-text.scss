@@ -1,0 +1,32 @@
+/*
+  Formatted text the API cleaned before storing (FDPG-6: guide page and final-check statements).
+  The editor (Quill) writes every list as <ol> and marks bullets with data-list="bullet".
+*/
+.fdpg-formatted-text {
+  overflow-wrap: anywhere;
+
+  p,
+  h1,
+  h2,
+  h3 {
+    margin: 0 0 8px;
+  }
+
+  ol,
+  ul {
+    margin: 0 0 8px;
+    padding-left: 24px;
+  }
+
+  li[data-list='bullet'] {
+    list-style-type: disc;
+  }
+
+  li[data-list='ordered'] {
+    list-style-type: decimal;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
