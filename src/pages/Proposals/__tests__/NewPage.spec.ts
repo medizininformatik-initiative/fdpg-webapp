@@ -1181,7 +1181,7 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
     const parts = wrapper.vm.buildFinalCheckParts()
 
     expect(parts.map((part: { key: string; label: string }) => [part.key, part.label])).toEqual([
-      ['shared', 'proposal.finalCheck.sharedPart'],
+      ['shared', 'proposal.finalCheck_sharedPart'],
       ['GEMTEX', 'GeMTeX-Kohorte'],
     ])
   })
@@ -1200,7 +1200,7 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
       openTasks: false,
       notSaved: false,
     })
-    expect(wrapper.vm.handInReason).toBe('proposal.finalCheck.notPossibleYet')
+    expect(wrapper.vm.handInReason).toBe('proposal.finalCheck_notPossibleYet')
     await wrapper.vm.handInConfiguredApplication()
     expect(useProposalStore().updateProposal).not.toHaveBeenCalled()
   })
@@ -1258,7 +1258,7 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
     await wrapper.vm.handInConfiguredApplication()
     await flushPromises()
 
-    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.finalCheck.statementsChanged')
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.finalCheck_statementsChanged')
     expect(wrapper.vm.currentGuide.version).toBe(4)
     expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
     expect(useRouter().push).not.toHaveBeenCalled()

@@ -3,7 +3,7 @@
   <div class="admin-records" data-testid="admin-records">
     <div class="header">
       <h2 class="title">{{ t('sidebar.records') }}</h2>
-      <p class="lead">{{ t('admin.records.lead') }}</p>
+      <p class="lead">{{ t('admin.records_lead') }}</p>
     </div>
 
     <div class="controls-row">
@@ -42,7 +42,7 @@
       row-key="_id"
       stripe
       v-loading="isLoading"
-      :empty-text="t('admin.records.empty')"
+      :empty-text="t('admin.records_empty')"
       data-testid="records-table"
       @sort-change="onSortChange"
       @filter-change="onFilterChange"
@@ -57,12 +57,12 @@
               </div>
             </dd>
             <template v-if="!row.withdrawnAt">
-              <dt>{{ t('admin.records.keywords') }}</dt>
+              <dt>{{ t('admin.records_keywords') }}</dt>
               <dd>{{ (row.keywords ?? []).join(', ') || '–' }}</dd>
-              <dt>{{ t('admin.records.contributorsInHub') }}</dt>
+              <dt>{{ t('admin.records_contributorsInHub') }}</dt>
               <dd>
                 <span v-if="!(row.contributorOrganisations ?? []).length">
-                  {{ t('admin.records.noContributors') }}
+                  {{ t('admin.records_noContributors') }}
                 </span>
                 <div v-for="contributor in row.contributorOrganisations" :key="contributor.name">
                   {{ contributor.name }}
@@ -72,14 +72,14 @@
             </template>
             <dt>{{ t('general.collection') }}</dt>
             <dd>{{ row.collection }}</dd>
-            <dt>{{ t('admin.records.recordType') }}</dt>
+            <dt>{{ t('admin.records_recordType') }}</dt>
             <dd>{{ row.classification }}</dd>
             <template v-if="row.approvalDate">
               <dt>{{ t('general.approvalDate') }}</dt>
               <dd>{{ getLocaleDateTimeString(row.approvalDate) }}</dd>
             </template>
             <template v-if="row.withdrawnAt">
-              <dt>{{ t('admin.records.withdrawnOn') }}</dt>
+              <dt>{{ t('admin.records_withdrawnOn') }}</dt>
               <dd>{{ getLocaleDateTimeString(row.withdrawnAt) }}</dd>
             </template>
           </dl>
@@ -97,10 +97,10 @@
         <template #default="{ row }">
           {{ getTitleByLanguage(row, locale) }}
           <div v-if="row.externalIdentifier === DIFE_HUB_RECORD" class="muted small">
-            {{ t('admin.records.recordBehindDife') }}
+            {{ t('admin.records_recordBehindDife') }}
           </div>
           <div v-else-if="row.externalIdentifier === MII_HUB_RECORD" class="muted small">
-            {{ t('admin.records.recordOfMii') }}
+            {{ t('admin.records_recordOfMii') }}
           </div>
         </template>
       </el-table-column>
@@ -126,7 +126,7 @@
             size="small"
             :data-testid="`withdrawn-${row.externalIdentifier}`"
           >
-            {{ t('admin.records.withdrawn') }}
+            {{ t('admin.records_withdrawn') }}
           </el-tag>
           <el-tag v-else :type="row.status === DataSourceStatus.APPROVED ? 'success' : 'warning'" size="small">
             {{ row.status === DataSourceStatus.APPROVED ? t('general.approved') : t('general.pending') }}
@@ -134,14 +134,14 @@
         </template>
       </el-table-column>
 
-      <el-table-column :label="t('admin.records.dataHolders')" min-width="200">
+      <el-table-column :label="t('admin.records_dataHolders')" min-width="200">
         <template #default="{ row }">
-          <span v-if="row.status === DataSourceStatus.PENDING" class="muted">{{ t('admin.records.toChoose') }}</span>
+          <span v-if="row.status === DataSourceStatus.PENDING" class="muted">{{ t('admin.records_toChoose') }}</span>
           <span v-else>{{ holderNames(row.dataHolderIds) || '–' }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column :label="t('admin.records.dataSource')" width="220">
+      <el-table-column :label="t('admin.records_dataSource')" width="220">
         <template #default="{ row }">
           <template v-if="configByRecord.get(row.externalIdentifier)">
             <router-link
@@ -153,7 +153,7 @@
               {{ configByRecord.get(row.externalIdentifier)!.key }}
             </router-link>
             <el-tag size="small" class="state-tag" :type="statusTagType(configByRecord.get(row.externalIdentifier)!)">
-              {{ t(`admin.registry.status.${configByRecord.get(row.externalIdentifier)!.status}`) }}
+              {{ t(`admin.registry_status_${configByRecord.get(row.externalIdentifier)!.status}`) }}
             </el-tag>
           </template>
           <el-button
@@ -163,7 +163,7 @@
             :data-testid="`create-data-source-${row.externalIdentifier}`"
             @click="openNewDataSource(row.externalIdentifier)"
           >
-            {{ t('admin.records.createDataSource') }}
+            {{ t('admin.records_createDataSource') }}
           </el-button>
           <span v-else class="muted">–</span>
         </template>
@@ -176,7 +176,7 @@
             type="success"
             link
             :icon="Check"
-            :aria-label="t('admin.records.approve')"
+            :aria-label="t('admin.records_approve')"
             :data-testid="`approve-${row.externalIdentifier}`"
             @click="recordToApprove = row"
           />
@@ -378,11 +378,11 @@ const triggerSync = async () => {
   try {
     await dataSourceService.triggerSync()
     isSyncing.value = true
-    showSuccessMessage(t('admin.records.syncStarted'))
+    showSuccessMessage(t('admin.records_syncStarted'))
     startSyncPolling()
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t('admin.records.syncFailed'))
+    showErrorMessage(t('admin.records_syncFailed'))
   }
 }
 
@@ -399,7 +399,7 @@ const onHolderAdded = (holder: IDataHolder) => {
 const onApproved = async (createDataSource: boolean) => {
   const externalIdentifier = recordToApprove.value?.externalIdentifier
   recordToApprove.value = null
-  showSuccessMessage(t('admin.records.approved'))
+  showSuccessMessage(t('admin.records_approved'))
   if (createDataSource && externalIdentifier) {
     openNewDataSource(externalIdentifier)
     return

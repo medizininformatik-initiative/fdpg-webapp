@@ -171,10 +171,10 @@ describe('DataDictionaryWaveFiles.vue', () => {
     expect(upload).toHaveBeenCalledWith('RKI_PANEL', chosen)
     expect(showSuccessMessage).toHaveBeenCalledWith('dataDictionary.savedWithErrors')
     const shown = screen.getByTestId('wave-file-report')
-    expect(shown.textContent).toContain('dataDictionary.problem.DUPLICATE_NAME')
+    expect(shown.textContent).toContain('dataDictionary.problem_DUPLICATE_NAME')
     expect(shown.textContent).toContain('"variable":"age"')
     expect(shown.textContent).toContain('resources[0].schema.fields[2].name')
-    expect(shown.textContent).toContain('dataDictionary.problem.UNKNOWN_PROPERTY')
+    expect(shown.textContent).toContain('dataDictionary.problem_UNKNOWN_PROPERTY')
     expect(screen.getByTestId('wave-file-request')).toBeDisabled()
   })
 
@@ -235,8 +235,8 @@ describe('DataDictionaryWaveFiles.vue', () => {
     await flushPromises()
 
     const text = screen.getByTestId('wave-file-report').textContent
-    expect(text).toContain('dataDictionary.problem.UNKNOWN_PROPERTY_PACKAGE')
-    expect(text).toContain('dataDictionary.problem.UNKNOWN_PROPERTY {"variable":"age"')
+    expect(text).toContain('dataDictionary.problem_UNKNOWN_PROPERTY_PACKAGE')
+    expect(text).toContain('dataDictionary.problem_UNKNOWN_PROPERTY {"variable":"age"')
   })
 
   it('names which wave rule a WAVE_ID_MISMATCH broke', async () => {
@@ -254,8 +254,8 @@ describe('DataDictionaryWaveFiles.vue', () => {
     await flushPromises()
 
     const text = screen.getByTestId('wave-file-report').textContent
-    expect(text).toContain('dataDictionary.problem.WAVE_ID_MISMATCH_FILE_HAS_WAVE')
-    expect(text).toContain('dataDictionary.problem.WAVE_ID_MISMATCH_FILE_HAS_NONE')
+    expect(text).toContain('dataDictionary.problem_WAVE_ID_MISMATCH_FILE_HAS_WAVE')
+    expect(text).toContain('dataDictionary.problem_WAVE_ID_MISMATCH_FILE_HAS_NONE')
   })
 
   it('shows why Admin sent a file back', async () => {

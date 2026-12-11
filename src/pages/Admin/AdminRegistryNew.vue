@@ -4,21 +4,21 @@
     <h2 class="title">{{ t('admin.newDataSource') }}</h2>
 
     <el-form label-position="top" class="form" @submit.prevent="save">
-      <el-form-item :label="t('admin.registryNew.way')">
+      <el-form-item :label="t('admin.registryNew_way')">
         <el-radio-group v-model="way" data-testid="new-way" @change="onWayChange">
-          <el-radio :value="Way.Hub" data-testid="new-way-hub">{{ t('admin.registryNew.fromHub') }}</el-radio>
+          <el-radio :value="Way.Hub" data-testid="new-way-hub">{{ t('admin.registryNew_fromHub') }}</el-radio>
           <el-radio :value="Way.Scratch" data-testid="new-way-scratch">{{
-            t('admin.registryNew.fromScratch')
+            t('admin.registryNew_fromScratch')
           }}</el-radio>
         </el-radio-group>
       </el-form-item>
 
-      <el-form-item v-if="way === Way.Hub" :label="t('admin.registryNew.hubRecord')">
+      <el-form-item v-if="way === Way.Hub" :label="t('admin.registryNew_hubRecord')">
         <el-select
           v-model="hubExternalIdentifier"
           filterable
-          :placeholder="t('admin.registryNew.chooseRecord')"
-          :no-data-text="t('admin.registryNew.noRecordLeft')"
+          :placeholder="t('admin.registryNew_chooseRecord')"
+          :no-data-text="t('admin.registryNew_noRecordLeft')"
           class="wide"
           data-testid="new-hub-record"
           @change="fillFromRecord"
@@ -32,7 +32,7 @@
         </el-select>
       </el-form-item>
 
-      <el-form-item :label="t('admin.registry.key')" :error="keyError">
+      <el-form-item :label="t('admin.registry_key')" :error="keyError">
         <el-input
           v-model="form.key"
           maxlength="12"
@@ -40,41 +40,41 @@
           data-testid="new-key"
           @input="form.key = normalizeDataSourceKey(form.key)"
         />
-        <div class="hint">{{ t('admin.registryNew.keyHint') }}</div>
+        <div class="hint">{{ t('admin.registryNew_keyHint') }}</div>
       </el-form-item>
 
-      <el-form-item :label="t('admin.registry.shortName')">
+      <el-form-item :label="t('admin.registry_shortName')">
         <el-input v-model="form.shortName" maxlength="20" show-word-limit class="narrow" data-testid="new-short-name" />
       </el-form-item>
 
       <div class="two-columns">
-        <el-form-item :label="t('admin.registryNew.nameEn')">
+        <el-form-item :label="t('admin.registryNew_nameEn')">
           <el-input v-model="form.nameEn" data-testid="new-name-en" />
         </el-form-item>
-        <el-form-item :label="t('admin.registryNew.nameDe')">
+        <el-form-item :label="t('admin.registryNew_nameDe')">
           <el-input v-model="form.nameDe" data-testid="new-name-de" />
         </el-form-item>
-        <el-form-item :label="t('admin.registryNew.descriptionEn')">
+        <el-form-item :label="t('admin.registryNew_descriptionEn')">
           <el-input v-model="form.descriptionEn" type="textarea" :rows="4" />
         </el-form-item>
-        <el-form-item :label="t('admin.registryNew.descriptionDe')">
+        <el-form-item :label="t('admin.registryNew_descriptionDe')">
           <el-input v-model="form.descriptionDe" type="textarea" :rows="4" />
         </el-form-item>
       </div>
 
-      <el-form-item :label="t('admin.registry.method')">
+      <el-form-item :label="t('admin.registry_method')">
         <el-radio-group v-model="form.variableMethod" data-testid="new-method">
           <el-radio v-for="method in methods" :key="method" :value="method">
-            {{ t(`admin.registry.methodLong.${method}`) }}
+            {{ t(`admin.registry_methodLong_${method}`) }}
           </el-radio>
         </el-radio-group>
       </el-form-item>
 
-      <el-form-item :label="t('admin.registryNew.firstDataHolder')">
+      <el-form-item :label="t('admin.registryNew_firstDataHolder')">
         <el-select
           v-model="form.firstDataHolderId"
           filterable
-          :placeholder="t('admin.registryNew.chooseDataHolder')"
+          :placeholder="t('admin.registryNew_chooseDataHolder')"
           class="wide"
           data-testid="new-first-holder"
         >
@@ -85,13 +85,13 @@
             :value="holder._id"
           />
         </el-select>
-        <div class="hint">{{ t('admin.registryNew.firstDataHolderHint') }}</div>
+        <div class="hint">{{ t('admin.registryNew_firstDataHolderHint') }}</div>
       </el-form-item>
 
       <div class="actions">
         <el-button @click="router.push({ name: RouteName.AdminRegistry })">{{ t('general.cancel') }}</el-button>
         <el-button type="primary" :disabled="!canSave" :loading="isSaving" data-testid="new-save" @click="save">
-          {{ t('admin.registryNew.create') }}
+          {{ t('admin.registryNew_create') }}
         </el-button>
       </div>
     </el-form>
@@ -172,9 +172,9 @@ const keyError = computed(() => {
     return ''
   }
   if (!DATA_SOURCE_KEY_REGEX.test(form.key)) {
-    return t('admin.registryNew.keyFormat')
+    return t('admin.registryNew_keyFormat')
   }
-  return RESERVED_DATA_SOURCE_KEYS.includes(form.key) ? t('admin.registryNew.keyReserved', { key: form.key }) : ''
+  return RESERVED_DATA_SOURCE_KEYS.includes(form.key) ? t('admin.registryNew_keyReserved', { key: form.key }) : ''
 })
 
 const canSave = computed(
@@ -250,11 +250,11 @@ const save = async () => {
   isSaving.value = true
   try {
     const created = await dataSourceConfigService.create(dataSource)
-    showSuccessMessage(t('admin.registryNew.created', { key: created.key }))
+    showSuccessMessage(t('admin.registryNew_created', { key: created.key }))
     await router.push({ name: RouteName.AdminRegistryDetail, params: { key: created.key } })
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.registryNew.taken' : 'admin.registryNew.saveFailed'))
+    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.registryNew_taken' : 'admin.registryNew_saveFailed'))
   } finally {
     isSaving.value = false
   }

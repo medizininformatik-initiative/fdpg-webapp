@@ -65,11 +65,11 @@
 
   <!-- FDPG-6: the final-check statements confirmed at the latest hand-in, with the texts as they were then. -->
   <template v-if="lastConfirmation">
-    <h2>{{ getVisibleSections(sections).length + 3 }}. {{ t('proposal.finalCheck.statementsTitle') }}</h2>
+    <h2>{{ getVisibleSections(sections).length + 3 }}. {{ t('proposal.finalCheck_statementsTitle') }}</h2>
     <section role="region" class="print-region" data-testid="print-final-check">
       <p>
         {{
-          t('proposal.finalCheck.confirmedAt', {
+          t('proposal.finalCheck_confirmedAt', {
             version: lastConfirmation.proposalVersion.mayor,
             date: getLocaleDateString(lastConfirmation.confirmedAt),
           })

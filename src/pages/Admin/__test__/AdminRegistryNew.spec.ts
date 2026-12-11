@@ -73,7 +73,7 @@ const keyFieldInError = () => !!screen.getByTestId('new-key').closest('.el-form-
 
 /** Picks variable method A (the radio's label is its translation key). */
 const chooseMethodA = async () => {
-  await fireEvent.click(screen.getByText(`admin.registry.methodLong.${VariableMethod.A}`))
+  await fireEvent.click(screen.getByText(`admin.registry_methodLong_${VariableMethod.A}`))
 }
 
 describe('AdminRegistryNew.vue', () => {

@@ -123,7 +123,7 @@ describe('AdminRecords.vue', () => {
     expect(screen.getByTestId('withdrawn-nfdi4health-400')).toBeInTheDocument()
     expect(screen.queryByTestId('create-data-source-nfdi4health-400')).not.toBeInTheDocument()
     expect(screen.queryByTestId('create-data-source-nfdi4health-29863')).not.toBeInTheDocument()
-    expect(screen.getByText('admin.records.recordOfMii')).toBeInTheDocument()
+    expect(screen.getByText('admin.records_recordOfMii')).toBeInTheDocument()
 
     // the chosen data holders by name
     expect(screen.getAllByText('Charité').length).toBeGreaterThan(0)
@@ -143,7 +143,7 @@ describe('AdminRecords.vue', () => {
 
     await fireEvent.click(screen.getByTestId('approve-nfdi4health-100'))
     await flushPromises()
-    expect(screen.getByText('admin.records.approveTitle')).toBeInTheDocument()
+    expect(screen.getByText('admin.records_approveTitle')).toBeInTheDocument()
 
     // no contributor in the list yet: Admin must choose a data holder first
     expect(screen.getByTestId('approve-and-create')).toBeDisabled()
@@ -167,7 +167,7 @@ describe('AdminRecords.vue', () => {
     await fireEvent.click(screen.getByTestId('records-sync'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.records.syncFailed')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.records_syncFailed')
   })
 
   it('asks the API with the search text after a pause', async () => {

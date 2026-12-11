@@ -15,7 +15,7 @@ export enum ProblemLevel {
   Warning = 'WARNING',
 }
 
-/** One problem of the check report; its text is `dataDictionary.problem.<code>`. */
+/** One problem of the check report; its text is `dataDictionary.problem_<code>`. */
 export interface IWaveFileProblem {
   level: ProblemLevel
   code: string

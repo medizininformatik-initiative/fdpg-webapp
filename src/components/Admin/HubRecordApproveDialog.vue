@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     :model-value="!!record"
-    :title="t('admin.records.approveTitle')"
+    :title="t('admin.records_approveTitle')"
     width="680px"
     append-to-body
     data-testid="hub-record-approve-dialog"
@@ -14,11 +14,11 @@
       </p>
 
       <div class="label">
-        {{ t('admin.records.contributorsInRecord') }}
-        <span class="muted small">{{ t('admin.records.contributorsHelpOnly') }}</span>
+        {{ t('admin.records_contributorsInRecord') }}
+        <span class="muted small">{{ t('admin.records_contributorsHelpOnly') }}</span>
       </div>
       <p v-if="!contributors.length" class="muted" data-testid="approve-no-contributors">
-        {{ t('admin.records.noContributors') }}
+        {{ t('admin.records_noContributors') }}
       </p>
       <ul v-else class="contributors" data-testid="approve-contributors">
         <li v-for="contributor in contributors" :key="contributor.name">
@@ -27,7 +27,7 @@
             <span v-if="contributor.role" class="muted small">({{ contributor.role }})</span>
           </span>
           <el-tag v-if="holderIdFor(contributor.name)" size="small" type="success">
-            {{ t('admin.records.inTheList') }}
+            {{ t('admin.records_inTheList') }}
           </el-tag>
           <el-button
             v-else
@@ -36,18 +36,18 @@
             :data-testid="`add-contributor-${contributor.name}`"
             @click="addContributor(contributor.name)"
           >
-            {{ t('admin.records.addToList') }}
+            {{ t('admin.records_addToList') }}
           </el-button>
         </li>
       </ul>
 
-      <div class="label">{{ t('admin.records.dataHolders') }}</div>
+      <div class="label">{{ t('admin.records_dataHolders') }}</div>
       <el-select
         v-model="chosenIds"
         multiple
         filterable
-        :placeholder="t('admin.records.chooseOneOrMore')"
-        :aria-label="t('admin.records.dataHolders')"
+        :placeholder="t('admin.records_chooseOneOrMore')"
+        :aria-label="t('admin.records_dataHolders')"
         class="holder-select"
         data-testid="approve-holder-select"
       >
@@ -58,7 +58,7 @@
           :value="holder._id"
         />
       </el-select>
-      <p class="muted small">{{ t('admin.records.notInList') }}</p>
+      <p class="muted small">{{ t('admin.records_notInList') }}</p>
     </template>
 
     <template #footer>
@@ -70,7 +70,7 @@
         data-testid="approve-only"
         @click="approve(false)"
       >
-        {{ t('admin.records.approve') }}
+        {{ t('admin.records_approve') }}
       </el-button>
       <el-button
         v-if="canCreateDataSource"
@@ -80,7 +80,7 @@
         data-testid="approve-and-create"
         @click="approve(true)"
       >
-        {{ t('admin.records.approveAndCreate') }}
+        {{ t('admin.records_approveAndCreate') }}
       </el-button>
     </template>
   </el-dialog>
@@ -161,7 +161,7 @@ const addContributor = async (name: string) => {
     }
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t('admin.records.addToListFailed'))
+    showErrorMessage(t('admin.records_addToListFailed'))
   } finally {
     addingName.value = null
   }
@@ -180,7 +180,7 @@ const approve = async (createDataSource: boolean) => {
     emit('approved', createDataSource)
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t('admin.records.approveFailed'))
+    showErrorMessage(t('admin.records_approveFailed'))
   } finally {
     isSaving.value = false
   }

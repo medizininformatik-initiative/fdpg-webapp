@@ -6,25 +6,25 @@
       <h2 class="title">{{ t('sidebar.registry') }} · {{ dataSource?.key ?? dataSourceKey }}</h2>
       <div v-if="dataSource" class="switch">
         <el-tag :type="statusTagType" data-testid="detail-status">
-          {{ t(`admin.registry.status.${dataSource.status}`) }}
+          {{ t(`admin.registry_status_${dataSource.status}`) }}
         </el-tag>
         <el-switch
           :model-value="dataSource.status === DataSourceConfigStatus.Active"
           :loading="isSwitching"
-          :active-text="t('admin.registryDetail.active')"
+          :active-text="t('admin.registryDetail_active')"
           data-testid="detail-active"
           @update:model-value="onSwitchChange"
         />
       </div>
     </div>
 
-    <el-empty v-if="!isLoading && !dataSource" :description="t('admin.registryDetail.notFound')" />
+    <el-empty v-if="!isLoading && !dataSource" :description="t('admin.registryDetail_notFound')" />
 
     <template v-if="dataSource">
       <section class="section">
-        <h3>{{ t('admin.registryDetail.settings') }}</h3>
+        <h3>{{ t('admin.registryDetail_settings') }}</h3>
         <el-form label-position="top" class="form" @submit.prevent="saveSettings">
-          <el-form-item :label="t('admin.registry.key')">
+          <el-form-item :label="t('admin.registry_key')">
             <div class="key-row">
               <strong data-testid="detail-key">{{ dataSource.key }}</strong>
               <el-button
@@ -33,25 +33,25 @@
                 data-testid="detail-change-key"
                 @click="openKeyChange"
               >
-                {{ t('admin.registryDetail.changeKey') }}
+                {{ t('admin.registryDetail_changeKey') }}
               </el-button>
-              <span v-else class="hint">{{ t('admin.registryDetail.keyFixed') }}</span>
+              <span v-else class="hint">{{ t('admin.registryDetail_keyFixed') }}</span>
             </div>
           </el-form-item>
-          <el-form-item :label="t('admin.registry.shortName')">
+          <el-form-item :label="t('admin.registry_shortName')">
             <el-input v-model="settings.shortName" maxlength="20" show-word-limit class="narrow" />
           </el-form-item>
           <div class="two-columns">
-            <el-form-item :label="t('admin.registryNew.nameEn')">
+            <el-form-item :label="t('admin.registryNew_nameEn')">
               <el-input v-model="settings.nameEn" data-testid="detail-name-en" />
             </el-form-item>
-            <el-form-item :label="t('admin.registryNew.nameDe')">
+            <el-form-item :label="t('admin.registryNew_nameDe')">
               <el-input v-model="settings.nameDe" />
             </el-form-item>
-            <el-form-item :label="t('admin.registryNew.descriptionEn')">
+            <el-form-item :label="t('admin.registryNew_descriptionEn')">
               <el-input v-model="settings.descriptionEn" type="textarea" :rows="4" />
             </el-form-item>
-            <el-form-item :label="t('admin.registryNew.descriptionDe')">
+            <el-form-item :label="t('admin.registryNew_descriptionDe')">
               <el-input v-model="settings.descriptionDe" type="textarea" :rows="4" />
             </el-form-item>
           </div>
@@ -70,29 +70,29 @@
       </section>
 
       <section class="section">
-        <h3>{{ t('admin.registryDetail.about') }}</h3>
+        <h3>{{ t('admin.registryDetail_about') }}</h3>
         <dl class="details">
-          <dt>{{ t('admin.registry.method') }}</dt>
-          <dd>{{ t(`admin.registry.methodLong.${dataSource.variableMethod}`) }}</dd>
-          <dt>{{ t('admin.registryNew.firstDataHolder') }}</dt>
+          <dt>{{ t('admin.registry_method') }}</dt>
+          <dd>{{ t(`admin.registry_methodLong_${dataSource.variableMethod}`) }}</dd>
+          <dt>{{ t('admin.registryNew_firstDataHolder') }}</dt>
           <dd>{{ firstDataHolderName || dataSource.firstDataHolderId }}</dd>
-          <dt>{{ t('admin.registry.hubRecord') }}</dt>
+          <dt>{{ t('admin.registry_hubRecord') }}</dt>
           <dd>
-            <span v-if="!dataSource.hubExternalIdentifier" class="hint">{{ t('admin.registry.byHand') }}</span>
+            <span v-if="!dataSource.hubExternalIdentifier" class="hint">{{ t('admin.registry_byHand') }}</span>
             <template v-else>
               {{ dataSource.hubExternalIdentifier }}
               <div v-if="dataSource.hubWithdrawnAt" class="withdrawn" data-testid="detail-withdrawn">
-                {{ t('admin.registry.withdrawnOn', { date: getLocaleDateString(dataSource.hubWithdrawnAt) }) }}
+                {{ t('admin.registry_withdrawnOn', { date: getLocaleDateString(dataSource.hubWithdrawnAt) }) }}
               </div>
             </template>
           </dd>
           <template v-if="hubRecord && !dataSource.hubWithdrawnAt">
-            <dt>{{ t('admin.records.keywords') }}</dt>
+            <dt>{{ t('admin.records_keywords') }}</dt>
             <dd>{{ (hubRecord.keywords ?? []).join(', ') || '–' }}</dd>
-            <dt>{{ t('admin.records.contributorsInHub') }}</dt>
+            <dt>{{ t('admin.records_contributorsInHub') }}</dt>
             <dd>
               <span v-if="!(hubRecord.contributorOrganisations ?? []).length">
-                {{ t('admin.records.noContributors') }}
+                {{ t('admin.records_noContributors') }}
               </span>
               <div v-for="contributor in hubRecord.contributorOrganisations" :key="contributor.name">
                 {{ contributor.name }}
@@ -106,14 +106,14 @@
 
     <el-dialog
       v-model="isKeyChangeOpen"
-      :title="t('admin.registryDetail.changeKey')"
+      :title="t('admin.registryDetail_changeKey')"
       width="600px"
       append-to-body
       data-testid="key-change-dialog"
     >
-      <p>{{ t('admin.registryDetail.keyChangeIntro') }}</p>
+      <p>{{ t('admin.registryDetail_keyChangeIntro') }}</p>
       <el-form label-position="top" @submit.prevent="changeKey">
-        <el-form-item :label="t('admin.registryDetail.newKey')" :error="newKeyError">
+        <el-form-item :label="t('admin.registryDetail_newKey')" :error="newKeyError">
           <el-input
             v-model="newKey"
             maxlength="12"
@@ -128,14 +128,14 @@
           v-if="accountsFailed"
           type="warning"
           :closable="false"
-          :title="t('admin.registryDetail.accountsFailed')"
+          :title="t('admin.registryDetail_accountsFailed')"
           data-testid="key-change-accounts-failed"
         />
         <el-alert
           v-else-if="accounts.length"
           type="warning"
           :closable="false"
-          :title="t('admin.registryDetail.accountsWarning', { key: dataSource?.key })"
+          :title="t('admin.registryDetail_accountsWarning', { key: dataSource?.key })"
           data-testid="key-change-accounts"
         >
           <ul class="account-list">
@@ -149,7 +149,7 @@
           </ul>
         </el-alert>
         <p v-else-if="!isLoadingAccounts" class="hint" data-testid="key-change-no-accounts">
-          {{ t('admin.registryDetail.noAccounts') }}
+          {{ t('admin.registryDetail_noAccounts') }}
         </p>
       </div>
       <template #footer>
@@ -161,7 +161,7 @@
           data-testid="key-change-save"
           @click="changeKey"
         >
-          {{ t('admin.registryDetail.changeKey') }}
+          {{ t('admin.registryDetail_changeKey') }}
         </el-button>
       </template>
     </el-dialog>
@@ -242,10 +242,10 @@ const newKeyError = computed(() => {
     return ''
   }
   if (!DATA_SOURCE_KEY_REGEX.test(newKey.value)) {
-    return t('admin.registryNew.keyFormat')
+    return t('admin.registryNew_keyFormat')
   }
   return RESERVED_DATA_SOURCE_KEYS.includes(newKey.value)
-    ? t('admin.registryNew.keyReserved', { key: newKey.value })
+    ? t('admin.registryNew_keyReserved', { key: newKey.value })
     : ''
 })
 
@@ -298,10 +298,10 @@ const saveSettings = async () => {
         description: { en: settings.descriptionEn.trim() || undefined, de: settings.descriptionDe.trim() || undefined },
       }),
     )
-    showSuccessMessage(t('admin.registryDetail.saved'))
+    showSuccessMessage(t('admin.registryDetail_saved'))
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t('admin.registryDetail.saveFailed'))
+    showErrorMessage(t('admin.registryDetail_saveFailed'))
   } finally {
     isSaving.value = false
   }
@@ -314,9 +314,9 @@ const switchActive = async (active: boolean) => {
   // The first switch-on fixes the key for good.
   if (active && dataSource.value.status === DataSourceConfigStatus.InSetup) {
     try {
-      await ElMessageBox.confirm(t('admin.registryDetail.firstSwitchOn'), t('admin.registryDetail.active'), {
+      await ElMessageBox.confirm(t('admin.registryDetail_firstSwitchOn'), t('admin.registryDetail_active'), {
         type: 'warning',
-        confirmButtonText: t('admin.registryDetail.switchOn'),
+        confirmButtonText: t('admin.registryDetail_switchOn'),
         cancelButtonText: t('general.cancel'),
       })
     } catch {
@@ -331,12 +331,12 @@ const switchActive = async (active: boolean) => {
     const missing = httpStatus(error) === 409 ? missingBeforeResearchers(error) : []
     if (missing.length) {
       showErrorMessage(
-        [t('admin.registryDetail.notReady'), ...missing.map((item) => t(`admin.registryDetail.missing_${item}`))].join(
+        [t('admin.registryDetail_notReady'), ...missing.map((item) => t(`admin.registryDetail_missing_${item}`))].join(
           ' ',
         ),
       )
     } else {
-      showErrorMessage(t('admin.registryDetail.switchFailed'))
+      showErrorMessage(t('admin.registryDetail_switchFailed'))
     }
   } finally {
     isSwitching.value = false
@@ -380,12 +380,12 @@ const changeKey = async () => {
   try {
     const changed = await configService.changeKey(dataSource.value.key, newKey.value)
     isKeyChangeOpen.value = false
-    showSuccessMessage(t('admin.registryDetail.keyChanged', { key: changed.key }))
+    showSuccessMessage(t('admin.registryDetail_keyChanged', { key: changed.key }))
     await router.replace({ name: RouteName.AdminRegistryDetail, params: { key: changed.key } })
   } catch (error) {
     console.warn(error)
     showErrorMessage(
-      t(httpStatus(error) === 409 ? 'admin.registryDetail.keyTakenOrFixed' : 'admin.registryDetail.saveFailed'),
+      t(httpStatus(error) === 409 ? 'admin.registryDetail_keyTakenOrFixed' : 'admin.registryDetail_saveFailed'),
     )
   } finally {
     isSaving.value = false

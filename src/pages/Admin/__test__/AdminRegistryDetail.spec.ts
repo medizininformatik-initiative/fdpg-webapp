@@ -112,7 +112,7 @@ describe('AdminRegistryDetail.vue', () => {
     await renderPage()
 
     expect(screen.queryByTestId('detail-change-key')).not.toBeInTheDocument()
-    expect(screen.getByText('admin.registryDetail.keyFixed')).toBeInTheDocument()
+    expect(screen.getByText('admin.registryDetail_keyFixed')).toBeInTheDocument()
   })
 
   it('warns about the accounts that hold the key and changes it', async () => {
@@ -149,7 +149,7 @@ describe('AdminRegistryDetail.vue', () => {
     await fireEvent.click(screen.getByTestId('key-change-save'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.registryDetail.keyTakenOrFixed')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.registryDetail_keyTakenOrFixed')
   })
 
   it('asks before the first switch-on, then switches the data source on', async () => {
@@ -160,10 +160,10 @@ describe('AdminRegistryDetail.vue', () => {
     await fireEvent.click(screen.getByTestId('detail-active'))
     await flushPromises()
 
-    expect(confirm).toHaveBeenCalledWith('admin.registryDetail.firstSwitchOn', expect.anything(), expect.anything())
+    expect(confirm).toHaveBeenCalledWith('admin.registryDetail_firstSwitchOn', expect.anything(), expect.anything())
     expect(setActive).toHaveBeenCalledWith('GEMTEX', true)
     expect(screen.getByTestId('detail-status')).toHaveTextContent(
-      `admin.registry.status.${DataSourceConfigStatus.Active}`,
+      `admin.registry_status_${DataSourceConfigStatus.Active}`,
     )
   })
 
@@ -188,11 +188,11 @@ describe('AdminRegistryDetail.vue', () => {
     await flushPromises()
 
     expect(showErrorMessage).toHaveBeenCalledWith(
-      'admin.registryDetail.notReady admin.registryDetail.missing_DATA_SOURCE_ADMIN_ACCOUNT ' +
-        'admin.registryDetail.missing_FORM_VERSION_RELEASED',
+      'admin.registryDetail_notReady admin.registryDetail_missing_DATA_SOURCE_ADMIN_ACCOUNT ' +
+        'admin.registryDetail_missing_FORM_VERSION_RELEASED',
     )
     expect(screen.getByTestId('detail-status')).toHaveTextContent(
-      `admin.registry.status.${DataSourceConfigStatus.InSetup}`,
+      `admin.registry_status_${DataSourceConfigStatus.InSetup}`,
     )
   })
 

@@ -74,8 +74,8 @@ describe('HubRecordApproveDialog.vue', () => {
   it('shows the contributors as help and marks the ones already in the list', async () => {
     await renderDialog({ record: record(), dataHolders: [holder('h1', 'Charité')] })
 
-    expect(screen.getByText('admin.records.approveTitle')).toBeInTheDocument()
-    expect(screen.getByText('admin.records.inTheList')).toBeInTheDocument()
+    expect(screen.getByText('admin.records_approveTitle')).toBeInTheDocument()
+    expect(screen.getByText('admin.records_inTheList')).toBeInTheDocument()
     expect(screen.getByTestId('add-contributor-University of Leipzig')).toBeInTheDocument()
     expect(screen.queryByTestId('add-contributor-Charité')).not.toBeInTheDocument()
   })
@@ -142,7 +142,7 @@ describe('HubRecordApproveDialog.vue', () => {
     await fireEvent.click(screen.getByTestId('approve-only'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.records.approveFailed')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.records_approveFailed')
     expect(emitted().approved).toBeUndefined()
   })
 })

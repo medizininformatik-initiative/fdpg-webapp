@@ -65,7 +65,7 @@
           </div>
           <span class="file__tags">
             <el-tag size="small" :type="statusTagType(file.status)" data-testid="wave-file-status">
-              {{ t(`dataDictionary.status.${file.status}`) }}
+              {{ t(`dataDictionary.status_${file.status}`) }}
             </el-tag>
             <el-tag v-if="file.summary.errors" size="small" type="danger" data-testid="wave-file-errors">
               {{ t('dataDictionary.errorCount', { n: file.summary.errors }) }}
@@ -298,7 +298,7 @@ const problemText = (problem: IWaveFileProblem) => {
     // On the package or a resource: there is no variable to name.
     code = 'UNKNOWN_PROPERTY_PACKAGE'
   }
-  return t(`dataDictionary.problem.${code}`, params)
+  return t(`dataDictionary.problem_${code}`, params)
 }
 
 const statusOf = (error: unknown) => (axios.isAxiosError(error) ? error.response?.status : undefined)

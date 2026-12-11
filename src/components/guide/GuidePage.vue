@@ -2,17 +2,17 @@
   <!-- FDPG-6: page 2 of an application to a configured data source. The wizard skips it while no guide is released. -->
   <section class="guide-page" data-testid="guide-page">
     <h2 class="guide-page__title">{{ t('sidebar.Guide') }}</h2>
-    <p class="guide-page__lead">{{ t('proposal.guide.lead') }}</p>
+    <p class="guide-page__lead">{{ t('proposal.guide_lead') }}</p>
     <div class="guide-page__card">
       <GuideContent :blocks="guide.blocks" />
       <p class="guide-page__version" data-testid="guide-version">
         {{
           guide.releasedAt
-            ? t('proposal.guide.versionReleasedOn', {
+            ? t('proposal.guide_versionReleasedOn', {
                 version: guide.version,
                 date: getLocaleDateString(guide.releasedAt),
               })
-            : t('proposal.guide.version', { version: guide.version })
+            : t('proposal.guide_version', { version: guide.version })
         }}
       </p>
     </div>

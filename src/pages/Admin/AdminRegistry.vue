@@ -4,7 +4,7 @@
     <div class="header">
       <h2 class="title">{{ t('sidebar.registry') }}</h2>
       <el-button type="primary" data-testid="registry-add" @click="router.push({ name: RouteName.AdminRegistryNew })">
-        {{ t('admin.registry.add') }}
+        {{ t('admin.registry_add') }}
       </el-button>
     </div>
 
@@ -13,30 +13,30 @@
       row-key="key"
       stripe
       v-loading="isLoading"
-      :empty-text="t('admin.registry.empty')"
+      :empty-text="t('admin.registry_empty')"
       data-testid="registry-table"
     >
-      <el-table-column :label="t('admin.registry.key')" width="160">
+      <el-table-column :label="t('admin.registry_key')" width="160">
         <template #default="{ row }">
           <router-link :to="{ name: RouteName.AdminRegistryDetail, params: { key: row.key } }">
             {{ row.key }}
           </router-link>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.registry.shortName')" prop="shortName" width="180" />
-      <el-table-column :label="t('admin.registry.name')" min-width="240">
+      <el-table-column :label="t('admin.registry_shortName')" prop="shortName" width="180" />
+      <el-table-column :label="t('admin.registry_name')" min-width="240">
         <template #default="{ row }">{{ localizedText(row.name, locale) }}</template>
       </el-table-column>
-      <el-table-column :label="t('admin.registry.method')" width="120">
-        <template #default="{ row }">{{ t(`admin.registry.methodShort.${row.variableMethod}`) }}</template>
+      <el-table-column :label="t('admin.registry_method')" width="120">
+        <template #default="{ row }">{{ t(`admin.registry_methodShort_${row.variableMethod}`) }}</template>
       </el-table-column>
-      <el-table-column :label="t('admin.registry.hubRecord')" min-width="200">
+      <el-table-column :label="t('admin.registry_hubRecord')" min-width="200">
         <template #default="{ row }">
-          <span v-if="!row.hubExternalIdentifier" class="muted">{{ t('admin.registry.byHand') }}</span>
+          <span v-if="!row.hubExternalIdentifier" class="muted">{{ t('admin.registry_byHand') }}</span>
           <template v-else>
             {{ row.hubExternalIdentifier }}
             <div v-if="row.hubWithdrawnAt" class="withdrawn small" :data-testid="`registry-withdrawn-${row.key}`">
-              {{ t('admin.registry.withdrawnOn', { date: getLocaleDateString(row.hubWithdrawnAt) }) }}
+              {{ t('admin.registry_withdrawnOn', { date: getLocaleDateString(row.hubWithdrawnAt) }) }}
             </div>
           </template>
         </template>
@@ -44,7 +44,7 @@
       <el-table-column :label="t('general.status')" width="140">
         <template #default="{ row }">
           <el-tag size="small" :type="statusTagType(row.status)">
-            {{ t(`admin.registry.status.${row.status}`) }}
+            {{ t(`admin.registry_status_${row.status}`) }}
           </el-tag>
         </template>
       </el-table-column>

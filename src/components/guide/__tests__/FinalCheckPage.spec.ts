@@ -58,9 +58,9 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
   it('shows a status line per part, with a link to each missing answer by its page number', async () => {
     const { emitted } = renderPage()
 
-    expect(screen.getByTestId('final-check-part-GEMTEX')).toHaveTextContent('proposal.finalCheck.complete')
+    expect(screen.getByTestId('final-check-part-GEMTEX')).toHaveTextContent('proposal.finalCheck_complete')
     const link = screen.getByTestId('final-check-missing-userProject.title')
-    expect(link).toHaveTextContent('proposal.finalCheck.pageNumber{"page":4}')
+    expect(link).toHaveTextContent('proposal.finalCheck_pageNumber{"page":4}')
     expect(screen.getByTestId('final-check-part-shared')).toHaveTextContent('Project title')
 
     await fireEvent.click(link)

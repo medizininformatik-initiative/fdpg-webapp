@@ -75,7 +75,7 @@ describe('AdminDataHolders.vue', () => {
     expect(screen.getByTestId('used-by-h1')).toHaveTextContent('GEMTEX')
     expect(screen.getByTestId('remove-holder-h1')).toBeDisabled()
     expect(screen.getByTestId('remove-holder-h2')).not.toBeDisabled()
-    expect(screen.getByText('admin.holders.sourceHub')).toBeInTheDocument()
+    expect(screen.getByText('admin.holders_sourceHub')).toBeInTheDocument()
   })
 
   it('removes a data holder nothing uses after confirmation', async () => {
@@ -98,7 +98,7 @@ describe('AdminDataHolders.vue', () => {
     await fireEvent.click(screen.getByTestId('remove-holder-h2'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.holders.inUseCannotRemove')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.holders_inUseCannotRemove')
   })
 
   it('adds a data holder by hand with one name', async () => {
@@ -123,6 +123,6 @@ describe('AdminDataHolders.vue', () => {
     await fireEvent.click(screen.getByTestId('holder-save'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.holders.alreadyInList')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.holders_alreadyInList')
   })
 })

@@ -1006,7 +1006,7 @@ const buildFinalCheckParts = (): IFinalCheckPart[] => {
     }
   }
   return [
-    { key: 'shared', label: t('proposal.finalCheck.sharedPart'), missing },
+    { key: 'shared', label: t('proposal.finalCheck_sharedPart'), missing },
     // Stand-in until the configured form's own check exists (FDPG-7): a data source's part lists nothing missing.
     ...(proposalForm.value?.configuredDataSources ?? []).map((part) => ({
       key: part.key,
@@ -1057,12 +1057,12 @@ const canHandInConfigured = computed(() => canHandIn(finalCheckBlockers.value) &
 const handInReason = computed(() => {
   const blockers = finalCheckBlockers.value
   const reasons = [
-    blockers.notSaved ? t('proposal.finalCheck.whyNotSaved') : '',
-    blockers.missingAnswers ? t('proposal.finalCheck.whyAnswers', { count: blockers.missingAnswers }) : '',
-    blockers.openStatements ? t('proposal.finalCheck.whyStatements', { count: blockers.openStatements }) : '',
-    blockers.openTasks ? t('proposal.finalCheck.whyTasks') : '',
+    blockers.notSaved ? t('proposal.finalCheck_whyNotSaved') : '',
+    blockers.missingAnswers ? t('proposal.finalCheck_whyAnswers', { count: blockers.missingAnswers }) : '',
+    blockers.openStatements ? t('proposal.finalCheck_whyStatements', { count: blockers.openStatements }) : '',
+    blockers.openTasks ? t('proposal.finalCheck_whyTasks') : '',
   ].filter(Boolean)
-  return reasons.length ? t('proposal.finalCheck.notPossibleYet', { reasons: reasons.join('; ') }) : ''
+  return reasons.length ? t('proposal.finalCheck_notPossibleYet', { reasons: reasons.join('; ') }) : ''
 })
 
 const handInConfiguredApplication = async () => {
@@ -1071,7 +1071,7 @@ const handInConfiguredApplication = async () => {
   }
   try {
     await ElMessageBox.confirm(
-      t('proposal.finalCheck.confirmHandIn', {
+      t('proposal.finalCheck_confirmHandIn', {
         version: (proposalForm.value?.version?.mayor ?? 0) + 1,
         abbreviation: proposalForm.value?.projectAbbreviation ?? '',
       }),
@@ -1099,7 +1099,7 @@ const handInConfiguredApplication = async () => {
     if (httpStatus(error) === 409) {
       // Admin released new statements since page 9 was opened: show them, to be ticked again.
       await loadGuide()
-      showErrorMessage(t('proposal.finalCheck.statementsChanged'))
+      showErrorMessage(t('proposal.finalCheck_statementsChanged'))
     } else {
       handleSaveError(error)
     }

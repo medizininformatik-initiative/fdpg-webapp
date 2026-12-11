@@ -2,16 +2,16 @@
   <!-- FDPG-6: page 9 of an application to a configured data source. "Submit application" sits in the wizard's row. -->
   <section class="final-check" data-testid="final-check-page">
     <h2 class="final-check__title">{{ t('sidebar.FinalCheck') }}</h2>
-    <p class="final-check__lead">{{ t('proposal.finalCheck.lead') }}</p>
+    <p class="final-check__lead">{{ t('proposal.finalCheck_lead') }}</p>
 
     <div class="final-check__columns">
       <div class="final-check__main">
-        <h3>{{ t('proposal.finalCheck.statusTitle') }}</h3>
+        <h3>{{ t('proposal.finalCheck_statusTitle') }}</h3>
         <table class="final-check__status" data-testid="final-check-status">
           <thead>
             <tr>
-              <th>{{ t('proposal.finalCheck.part') }}</th>
-              <th>{{ t('proposal.finalCheck.status') }}</th>
+              <th>{{ t('proposal.finalCheck_part') }}</th>
+              <th>{{ t('proposal.finalCheck_status') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -20,12 +20,12 @@
               <td>
                 <span v-if="!part.missing.length" class="final-check__state is-complete">
                   <el-icon aria-hidden="true"><CircleCheckFilled /></el-icon>
-                  {{ t('proposal.finalCheck.complete') }}
+                  {{ t('proposal.finalCheck_complete') }}
                 </span>
                 <template v-else>
                   <span class="final-check__state is-missing">
                     <el-icon aria-hidden="true"><WarningFilled /></el-icon>
-                    {{ t('proposal.finalCheck.answersMissing', { count: part.missing.length }) }}
+                    {{ t('proposal.finalCheck_answersMissing', { count: part.missing.length }) }}
                   </span>
                   <ul class="final-check__missing">
                     <li v-for="answer in part.missing" :key="answer.prop">
@@ -34,7 +34,7 @@
                         :data-testid="`final-check-missing-${answer.prop}`"
                         @click="emit('goToAnswer', answer)"
                       >
-                        {{ t('proposal.finalCheck.pageNumber', { page: pageNumberOf(answer.step) }) }} ·
+                        {{ t('proposal.finalCheck_pageNumber', { page: pageNumberOf(answer.step) }) }} ·
                         {{ t(stepTitleKey(answer.step)) }}
                       </el-link>
                       <span>: {{ answer.label }}</span>
@@ -46,26 +46,26 @@
           </tbody>
         </table>
 
-        <h3>{{ t('proposal.finalCheck.statementsTitle') }}</h3>
+        <h3>{{ t('proposal.finalCheck_statementsTitle') }}</h3>
         <!-- A handed-in application shows what the researcher confirmed, with the texts as they were then. -->
         <template v-if="disabled && confirmation">
           <p class="final-check__hint" data-testid="final-check-confirmed">
             {{
-              t('proposal.finalCheck.confirmedAt', {
+              t('proposal.finalCheck_confirmedAt', {
                 version: confirmation.proposalVersion.mayor,
                 date: getLocaleDateString(confirmation.confirmedAt),
               })
             }}
           </p>
           <div v-for="statement in confirmation.statements" :key="statement.statementId" class="final-check__statement">
-            <el-icon class="final-check__confirmed-icon" :aria-label="t('proposal.finalCheck.confirmed')">
+            <el-icon class="final-check__confirmed-icon" :aria-label="t('proposal.finalCheck_confirmed')">
               <CircleCheckFilled />
             </el-icon>
             <div class="final-check__statement-text is-read-only fdpg-formatted-text" v-html="text(statement.text)" />
           </div>
         </template>
         <template v-else-if="guide?.statements.length">
-          <p class="final-check__hint">{{ t('proposal.finalCheck.statementsHint') }}</p>
+          <p class="final-check__hint">{{ t('proposal.finalCheck_statementsHint') }}</p>
           <div
             v-for="statement in guide.statements"
             :key="statement.statementId"
@@ -87,25 +87,25 @@
           </div>
         </template>
         <p v-else class="final-check__hint" data-testid="final-check-no-statements">
-          {{ t('proposal.finalCheck.noStatements') }}
+          {{ t('proposal.finalCheck_noStatements') }}
         </p>
       </div>
 
       <aside class="final-check__aside">
         <div v-if="!disabled" class="final-check__box">
-          <div class="final-check__box-label">{{ t('proposal.finalCheck.yourVersion') }}</div>
-          {{ t('proposal.finalCheck.handInCreatesVersion', { version: nextVersion }) }}
+          <div class="final-check__box-label">{{ t('proposal.finalCheck_yourVersion') }}</div>
+          {{ t('proposal.finalCheck_handInCreatesVersion', { version: nextVersion }) }}
         </div>
         <div class="final-check__box">
-          <div class="final-check__box-label">{{ t('proposal.finalCheck.checkPdf') }}</div>
-          <p class="final-check__box-text">{{ t('proposal.finalCheck.checkPdfHint') }}</p>
+          <div class="final-check__box-label">{{ t('proposal.finalCheck_checkPdf') }}</div>
+          <p class="final-check__box-text">{{ t('proposal.finalCheck_checkPdfHint') }}</p>
           <el-button
             :loading="isDownloadLoading"
             :disabled="!canDownload"
             data-testid="final-check-pdf"
             @click="emit('exportPdf')"
           >
-            {{ t('proposal.finalCheck.downloadPdf') }}
+            {{ t('proposal.finalCheck_downloadPdf') }}
           </el-button>
         </div>
       </aside>

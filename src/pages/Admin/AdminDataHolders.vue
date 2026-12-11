@@ -4,39 +4,39 @@
     <div class="header">
       <h2 class="title">{{ t('sidebar.dataHolders') }}</h2>
       <el-button type="primary" data-testid="holders-add" @click="openAdd">
-        {{ t('admin.holders.add') }}
+        {{ t('admin.holders_add') }}
       </el-button>
     </div>
-    <p class="lead">{{ t('admin.holders.lead') }}</p>
+    <p class="lead">{{ t('admin.holders_lead') }}</p>
 
     <el-table
       :data="dataHolders"
       row-key="_id"
       stripe
       v-loading="isLoading"
-      :empty-text="t('admin.holders.empty')"
+      :empty-text="t('admin.holders_empty')"
       data-testid="holders-table"
     >
-      <el-table-column :label="t('admin.holders.nameEn')" min-width="200">
+      <el-table-column :label="t('admin.holders_nameEn')" min-width="200">
         <template #default="{ row }">{{ row.name.en || '–' }}</template>
       </el-table-column>
-      <el-table-column :label="t('admin.holders.nameDe')" min-width="200">
+      <el-table-column :label="t('admin.holders_nameDe')" min-width="200">
         <template #default="{ row }">{{ row.name.de || '–' }}</template>
       </el-table-column>
-      <el-table-column :label="t('admin.holders.note')" min-width="160">
+      <el-table-column :label="t('admin.holders_note')" min-width="160">
         <template #default="{ row }">{{ row.note || '' }}</template>
       </el-table-column>
-      <el-table-column :label="t('admin.holders.source')" min-width="200">
+      <el-table-column :label="t('admin.holders_source')" min-width="200">
         <template #default="{ row }">
           <span v-if="row.source === DataHolderSource.HubContributor">
-            {{ t('admin.holders.sourceHub') }}
+            {{ t('admin.holders_sourceHub') }}
             <div class="muted small">{{ row.hubExternalIdentifier }} · {{ getLocaleDateString(row.createdAt) }}</div>
           </span>
-          <span v-else-if="row.source === DataHolderSource.Import">{{ t('admin.holders.sourceImport') }}</span>
-          <span v-else>{{ t('admin.holders.sourceManual') }}</span>
+          <span v-else-if="row.source === DataHolderSource.Import">{{ t('admin.holders_sourceImport') }}</span>
+          <span v-else>{{ t('admin.holders_sourceManual') }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.holders.usedBy')" min-width="220">
+      <el-table-column :label="t('admin.holders_usedBy')" min-width="220">
         <template #default="{ row }">
           <div v-if="isInUse(row)" :data-testid="`used-by-${row._id}`">
             <router-link
@@ -48,22 +48,22 @@
               {{ key }}
             </router-link>
             <span v-for="record in row.usedBy.hubRecords" :key="record" class="used-by muted">
-              {{ t('admin.holders.waitingRecord', { record }) }}
+              {{ t('admin.holders_waitingRecord', { record }) }}
             </span>
           </div>
-          <span v-else class="muted">{{ t('admin.holders.notUsed') }}</span>
+          <span v-else class="muted">{{ t('admin.holders_notUsed') }}</span>
         </template>
       </el-table-column>
       <el-table-column fixed="right" :label="t('general.operations')" width="110">
         <template #default="{ row }">
-          <el-tooltip :content="t('admin.holders.inUseCannotRemove')" :disabled="!isInUse(row)" placement="left">
+          <el-tooltip :content="t('admin.holders_inUseCannotRemove')" :disabled="!isInUse(row)" placement="left">
             <span>
               <el-button
                 link
                 type="danger"
                 :icon="Delete"
                 :disabled="isInUse(row)"
-                :aria-label="t('admin.holders.remove')"
+                :aria-label="t('admin.holders_remove')"
                 :data-testid="`remove-holder-${row._id}`"
                 @click="remove(row)"
               />
@@ -73,18 +73,18 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="isAddOpen" :title="t('admin.holders.add')" width="560px" append-to-body>
+    <el-dialog v-model="isAddOpen" :title="t('admin.holders_add')" width="560px" append-to-body>
       <el-form label-position="top" @submit.prevent="add">
-        <el-form-item :label="t('admin.holders.nameEn')">
+        <el-form-item :label="t('admin.holders_nameEn')">
           <el-input v-model="newHolder.en" maxlength="300" data-testid="holder-name-en" />
         </el-form-item>
-        <el-form-item :label="t('admin.holders.nameDe')">
+        <el-form-item :label="t('admin.holders_nameDe')">
           <el-input v-model="newHolder.de" maxlength="300" data-testid="holder-name-de" />
         </el-form-item>
-        <el-form-item :label="t('admin.holders.note')">
+        <el-form-item :label="t('admin.holders_note')">
           <el-input v-model="newHolder.note" type="textarea" maxlength="2000" :rows="2" />
         </el-form-item>
-        <p class="muted small">{{ t('admin.holders.oneNameEnough') }}</p>
+        <p class="muted small">{{ t('admin.holders_oneNameEnough') }}</p>
       </el-form>
       <template #footer>
         <el-button @click="isAddOpen = false">{{ t('general.cancel') }}</el-button>
@@ -152,11 +152,11 @@ const add = async () => {
       note: newHolder.note.trim() || undefined,
     })
     isAddOpen.value = false
-    showSuccessMessage(t('admin.holders.added'))
+    showSuccessMessage(t('admin.holders_added'))
     await load()
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.holders.alreadyInList' : 'admin.holders.saveFailed'))
+    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.holders_alreadyInList' : 'admin.holders_saveFailed'))
   } finally {
     isSaving.value = false
   }
@@ -165,19 +165,19 @@ const add = async () => {
 const remove = async (holder: IDataHolder) => {
   try {
     await ElMessageBox.confirm(
-      t('admin.holders.removeConfirm', { name: localizedText(holder.name, locale.value) }),
-      t('admin.holders.remove'),
-      { type: 'warning', confirmButtonText: t('admin.holders.remove'), cancelButtonText: t('general.cancel') },
+      t('admin.holders_removeConfirm', { name: localizedText(holder.name, locale.value) }),
+      t('admin.holders_remove'),
+      { type: 'warning', confirmButtonText: t('admin.holders_remove'), cancelButtonText: t('general.cancel') },
     )
   } catch {
     return
   }
   try {
     await service.remove(holder._id)
-    showSuccessMessage(t('admin.holders.removed'))
+    showSuccessMessage(t('admin.holders_removed'))
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.holders.inUseCannotRemove' : 'admin.holders.removeFailed'))
+    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.holders_inUseCannotRemove' : 'admin.holders_removeFailed'))
   }
   await load()
 }

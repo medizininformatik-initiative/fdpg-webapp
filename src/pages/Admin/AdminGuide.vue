@@ -6,31 +6,31 @@
       <h2 class="title">{{ t('sidebar.guidePage') }}</h2>
       <div class="admin-guide__state">
         <el-tag v-if="released" type="success" data-testid="guide-released-version">
-          {{ t('admin.guide.releasedVersion', { version: released.version }) }}
+          {{ t('admin.guide_releasedVersion', { version: released.version }) }}
         </el-tag>
-        <el-tag v-else type="info" data-testid="guide-released-version">{{ t('admin.guide.nothingReleased') }}</el-tag>
+        <el-tag v-else type="info" data-testid="guide-released-version">{{ t('admin.guide_nothingReleased') }}</el-tag>
         <el-tag v-if="hasDraft" type="warning" data-testid="guide-draft-state">
           {{
             draft?.basedOnVersion
-              ? t('admin.guide.draftBasedOn', { version: draft.basedOnVersion })
-              : t('admin.guide.draft')
+              ? t('admin.guide_draftBasedOn', { version: draft.basedOnVersion })
+              : t('admin.guide_draft')
           }}
         </el-tag>
       </div>
     </div>
-    <p class="lead">{{ t('admin.guide.lead') }}</p>
+    <p class="lead">{{ t('admin.guide_lead') }}</p>
 
     <div class="admin-guide__toolbar">
       <el-radio-group v-model="language" size="small" data-testid="guide-language">
-        <el-radio-button value="de">{{ t('admin.guide.german') }}</el-radio-button>
-        <el-radio-button value="en">{{ t('admin.guide.english') }}</el-radio-button>
+        <el-radio-button value="de">{{ t('admin.guide_german') }}</el-radio-button>
+        <el-radio-button value="en">{{ t('admin.guide_english') }}</el-radio-button>
       </el-radio-group>
       <span class="admin-guide__save-state muted small" data-testid="guide-save-state">
         {{ saveStateText }}
       </span>
       <div class="admin-guide__actions">
         <el-button :disabled="!hasDraft || isBusy" data-testid="guide-discard" @click="discard">
-          {{ t('admin.guide.discardDraft') }}
+          {{ t('admin.guide_discardDraft') }}
         </el-button>
         <el-button
           type="primary"
@@ -39,7 +39,7 @@
           data-testid="guide-release"
           @click="release"
         >
-          {{ t('admin.guide.release', { version: nextVersion }) }}
+          {{ t('admin.guide_release', { version: nextVersion }) }}
         </el-button>
       </div>
     </div>
@@ -50,7 +50,7 @@
       :closable="false"
       show-icon
       class="admin-guide__problems"
-      :title="t('admin.guide.fixBeforeRelease')"
+      :title="t('admin.guide_fixBeforeRelease')"
       data-testid="guide-errors"
     >
       <ul>
@@ -63,7 +63,7 @@
       :closable="false"
       show-icon
       class="admin-guide__problems"
-      :title="t('admin.guide.warnings')"
+      :title="t('admin.guide_warnings')"
       data-testid="guide-warnings"
     >
       <ul>
@@ -72,8 +72,8 @@
     </el-alert>
 
     <el-tabs v-model="tab">
-      <el-tab-pane :label="t('admin.guide.tabGuide')" name="guide">
-        <p class="muted small">{{ t('admin.guide.guideHint') }}</p>
+      <el-tab-pane :label="t('admin.guide_tabGuide')" name="guide">
+        <p class="muted small">{{ t('admin.guide_guideHint') }}</p>
         <div
           v-for="(block, index) in blocks"
           :key="keyOf(block)"
@@ -87,21 +87,21 @@
                 link
                 :icon="ArrowUp"
                 :disabled="index === 0"
-                :aria-label="t('admin.guide.moveUp')"
+                :aria-label="t('admin.guide_moveUp')"
                 @click="move(blocks, index, -1)"
               />
               <el-button
                 link
                 :icon="ArrowDown"
                 :disabled="index === blocks.length - 1"
-                :aria-label="t('admin.guide.moveDown')"
+                :aria-label="t('admin.guide_moveDown')"
                 @click="move(blocks, index, 1)"
               />
               <el-button
                 link
                 type="danger"
                 :icon="Delete"
-                :aria-label="t('admin.guide.remove')"
+                :aria-label="t('admin.guide_remove')"
                 @click="blocks.splice(index, 1)"
               />
             </span>
@@ -110,7 +110,7 @@
             v-if="block.type === GuideBlockType.Heading"
             v-model="textOf(block)[language]"
             :maxlength="LIMITS.plainText"
-            :placeholder="t('admin.guide.headingPlaceholder')"
+            :placeholder="t('admin.guide_headingPlaceholder')"
             :data-testid="`guide-block-${index + 1}-input`"
           />
           <template v-else-if="block.type === GuideBlockType.List">
@@ -118,7 +118,7 @@
               <el-input
                 v-model="item[language]"
                 :maxlength="LIMITS.plainText"
-                :placeholder="t('admin.guide.listItemPlaceholder')"
+                :placeholder="t('admin.guide_listItemPlaceholder')"
                 :data-testid="`guide-block-${index + 1}-item-${itemIndex + 1}`"
               />
               <el-button
@@ -126,7 +126,7 @@
                 type="danger"
                 :icon="Delete"
                 :disabled="(block.items?.length ?? 0) <= 1"
-                :aria-label="t('admin.guide.remove')"
+                :aria-label="t('admin.guide_remove')"
                 @click="block.items?.splice(itemIndex, 1)"
               />
             </div>
@@ -135,7 +135,7 @@
               :disabled="(block.items?.length ?? 0) >= LIMITS.listItems"
               @click="block.items?.push({})"
             >
-              {{ t('admin.guide.addListItem') }}
+              {{ t('admin.guide_addListItem') }}
             </el-button>
           </template>
           <FdpgTextEditor
@@ -146,7 +146,7 @@
             :data-testid="`guide-block-${index + 1}-editor`"
           />
         </div>
-        <p v-if="!blocks.length" class="muted" data-testid="guide-no-blocks">{{ t('admin.guide.noBlocks') }}</p>
+        <p v-if="!blocks.length" class="muted" data-testid="guide-no-blocks">{{ t('admin.guide_noBlocks') }}</p>
         <div class="admin-guide__add">
           <el-button
             v-for="type in BLOCK_TYPES"
@@ -156,13 +156,13 @@
             :data-testid="`guide-add-${type.toLowerCase()}`"
             @click="addBlock(type)"
           >
-            {{ t('admin.guide.add', { type: t(blockTypeKey(type)) }) }}
+            {{ t('admin.guide_add', { type: t(blockTypeKey(type)) }) }}
           </el-button>
         </div>
       </el-tab-pane>
 
-      <el-tab-pane :label="t('admin.guide.tabStatements')" name="statements">
-        <p class="muted small">{{ t('admin.guide.statementsHint') }}</p>
+      <el-tab-pane :label="t('admin.guide_tabStatements')" name="statements">
+        <p class="muted small">{{ t('admin.guide_statementsHint') }}</p>
         <div
           v-for="(statement, index) in statements"
           :key="keyOf(statement)"
@@ -170,27 +170,27 @@
           :data-testid="`guide-statement-${index + 1}`"
         >
           <div class="admin-guide__item-head">
-            <strong>{{ t('admin.guide.statementNumber', { number: index + 1 }) }}</strong>
+            <strong>{{ t('admin.guide_statementNumber', { number: index + 1 }) }}</strong>
             <span class="admin-guide__item-tools">
               <el-button
                 link
                 :icon="ArrowUp"
                 :disabled="index === 0"
-                :aria-label="t('admin.guide.moveUp')"
+                :aria-label="t('admin.guide_moveUp')"
                 @click="move(statements, index, -1)"
               />
               <el-button
                 link
                 :icon="ArrowDown"
                 :disabled="index === statements.length - 1"
-                :aria-label="t('admin.guide.moveDown')"
+                :aria-label="t('admin.guide_moveDown')"
                 @click="move(statements, index, 1)"
               />
               <el-button
                 link
                 type="danger"
                 :icon="Delete"
-                :aria-label="t('admin.guide.remove')"
+                :aria-label="t('admin.guide_remove')"
                 @click="statements.splice(index, 1)"
               />
             </span>
@@ -203,7 +203,7 @@
           />
         </div>
         <p v-if="!statements.length" class="muted" data-testid="guide-no-statements">
-          {{ t('admin.guide.noStatements') }}
+          {{ t('admin.guide_noStatements') }}
         </p>
         <el-button
           size="small"
@@ -211,16 +211,16 @@
           data-testid="guide-add-statement"
           @click="addStatement"
         >
-          {{ t('admin.guide.addStatement') }}
+          {{ t('admin.guide_addStatement') }}
         </el-button>
       </el-tab-pane>
 
-      <el-tab-pane :label="t('admin.guide.tabPreview')" name="preview">
-        <p class="muted small">{{ t('admin.guide.previewHint') }}</p>
+      <el-tab-pane :label="t('admin.guide_tabPreview')" name="preview">
+        <p class="muted small">{{ t('admin.guide_previewHint') }}</p>
         <div v-if="preview" class="admin-guide__preview" data-testid="guide-preview">
           <h3>{{ t('sidebar.Guide') }}</h3>
           <GuideContent :blocks="preview.blocks" :language="language" />
-          <h3>{{ t('admin.guide.previewStatements') }}</h3>
+          <h3>{{ t('admin.guide_previewStatements') }}</h3>
           <div
             v-for="statement in preview.statements"
             :key="statement.statementId"
@@ -229,9 +229,9 @@
             <el-checkbox disabled />
             <div class="fdpg-formatted-text" v-html="localizedText(statement.text, language)" />
           </div>
-          <p v-if="!preview.statements.length" class="muted">{{ t('admin.guide.noStatements') }}</p>
+          <p v-if="!preview.statements.length" class="muted">{{ t('admin.guide_noStatements') }}</p>
         </div>
-        <p v-else class="muted">{{ t('admin.guide.nothingToPreview') }}</p>
+        <p v-else class="muted">{{ t('admin.guide_nothingToPreview') }}</p>
       </el-tab-pane>
     </el-tabs>
   </div>
@@ -304,9 +304,9 @@ const canRelease = computed(() => hasDraft.value && !isDirty.value && !isBusy.va
 const preview = computed<IGuideVersion | undefined>(() => draft.value ?? released.value)
 const saveStateText = computed(() => {
   if (isSaving.value || isDirty.value) {
-    return t('admin.guide.saving')
+    return t('admin.guide_saving')
   }
-  return hasDraft.value ? t('admin.guide.draftSaved') : t('admin.guide.noDraft')
+  return hasDraft.value ? t('admin.guide_draftSaved') : t('admin.guide_noDraft')
 })
 
 // Stable keys for the list items while they move; never sent to the API.
@@ -321,10 +321,10 @@ const keyOf = (item: object): number => {
 
 const blockTypeKey = (type: GuideBlockType) =>
   ({
-    [GuideBlockType.Heading]: 'admin.guide.blockHeading',
-    [GuideBlockType.Text]: 'admin.guide.blockText',
-    [GuideBlockType.List]: 'admin.guide.blockList',
-    [GuideBlockType.Note]: 'admin.guide.blockNote',
+    [GuideBlockType.Heading]: 'admin.guide_blockHeading',
+    [GuideBlockType.Text]: 'admin.guide_blockText',
+    [GuideBlockType.List]: 'admin.guide_blockList',
+    [GuideBlockType.Note]: 'admin.guide_blockNote',
   })[type]
 
 /** The block's text, created on first use so that `v-model` can write into it. */
@@ -413,7 +413,7 @@ const saveNow = async () => {
     console.warn(error)
     isDirty.value = true
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined
-    showErrorMessage(typeof message === 'string' ? message : t('admin.guide.saveFailed'))
+    showErrorMessage(typeof message === 'string' ? message : t('admin.guide_saveFailed'))
   } finally {
     isSaving.value = false
   }
@@ -453,29 +453,29 @@ const move = <T,>(list: T[], index: number, direction: -1 | 1) => {
   list.splice(target, 0, item)
 }
 
-const languageName = (value?: string) => (value === 'en' ? t('admin.guide.english') : t('admin.guide.german'))
+const languageName = (value?: string) => (value === 'en' ? t('admin.guide_english') : t('admin.guide_german'))
 
 const placeOf = (problem: IGuideProblem) => {
   if (problem.statement) {
-    return t('admin.guide.statementNumber', { number: problem.statement })
+    return t('admin.guide_statementNumber', { number: problem.statement })
   }
   if (problem.item) {
-    return t('admin.guide.blockItem', { block: problem.block, item: problem.item })
+    return t('admin.guide_blockItem', { block: problem.block, item: problem.item })
   }
-  return t('admin.guide.blockNumber', { block: problem.block })
+  return t('admin.guide_blockNumber', { block: problem.block })
 }
 
 const problemText = (problem: IGuideProblem): string => {
   switch (problem.code) {
     case GuideProblemCode.NothingToRelease:
-      return t('admin.guide.problemNothingToRelease')
+      return t('admin.guide_problemNothingToRelease')
     case GuideProblemCode.EmptyBlock:
     case GuideProblemCode.EmptyStatement:
-      return t('admin.guide.problemEmpty', { place: placeOf(problem) })
+      return t('admin.guide_problemEmpty', { place: placeOf(problem) })
     case GuideProblemCode.MissingLanguage:
       // An error for a statement (researchers confirm it in their own language), a warning in the guide.
       return t(
-        problem.level === 'ERROR' ? 'admin.guide.problemStatementLanguage' : 'admin.guide.problemMissingLanguage',
+        problem.level === 'ERROR' ? 'admin.guide_problemStatementLanguage' : 'admin.guide_problemMissingLanguage',
         { place: placeOf(problem), language: languageName(problem.language) },
       )
     default:
@@ -489,8 +489,8 @@ const release = async () => {
   }
   try {
     await ElMessageBox.confirm(
-      t('admin.guide.releaseConfirm', { version: nextVersion.value }),
-      t('admin.guide.release', { version: nextVersion.value }),
+      t('admin.guide_releaseConfirm', { version: nextVersion.value }),
+      t('admin.guide_release', { version: nextVersion.value }),
       { type: 'warning', confirmButtonText: t('general.confirm'), cancelButtonText: t('general.cancel') },
     )
   } catch {
@@ -499,10 +499,10 @@ const release = async () => {
   isReleasing.value = true
   try {
     const result = await service.release()
-    showSuccessMessage(t('admin.guide.released', { version: result.version }))
+    showSuccessMessage(t('admin.guide_released', { version: result.version }))
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.guide.releaseConflict' : 'admin.guide.releaseFailed'))
+    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.guide_releaseConflict' : 'admin.guide_releaseFailed'))
   } finally {
     isReleasing.value = false
   }
@@ -511,9 +511,9 @@ const release = async () => {
 
 const discard = async () => {
   try {
-    await ElMessageBox.confirm(t('admin.guide.discardConfirm'), t('admin.guide.discardDraft'), {
+    await ElMessageBox.confirm(t('admin.guide_discardConfirm'), t('admin.guide_discardDraft'), {
       type: 'warning',
-      confirmButtonText: t('admin.guide.discardDraft'),
+      confirmButtonText: t('admin.guide_discardDraft'),
       cancelButtonText: t('general.cancel'),
     })
   } catch {
@@ -525,11 +525,11 @@ const discard = async () => {
   await runningSave
   try {
     await service.discardDraft()
-    showSuccessMessage(t('admin.guide.discarded'))
+    showSuccessMessage(t('admin.guide_discarded'))
   } catch (error) {
     console.warn(error)
     if (httpStatus(error) !== 404) {
-      showErrorMessage(t('admin.guide.discardFailed'))
+      showErrorMessage(t('admin.guide_discardFailed'))
     }
   }
   await load()

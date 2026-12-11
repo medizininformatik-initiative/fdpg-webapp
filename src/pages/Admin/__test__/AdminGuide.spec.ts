@@ -75,7 +75,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
   it('starts from the released version while there is no draft, and cannot release nothing', async () => {
     await renderPage()
 
-    expect(screen.getByTestId('guide-released-version')).toHaveTextContent('admin.guide.releasedVersion{"version":2}')
+    expect(screen.getByTestId('guide-released-version')).toHaveTextContent('admin.guide_releasedVersion{"version":2}')
     expect(screen.queryByTestId('guide-draft-state')).not.toBeInTheDocument()
     expect((screen.getByTestId('guide-block-1-input') as HTMLInputElement).value).toBe('Start')
     expect(screen.getByTestId('guide-release')).toBeDisabled()
@@ -96,7 +96,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
       blocks: [{ type: GuideBlockType.Heading, text: { de: 'Start', en: 'Before you start' } }],
       statements: [{ statementId: 's1', text: { de: '<p>Ja</p>', en: '<p>Yes</p>' } }],
     })
-    expect(screen.getByTestId('guide-draft-state')).toHaveTextContent('admin.guide.draftBasedOn{"version":2}')
+    expect(screen.getByTestId('guide-draft-state')).toHaveTextContent('admin.guide_draftBasedOn{"version":2}')
     expect(screen.getByTestId('guide-release')).not.toBeDisabled()
   })
 
@@ -109,8 +109,8 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     )
     await renderPage()
 
-    expect(screen.getByTestId('guide-errors')).toHaveTextContent('admin.guide.problemEmpty')
-    expect(screen.getByTestId('guide-warnings')).toHaveTextContent('admin.guide.problemMissingLanguage')
+    expect(screen.getByTestId('guide-errors')).toHaveTextContent('admin.guide_problemEmpty')
+    expect(screen.getByTestId('guide-warnings')).toHaveTextContent('admin.guide_problemMissingLanguage')
     expect(screen.getByTestId('guide-release')).toBeDisabled()
   })
 
@@ -120,7 +120,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     )
     await renderPage()
 
-    expect(screen.getByTestId('guide-errors')).toHaveTextContent('admin.guide.problemStatementLanguage')
+    expect(screen.getByTestId('guide-errors')).toHaveTextContent('admin.guide_problemStatementLanguage')
     expect(screen.queryByTestId('guide-warnings')).toBeNull()
     expect(screen.getByTestId('guide-release')).toBeDisabled()
   })
@@ -133,12 +133,12 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     release.mockResolvedValue({ ...released, version: 3 })
     await renderPage()
 
-    expect(screen.getByTestId('guide-release')).toHaveTextContent('admin.guide.release{"version":3}')
+    expect(screen.getByTestId('guide-release')).toHaveTextContent('admin.guide_release{"version":3}')
     await fireEvent.click(screen.getByTestId('guide-release'))
     await flushPromises()
 
     expect(release).toHaveBeenCalledTimes(1)
-    expect(showSuccessMessage).toHaveBeenCalledWith('admin.guide.released{"version":3}')
+    expect(showSuccessMessage).toHaveBeenCalledWith('admin.guide_released{"version":3}')
     expect(getDraft).toHaveBeenCalledTimes(2)
   })
 
@@ -151,7 +151,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     await fireEvent.click(screen.getByTestId('guide-release'))
     await flushPromises()
 
-    expect(showErrorMessage).toHaveBeenCalledWith('admin.guide.releaseConflict')
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.guide_releaseConflict')
   })
 
   it('discards the draft after confirmation and goes back to the released version', async () => {
@@ -215,7 +215,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     ])
 
     // The new statement moves to the top before the API answers.
-    await fireEvent.click(within(screen.getByTestId('guide-statement-2')).getByLabelText('admin.guide.moveUp'))
+    await fireEvent.click(within(screen.getByTestId('guide-statement-2')).getByLabelText('admin.guide_moveUp'))
     finishSave({
       ...draft(),
       statements: [
@@ -240,7 +240,7 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     await fireEvent.click(screen.getByTestId('guide-add-list'))
     await fireEvent.click(screen.getByTestId('guide-add-note'))
     expect(screen.getByTestId('guide-block-2-item-1')).toBeInTheDocument()
-    expect(screen.getByTestId('guide-block-3')).toHaveTextContent('admin.guide.blockNote')
+    expect(screen.getByTestId('guide-block-3')).toHaveTextContent('admin.guide_blockNote')
 
     await fireEvent.click(screen.getByTestId('guide-add-statement'))
     expect(screen.getByTestId('guide-statement-2')).toBeInTheDocument()
