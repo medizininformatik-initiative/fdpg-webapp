@@ -1,9 +1,11 @@
 import { BadRequestError } from '@/types/bad-request-error.enum'
+import { UploadError } from '@/types/upload-error.enum'
 import { AxiosError } from 'axios'
 import {
   getUploadErrorCode,
   getUploadErrorMessageKey,
   resolveUploadErrorMessageKey,
+  shouldDiscardFile,
   UPLOAD_ERROR_FALLBACK_MESSAGE_KEY,
 } from '../upload-error.util'
 
@@ -24,6 +26,10 @@ describe('getUploadErrorCode', () => {
     const error = apiError(BadRequestError.ProposalStatusNotSwitchable, BadRequestError.UploadContentTypeMismatch)
 
     expect(getUploadErrorCode(error)).toBe(BadRequestError.UploadContentTypeMismatch)
+  })
+
+  it('reads a scan refusal, which does not arrive with a 400 status', () => {
+    expect(getUploadErrorCode(apiError(UploadError.VirusDetected))).toBe(UploadError.VirusDetected)
   })
 
   it('returns nothing for a code that is not an upload refusal', () => {
@@ -47,6 +53,10 @@ describe('getUploadErrorMessageKey', () => {
   it.each([
     [BadRequestError.UploadMimetypeNotSupported, 'general.invalidMimetype'],
     [BadRequestError.UploadContentTypeMismatch, 'general.uploadContentTypeMismatch'],
+    [UploadError.VirusDetected, 'general.uploadVirusDetected'],
+    [UploadError.VirusScannerUnavailable, 'general.uploadScannerUnavailable'],
+    [UploadError.FileTooLarge, 'general.uploadFileTooLarge'],
+    [UploadError.InternalUploadError, 'general.uploadInternalError'],
   ])('maps %s to its key', (code, key) => {
     expect(getUploadErrorMessageKey(code)).toBe(key)
   })
@@ -77,7 +87,29 @@ describe('resolveUploadErrorMessageKey', () => {
     expect(key).toBe(UPLOAD_ERROR_FALLBACK_MESSAGE_KEY)
   })
 
+  it.each([
+    UploadError.VirusDetected,
+    UploadError.VirusScannerUnavailable,
+    UploadError.FileTooLarge,
+    UploadError.InternalUploadError,
+  ])('falls back for %s, whose text is not in the locale files yet', (code) => {
+    expect(resolveUploadErrorMessageKey(code, published())).toBe(UPLOAD_ERROR_FALLBACK_MESSAGE_KEY)
+  })
+
   it('stays silent for a code it does not handle', () => {
     expect(resolveUploadErrorMessageKey(undefined, published())).toBeUndefined()
   })
+})
+
+describe('shouldDiscardFile', () => {
+  it('discards a file the scanner rejected, which can never be accepted', () => {
+    expect(shouldDiscardFile(UploadError.VirusDetected)).toBe(true)
+  })
+
+  it.each([UploadError.VirusScannerUnavailable, UploadError.FileTooLarge, UploadError.InternalUploadError, undefined])(
+    'keeps the file for %s, so a retry is still possible',
+    (code) => {
+      expect(shouldDiscardFile(code)).toBe(false)
+    },
+  )
 })

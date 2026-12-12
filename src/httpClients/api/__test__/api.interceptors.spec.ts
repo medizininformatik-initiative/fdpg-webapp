@@ -7,6 +7,7 @@ import { createTestingPinia } from '@pinia/testing'
 import type { AxiosRequestConfig, AxiosResponse, AxiosResponseHeaders, InternalAxiosRequestConfig } from 'axios'
 import { AxiosError } from 'axios'
 import { setActivePinia } from 'pinia'
+import { UploadError } from '@/types/upload-error.enum'
 import { requestInterceptor, responseInterceptor } from '../api.interceptors'
 import { beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest'
 describe('UsePanels', () => {
@@ -104,6 +105,46 @@ describe('UsePanels', () => {
       expect.objectContaining({
         message: 'general.internalError',
       }),
+    )
+  })
+
+  it.each([
+    [UploadError.VirusScannerUnavailable, 503],
+    [UploadError.InternalUploadError, 500],
+  ])('should leave %s to the upload caller instead of the generic 500+ handler', async (code, status) => {
+    const messageBoxStore = useMessageBoxStore()
+    const axiosError = new AxiosError()
+    axiosError.request = { responseURL: '' }
+    axiosError.response = {
+      data: { errors: [{ code }] },
+      status,
+      statusText: 'Error',
+      headers: {} as AxiosResponseHeaders,
+      config: {} as AxiosRequestConfig,
+    } as AxiosResponse
+
+    const error = await getError(async () => await responseInterceptor.onRejected(axiosError))
+
+    expect(error).toBe(axiosError)
+    expect(messageBoxStore.setMessageBoxInfo).not.toHaveBeenCalled()
+  })
+
+  it('still shows the generic message for a 503 that is not an upload refusal', async () => {
+    const messageBoxStore = useMessageBoxStore()
+    const axiosError = new AxiosError()
+    axiosError.request = { responseURL: '' }
+    axiosError.response = {
+      data: {},
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: {} as AxiosResponseHeaders,
+      config: {} as AxiosRequestConfig,
+    } as AxiosResponse
+
+    await getError(async () => await responseInterceptor.onRejected(axiosError))
+
+    expect(messageBoxStore.setMessageBoxInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'general.internalError' }),
     )
   })
 

@@ -1,4 +1,5 @@
 import { BadRequestError } from '@/types/bad-request-error.enum'
+import { UploadError } from '@/types/upload-error.enum'
 import axios from 'axios'
 
 /**
@@ -12,6 +13,10 @@ import axios from 'axios'
 export const UPLOAD_ERROR_MESSAGE_KEYS: Record<string, string> = {
   [BadRequestError.UploadMimetypeNotSupported]: 'general.invalidMimetype',
   [BadRequestError.UploadContentTypeMismatch]: 'general.uploadContentTypeMismatch',
+  [UploadError.VirusDetected]: 'general.uploadVirusDetected',
+  [UploadError.VirusScannerUnavailable]: 'general.uploadScannerUnavailable',
+  [UploadError.FileTooLarge]: 'general.uploadFileTooLarge',
+  [UploadError.InternalUploadError]: 'general.uploadInternalError',
 }
 
 export const UPLOAD_ERROR_FALLBACK_MESSAGE_KEY = 'general.genericError'
@@ -51,3 +56,9 @@ export const resolveUploadErrorMessageKey = (
   }
   return hasTranslation(key) ? key : UPLOAD_ERROR_FALLBACK_MESSAGE_KEY
 }
+
+/**
+ * A detected virus will never be accepted, so the file is dropped from any pending list rather
+ * than leaving the user to retry it. A scanner outage is temporary, so the file is kept.
+ */
+export const shouldDiscardFile = (code: string | undefined): boolean => code === UploadError.VirusDetected

@@ -2,6 +2,7 @@ import { proposalStatisticsMock } from '@/mocks/proposal-counts.mock'
 import { mockProposal } from '@/mocks/proposal.mock'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import { BadRequestError } from '@/types/bad-request-error.enum'
+import { UploadError } from '@/types/upload-error.enum'
 import { DirectUpload, UseCaseUpload } from '@/types/upload.types'
 import { createTestingPinia } from '@pinia/testing'
 import { AxiosError } from 'axios'
@@ -191,6 +192,27 @@ describe('UseNotifications', () => {
 
       expect(errorCb).toHaveBeenCalledWith(undefined)
       expect(upload.lastUploadErrorCode.value).toBeUndefined()
+    })
+
+    it.each([
+      UploadError.VirusDetected,
+      UploadError.VirusScannerUnavailable,
+      UploadError.FileTooLarge,
+      UploadError.InternalUploadError,
+    ])('keeps the code of %s and reports it readably while its text is unpublished', async (code) => {
+      const { errorCb, upload } = await uploadWithCode(code)
+
+      expect(errorCb).toHaveBeenCalledWith('general.genericError')
+      expect(upload.lastUploadErrorCode.value).toBe(code)
+      expect(upload.isAppendixLoading.value).toBe(false)
+    })
+
+    it('does not add a refused file to the list of stored uploads', async () => {
+      const before =
+        proposalStore.currentProposal?.uploads?.filter((upload) => upload.type === DirectUpload.EthicVote).length ?? 0
+      const { upload } = await uploadWithCode(UploadError.VirusDetected)
+
+      expect(upload.uploadsForType.value).toHaveLength(before)
     })
   })
 })

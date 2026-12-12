@@ -1,8 +1,25 @@
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { RouteName } from '@/types/route-name.enum'
+import { UploadError } from '@/types/upload-error.enum'
 import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import Router from '../../router'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
+
+/**
+ * Upload refusals the calling component reports itself. Both arrive at 500 or above, where the
+ * generic system-problem modal would cover the specific message, and that message is the only
+ * thing telling the user whether retrying can help.
+ */
+const CALLER_HANDLED_UPLOAD_ERRORS: string[] = [UploadError.VirusScannerUnavailable, UploadError.InternalUploadError]
+
+const isCallerHandledUploadError = (error: AxiosError): boolean => {
+  const errors = (error.response?.data as { errors?: { code?: string }[] } | undefined)?.errors
+  return (
+    Array.isArray(errors) &&
+    errors.some((apiError) => apiError?.code !== undefined && CALLER_HANDLED_UPLOAD_ERRORS.includes(apiError.code))
+  )
+}
+
 const requestInterceptor = {
   onFullfilled: (config: InternalAxiosRequestConfig) => {
     const auth = useAuthStore()
@@ -28,6 +45,10 @@ const responseInterceptor = {
 
     // Handle 500+ Internal Server Errors
     if (error.response?.status && error.response.status >= 500) {
+      if (isCallerHandledUploadError(error)) {
+        return Promise.reject(error)
+      }
+
       messageBoxStore.setMessageBoxInfo({
         cancelButtonText: 'general.cancel',
         cancelButtonClass: 'el-button--text',
