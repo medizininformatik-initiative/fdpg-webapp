@@ -1,26 +1,619 @@
 <template>
-  <!-- Minimal release: review one request, "Release" or "Send back". Prototype #/admin/releases/:id. Placeholder from the Phase 1 skeleton. -->
-  <div class="admin-release-detail" data-testid="admin-release-detail">
-    <h2 class="title">{{ t('admin.releaseReview') }}</h2>
-    <el-empty :description="t('general.notBuiltYet')" />
+  <!--
+    Minimal release: Admin reviews one request and releases it or sends it back with a reason.
+    The "Changes" tab (delivery B) and the schema download (FDPG-22) are not here,
+    and "Preview as researcher" waits for FDPG-17's renderer.
+  -->
+  <div v-loading="isLoading" class="admin-release-detail" data-testid="admin-release-detail">
+    <el-breadcrumb separator="/" class="crumbs">
+      <el-breadcrumb-item :to="{ name: RouteName.AdminReleases }">{{ t('sidebar.releases') }}</el-breadcrumb-item>
+      <el-breadcrumb-item>{{ request ? requestTitle : id }}</el-breadcrumb-item>
+    </el-breadcrumb>
+
+    <el-empty v-if="!isLoading && !request" :description="t('admin.releases_notFound')" data-testid="release-missing">
+      <el-button type="primary" @click="router.push({ name: RouteName.AdminReleases })">
+        {{ t('admin.releases_backToList') }}
+      </el-button>
+    </el-empty>
+
+    <template v-else-if="request">
+      <h2 class="title">{{ requestTitle }}</h2>
+      <div class="head">
+        <el-tag size="small" disable-transitions>{{ sourceName }}</el-tag>
+        <el-tag size="small" :type="statusTagType" data-testid="release-status">{{ statusText }}</el-tag>
+        <span class="muted">
+          {{
+            t('admin.releases_askedOn', {
+              date: getLocaleDateTimeString(request.requestedAt),
+              user: request.requestedBy,
+            })
+          }}
+        </span>
+        <span v-if="request.formVersion?.basedOnVersion" class="muted">
+          {{ t('admin.releases_basedOn', { version: request.formVersion.basedOnVersion }) }}
+        </span>
+      </div>
+
+      <p v-if="changeNote" class="note" data-testid="release-change-note">
+        <strong>{{ t('admin.releases_changeNote') }}:</strong> {{ changeNote }}
+      </p>
+
+      <el-alert
+        v-if="request.status === ConfigReleaseStatus.Released"
+        type="success"
+        :closable="false"
+        show-icon
+        class="banner"
+        :title="t('admin.releases_releasedAs', { version: decidedVersion })"
+        :description="
+          t('admin.releases_decidedBy', { date: getLocaleDateTimeString(request.decidedAt), user: request.decidedBy })
+        "
+      />
+      <el-alert
+        v-else-if="request.status === ConfigReleaseStatus.SentBack"
+        type="error"
+        :closable="false"
+        show-icon
+        class="banner"
+        :title="t('admin.releases_sentBack')"
+        :description="`${getLocaleDateTimeString(request.decidedAt)} · ${request.decidedBy}: ${
+          request.sendBackReason ?? ''
+        }`"
+      />
+      <el-alert
+        v-else-if="request.blocked"
+        type="error"
+        :closable="false"
+        show-icon
+        class="banner"
+        :title="t('admin.releases_blocked')"
+        :description="t('admin.releases_blockedLead')"
+        data-testid="release-blocked"
+      />
+      <el-alert
+        v-else-if="request.targetMissing"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="banner"
+        :title="t('admin.releases_targetReplaced')"
+        :description="t('admin.releases_targetReplacedLead')"
+        data-testid="release-target-missing"
+      />
+
+      <!-- Form version: the field list, and the slot FDPG-17's preview takes. -->
+      <template v-if="request.kind === ConfigReleaseKind.FormVersion">
+        <section class="block" data-testid="release-field-list">
+          <h3 class="block__title">{{ t('admin.releases_fieldList') }}</h3>
+          <template v-if="request.formVersion">
+            <p class="muted small">{{ t('admin.releases_fieldListLead', { version: targetVersionText }) }}</p>
+            <table class="plain">
+              <thead>
+                <tr>
+                  <th class="col-page">{{ t('admin.releases_page') }}</th>
+                  <th class="col-basic">{{ t('admin.releases_basicFields') }}</th>
+                  <th>{{ t('admin.releases_ownQuestions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="page in fieldList" :key="page.page" :data-page="page.page">
+                  <td>
+                    <strong>{{ t(page.titleKey) }}</strong>
+                  </td>
+                  <td>
+                    <span v-if="!page.basic.length" class="muted">-</span>
+                    <span
+                      v-for="field in page.basic"
+                      :key="field.key"
+                      class="block-line"
+                      :class="{ 'not-asked': !field.enabled }"
+                      :data-basic="field.key"
+                    >
+                      D2 {{ field.d2 }} {{ t(`admin.releases_basicField_${field.key}`) }}
+                      <template v-if="field.enabled && !field.required">
+                        ({{ t('admin.releases_optional') }})
+                      </template>
+                      <el-tag v-if="!field.enabled" size="small" data-testid="release-not-asked">
+                        {{ t('admin.releases_notAsked') }}
+                      </el-tag>
+                    </span>
+                  </td>
+                  <td>
+                    <span v-if="!page.own.length" class="muted">-</span>
+                    <span v-for="element in page.own" :key="element.fieldId" class="block-line">
+                      {{ localizedText(element.label, locale) }}
+                      <template v-if="!element.required">({{ t('admin.releases_optional') }})</template>
+                    </span>
+                  </td>
+                </tr>
+                <tr v-if="!fieldList.length">
+                  <td colspan="3" class="muted">{{ t('admin.releases_noFields') }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+          <!-- No document, no field list: the empty one would read as a version that asks nothing. -->
+          <p v-else class="muted">{{ t('admin.releases_targetReplaced') }}</p>
+        </section>
+
+        <section v-if="request.formVersion" class="block" data-testid="release-preview-slot">
+          <h3 class="block__title">{{ t('admin.releases_previewSlot') }}</h3>
+          <el-alert type="info" :closable="false" show-icon :title="t('admin.releases_previewNotBuilt')" />
+        </section>
+      </template>
+
+      <!-- Wave file: the check report. -->
+      <section
+        v-else-if="request.kind === ConfigReleaseKind.WaveFile"
+        class="block"
+        data-testid="release-wave-file"
+      >
+        <h3 class="block__title">{{ t('admin.releases_waveFile') }}</h3>
+        <template v-if="request.waveFile">
+          <dl class="facts">
+            <dt>{{ t('admin.releases_waveLabel') }}</dt>
+            <dd>{{ waveText }}</dd>
+            <dt>{{ t('admin.releases_version') }}</dt>
+            <dd>{{ request.waveFile.version ?? '-' }}</dd>
+            <dt>{{ t('admin.releases_file') }}</dt>
+            <dd>
+              <span class="mono">{{ request.waveFile.fileName }}</span>
+              · {{ fileSize(request.waveFile.fileSize) }} ·
+              {{ t('admin.releases_uploadedOn', { date: getLocaleDateString(request.waveFile.uploadedAt) }) }}
+            </dd>
+            <dt>{{ t('admin.releases_variablesLabel') }}</dt>
+            <dd data-testid="release-variable-count">
+              {{ t('admin.releases_variables', { n: request.waveFile.summary.variables }) }}
+            </dd>
+          </dl>
+
+          <h4 class="block__subtitle">{{ t('admin.releases_checkResults') }}</h4>
+          <p v-if="!request.waveFile.readable" class="muted">{{ t('admin.releases_unreadableFile') }}</p>
+          <ul v-else-if="request.waveFile.problems.length" class="problems" data-testid="release-problems">
+            <li
+              v-for="(problem, index) in request.waveFile.problems"
+              :key="index"
+              :class="['problem', problem.level === ProblemLevel.Error ? 'is-error' : 'is-warning']"
+              :data-code="problem.code"
+            >
+              <strong>
+                {{ problem.level === ProblemLevel.Error ? t('dataDictionary.error') : t('dataDictionary.warning') }}:
+              </strong>
+              {{ problemText(problem) }}
+            </li>
+          </ul>
+          <p v-else class="muted">{{ t('admin.releases_noProblems') }}</p>
+
+          <template v-if="request.waveFile.changes">
+            <h4 class="block__subtitle">
+              {{ t('admin.releases_changedAgainst', { version: request.waveFile.changes.againstVersion }) }}
+            </h4>
+            <p v-for="part in CHANGE_PARTS" :key="part" class="changes-line">
+              <strong>{{ t(`dataDictionary.changes_${part}`, { n: request.waveFile.changes[part].length }) }}</strong>
+              <span class="mono">{{ request.waveFile.changes[part].join(', ') || '-' }}</span>
+            </p>
+          </template>
+        </template>
+        <p v-else class="muted">{{ t('admin.releases_targetReplaced') }}</p>
+      </section>
+
+      <!-- Template: the upload comes with FDPG-28, so there is no file to show yet. -->
+      <section v-else class="block" data-testid="release-template">
+        <h3 class="block__title">{{ t('admin.releases_template') }}</h3>
+        <el-alert type="info" :closable="false" show-icon :title="t('admin.releases_templateNotBuilt')" />
+      </section>
+
+      <div v-if="request.status === ConfigReleaseStatus.Pending" class="decide">
+        <el-checkbox v-model="reviewed" :disabled="cannotRelease" data-testid="release-reviewed">
+          {{ t(reviewedKey) }}
+        </el-checkbox>
+        <div class="decide__buttons">
+          <el-button type="primary" plain data-testid="release-send-back" @click="openSendBack">
+            {{ t('admin.releases_sendBack') }}
+          </el-button>
+          <el-button
+            type="primary"
+            :disabled="!reviewed || cannotRelease"
+            :loading="isDeciding"
+            data-testid="release-release"
+            @click="release"
+          >
+            {{ releaseButtonText }}
+          </el-button>
+        </div>
+      </div>
+
+      <el-dialog v-model="sendBack.open" :title="t('admin.releases_sendBack')" width="560px" append-to-body>
+        <p>{{ t('admin.releases_sendBackLead', { request: requestTitle, user: request.requestedBy }) }}</p>
+        <el-form label-position="top" @submit.prevent>
+          <el-form-item :label="t('admin.releases_reason')">
+            <el-input
+              v-model="sendBack.reason"
+              type="textarea"
+              :rows="3"
+              maxlength="2000"
+              data-testid="send-back-reason"
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="sendBack.open = false">{{ t('general.cancel') }}</el-button>
+          <el-button
+            type="primary"
+            :disabled="!sendBack.reason.trim()"
+            :loading="isDeciding"
+            data-testid="send-back-confirm"
+            @click="confirmSendBack"
+          >
+            {{ t('admin.releases_sendBack') }}
+          </el-button>
+        </template>
+      </el-dialog>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import useNotifications from '@/composables/use-notifications'
+import { ConfigReleaseService } from '@/services/config-release/config-release.service'
+import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
+import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
+import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
+import { ProblemLevel, type IWaveFileProblem } from '@/types/data-dictionary.types'
+import { type IBasicField, type IFormElement } from '@/types/form-definition.types'
+import { RouteName } from '@/types/route-name.enum'
+import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
+import { localizedText } from '@/utils/localized-text.util'
+import { waveFileProblemText } from '@/utils/wave-file-problem.util'
+import axios from 'axios'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
-const { t } = useI18n()
+/** The wizard pages a data source's own questions and basic fields can sit on. */
+const FORM_PAGES = [3, 4, 5, 6, 7, 8] as const
+const PAGE_TITLE_KEYS: Record<number, string> = {
+  3: 'sidebar.Variables',
+  4: 'sidebar.Casesohort',
+  5: 'sidebar.DataUsage',
+  6: 'sidebar.ProjectDetails',
+  7: 'sidebar.ProjectParticipants',
+  8: 'sidebar.ResearchProject',
+}
+const CHANGE_PARTS = ['added', 'removed', 'changed'] as const
+const REVIEWED_KEYS: Record<ConfigReleaseKind, string> = {
+  [ConfigReleaseKind.FormVersion]: 'admin.releases_reviewedForm',
+  [ConfigReleaseKind.WaveFile]: 'admin.releases_reviewedWaveFile',
+  [ConfigReleaseKind.Template]: 'admin.releases_reviewedTemplate',
+}
 
-defineProps<{
+const props = defineProps<{
   /** Id of the release request. */
   id: string
 }>()
+
+const { t, locale } = useI18n()
+const router = useRouter()
+const { showErrorMessage, showSuccessMessage } = useNotifications()
+const releaseService = new ConfigReleaseService()
+const configService = new DataSourceConfigService()
+const formDefinitionService = new FormDefinitionService()
+
+const request = ref<IConfigReleaseDetail | undefined>(undefined)
+const basicFields = ref<IBasicField[]>([])
+const shortName = ref<string | undefined>(undefined)
+const isLoading = ref(false)
+const isDeciding = ref(false)
+const reviewed = ref(false)
+const sendBack = reactive({ open: false, reason: '' })
+
+const sourceName = computed(() => shortName.value ?? request.value?.dataSourceKey ?? '')
+
+const waveText = computed(() =>
+  request.value?.wave ? t('admin.releases_wave', { wave: request.value.wave }) : t('admin.releases_noWave'),
+)
+
+/** A wave file brings its own version; a form version or a template gets its number from the release. */
+const targetVersionText = computed(() => {
+  if (!request.value) {
+    return ''
+  }
+  return request.value.kind === ConfigReleaseKind.WaveFile
+    ? (request.value.targetVersion ?? '?')
+    : String(request.value.releasedVersion ?? request.value.nextVersion ?? '?')
+})
+
+const decidedVersion = computed(() =>
+  request.value?.kind === ConfigReleaseKind.WaveFile
+    ? (request.value.targetVersion ?? '?')
+    : (request.value?.releasedVersion ?? '?'),
+)
+
+const requestTitle = computed(() => {
+  if (!request.value) {
+    return ''
+  }
+  const params = {
+    source: sourceName.value,
+    kind: t(`admin.releases_kind_${request.value.kind}`),
+    version: targetVersionText.value,
+    wave: waveText.value,
+  }
+  return request.value.kind === ConfigReleaseKind.WaveFile
+    ? t('admin.releases_titleWave', params)
+    : t('admin.releases_title', params)
+})
+
+const statusText = computed(() =>
+  request.value?.status === ConfigReleaseStatus.Pending && request.value.blocked
+    ? t('admin.releases_blocked')
+    : t(`admin.releases_status_${request.value?.status}`),
+)
+
+const statusTagType = computed(() => {
+  if (request.value?.status === ConfigReleaseStatus.Released) {
+    return 'success'
+  }
+  return request.value?.status === ConfigReleaseStatus.Pending && !request.value.blocked ? 'warning' : 'danger'
+})
+
+const changeNote = computed(() => localizedText(request.value?.changeNote, locale.value))
+
+const reviewedKey = computed(() => REVIEWED_KEYS[request.value?.kind ?? ConfigReleaseKind.FormVersion])
+
+/** A target that failed its check or is gone cannot go live. Such a request can only be sent back. */
+const cannotRelease = computed(() => Boolean(request.value?.blocked || request.value?.targetMissing))
+
+const releaseButtonText = computed(() =>
+  request.value?.kind === ConfigReleaseKind.WaveFile
+    ? t('admin.releases_releaseWave', { wave: waveText.value, version: targetVersionText.value })
+    : t('admin.releases_release', { version: targetVersionText.value }),
+)
+
+/** Every basic field in its place and the data source's own questions, page by page (prototype note 4). */
+const fieldList = computed(() => {
+  const form = request.value?.formVersion
+  if (!form) {
+    return []
+  }
+  const settings = new Map(form.basicFields.map((row) => [row.key, row]))
+  return FORM_PAGES.map((page) => ({
+    page,
+    titleKey: PAGE_TITLE_KEYS[page],
+    basic: basicFields.value
+      .filter((field) => field.page === page)
+      .map((field) => ({
+        key: field.key,
+        d2: field.d2,
+        enabled: settings.get(field.key)?.enabled ?? false,
+        required: settings.get(field.key)?.required ?? false,
+      })),
+    own: [...form.elements]
+      .filter((element: IFormElement) => element.page === page && !element.retired)
+      .sort((a, b) => a.order - b.order),
+  })).filter((page) => page.basic.length > 0 || page.own.length > 0)
+})
+
+const fileSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+const problemText = (problem: IWaveFileProblem) => {
+  const { key, params } = waveFileProblemText(problem)
+  return t(key, params)
+}
+
+const load = async () => {
+  isLoading.value = true
+  try {
+    request.value = await releaseService.getOne(props.id)
+    reviewed.value = false
+    if (request.value.kind === ConfigReleaseKind.FormVersion && basicFields.value.length === 0) {
+      basicFields.value = await formDefinitionService.getBasicFields()
+    }
+    shortName.value = (await configService.getOne(request.value.dataSourceKey)).shortName
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      request.value = undefined
+    } else if (!request.value) {
+      showErrorMessage(t('general.errorFetchingData'))
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const decided = async (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 409) {
+    showErrorMessage(t('admin.releases_decidedAlready'))
+    await load()
+    return true
+  }
+  return false
+}
+
+const release = async () => {
+  if (!request.value) {
+    return
+  }
+  isDeciding.value = true
+  const wasWaveFile = request.value.kind === ConfigReleaseKind.WaveFile
+  const wave = waveText.value
+  try {
+    request.value = await releaseService.release(props.id)
+    const version = decidedVersion.value
+    showSuccessMessage(
+      wasWaveFile
+        ? t('admin.releases_releasedWave', { wave, version })
+        : t('admin.releases_released', { version }),
+    )
+  } catch (error) {
+    if (!(await decided(error))) {
+      showErrorMessage(t('admin.releases_releaseFailed'))
+    }
+  } finally {
+    isDeciding.value = false
+  }
+}
+
+const openSendBack = () => {
+  Object.assign(sendBack, { open: true, reason: '' })
+}
+
+const confirmSendBack = async () => {
+  if (!request.value || !sendBack.reason.trim()) {
+    return
+  }
+  isDeciding.value = true
+  const requestedBy = request.value.requestedBy
+  try {
+    request.value = await releaseService.sendBack(props.id, sendBack.reason.trim())
+    sendBack.open = false
+    showSuccessMessage(t('admin.releases_sentBackTo', { user: requestedBy }))
+  } catch (error) {
+    if (!(await decided(error))) {
+      showErrorMessage(t('admin.releases_sendBackFailed'))
+    }
+  } finally {
+    isDeciding.value = false
+  }
+}
+
+onMounted(load)
 </script>
 
 <style lang="scss" scoped>
-.admin-release-detail .title {
-  font-size: 32px;
-  margin-top: 0;
-  margin-bottom: 24px;
+@use '@/assets/sass/variable' as *;
+
+.admin-release-detail {
+  .crumbs {
+    margin-bottom: 16px;
+  }
+
+  .title {
+    font-size: 32px;
+    margin: 0 0 8px;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .note {
+    margin: 0 0 16px;
+  }
+
+  .banner {
+    margin-bottom: 16px;
+  }
+
+  .muted {
+    color: $gray-900;
+  }
+
+  .small {
+    font-size: 12px;
+  }
+
+  .mono {
+    font-family: monospace;
+  }
+
+  .block {
+    margin-top: 24px;
+
+    &__title {
+      margin: 0 0 8px;
+    }
+
+    &__subtitle {
+      margin: 16px 0 4px;
+    }
+  }
+
+  .block-line {
+    display: block;
+  }
+
+  .not-asked {
+    color: $gray-900;
+    text-decoration: line-through;
+  }
+
+  .plain {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8px;
+      border-bottom: 1px solid $gray-500;
+    }
+
+    .col-page {
+      width: 22%;
+    }
+
+    .col-basic {
+      width: 38%;
+    }
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 4px 16px;
+    margin: 0 0 16px;
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  .problems {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .problem {
+    padding: 4px 0;
+
+    &.is-error strong {
+      color: $error;
+    }
+  }
+
+  .changes-line {
+    margin: 4px 0;
+
+    strong {
+      margin-right: 8px;
+    }
+  }
+
+  .decide {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid $gray-500;
+
+    &__buttons {
+      display: flex;
+      gap: 12px;
+    }
+  }
 }
 </style>

@@ -1,4 +1,6 @@
+import type { IWaveFileChanges, IWaveFileProblem, IWaveFileSummary } from './data-dictionary.types'
 import type { ILocalizedText } from './data-source-config.types'
+import type { IFormDefinition } from './form-definition.types'
 
 export enum ConfigReleaseKind {
   FormVersion = 'FORM_VERSION',
@@ -27,6 +29,37 @@ export interface IConfigRelease {
   decidedAt?: string
   sendBackReason?: string
   releasedVersion?: number
+  /** The number a release would give now. Form versions and templates only. */
+  nextVersion?: number
+  /** A wave file's own version, which a release does not change. */
+  targetVersion?: string
+  targetName?: string
+  targetVariables?: number
+  /** The target was discarded or replaced after the request was made. */
+  targetMissing?: boolean
+  /** The check of the target found an error, so Admin cannot release it. */
+  blocked?: boolean
+}
+
+/** The wave file behind a WAVE_FILE request, with the check report. */
+export interface IConfigReleaseWaveFile {
+  _id: string
+  readable: boolean
+  wave: string | null
+  version?: string
+  packageTitle?: string
+  summary: IWaveFileSummary
+  fileName: string
+  fileSize: number
+  uploadedAt: string
+  problems: IWaveFileProblem[]
+  changes?: IWaveFileChanges
+}
+
+/** One request with the target Admin reviews. */
+export interface IConfigReleaseDetail extends IConfigRelease {
+  formVersion?: IFormDefinition
+  waveFile?: IConfigReleaseWaveFile
 }
 
 export interface IConfigReleaseQuery {

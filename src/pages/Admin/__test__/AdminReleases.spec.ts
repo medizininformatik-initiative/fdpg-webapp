@@ -1,0 +1,158 @@
+import AdminReleases from '@/pages/Admin/AdminReleases.vue'
+import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigRelease } from '@/types/config-release.types'
+import { DataSourceConfigStatus, VariableMethod, type IDataSourceConfig } from '@/types/data-source-config.types'
+import { RouteName } from '@/types/route-name.enum'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const getAll = vi.fn()
+const getMine = vi.fn()
+const push = vi.fn()
+const showErrorMessage = vi.fn()
+
+vi.mock('@/services/config-release/config-release.service', () => ({
+  ConfigReleaseService: vi.fn().mockImplementation(() => ({ getAll })),
+}))
+vi.mock('@/services/data-source-config/data-source-config.service', () => ({
+  DataSourceConfigService: vi.fn().mockImplementation(() => ({ getMine })),
+}))
+vi.mock('vue-router', () => ({ useRouter: vi.fn(() => ({ push })) }))
+// The texts come with the final pass, so the screens show their keys. The values a key fills in are kept,
+// because a reviewer has to see who asked and what changed.
+vi.mock('vue-i18n', () => ({
+  useI18n: vi.fn(() => ({
+    t: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key} ${Object.values(params).join(' ')}` : key,
+    locale: ref('en'),
+  })),
+}))
+vi.mock('@/composables/use-notifications', () => ({
+  default: vi.fn(() => ({ showErrorMessage, showSuccessMessage: vi.fn() })),
+}))
+
+const dataSources: IDataSourceConfig[] = [
+  {
+    key: 'GEMTEX',
+    shortName: 'GeMTeX',
+    variableMethod: VariableMethod.A,
+    status: DataSourceConfigStatus.InSetup,
+  },
+  { key: 'RKI_PANEL', shortName: 'RKI Panel', variableMethod: VariableMethod.B },
+]
+
+const pendingForm: IConfigRelease = {
+  _id: 'r1',
+  dataSourceKey: 'GEMTEX',
+  kind: ConfigReleaseKind.FormVersion,
+  targetId: 'f1',
+  status: ConfigReleaseStatus.Pending,
+  changeNote: { en: 'A new question on page 6' },
+  requestedBy: 'dsadmin-gemtex',
+  requestedAt: '2026-12-12T08:00:00Z',
+  nextVersion: 4,
+}
+
+const blockedWaveFile: IConfigRelease = {
+  _id: 'r2',
+  dataSourceKey: 'RKI_PANEL',
+  kind: ConfigReleaseKind.WaveFile,
+  targetId: 'w1',
+  wave: '2024',
+  status: ConfigReleaseStatus.Pending,
+  requestedBy: 'dsadmin-rki',
+  requestedAt: '2026-12-13T08:00:00Z',
+  targetVersion: '1.1',
+  targetName: 'panel-2024.json',
+  targetVariables: 576,
+  blocked: true,
+}
+
+const released: IConfigRelease = {
+  _id: 'r3',
+  dataSourceKey: 'GEMTEX',
+  kind: ConfigReleaseKind.FormVersion,
+  targetId: 'f0',
+  status: ConfigReleaseStatus.Released,
+  requestedBy: 'dsadmin-gemtex',
+  requestedAt: '2026-12-01T08:00:00Z',
+  decidedBy: 'admin-fdpg',
+  decidedAt: '2026-12-02T09:00:00Z',
+  releasedVersion: 3,
+}
+
+const sentBack: IConfigRelease = {
+  _id: 'r4',
+  dataSourceKey: 'RKI_PANEL',
+  kind: ConfigReleaseKind.WaveFile,
+  targetId: 'w0',
+  wave: '2024',
+  status: ConfigReleaseStatus.SentBack,
+  requestedBy: 'dsadmin-rki',
+  requestedAt: '2026-12-03T08:00:00Z',
+  decidedBy: 'admin-fdpg',
+  decidedAt: '2026-12-04T09:00:00Z',
+  sendBackReason: 'Die Welle fehlt',
+  targetMissing: true,
+}
+
+const renderPage = async () => {
+  render(AdminReleases, { global: { plugins: [ElementPlus] } })
+  await flushPromises()
+}
+
+describe('AdminReleases.vue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMine.mockResolvedValue(dataSources)
+    getAll.mockResolvedValue([pendingForm, blockedWaveFile, released, sentBack])
+  })
+
+  it('splits what waits from what was decided and names the data source', async () => {
+    await renderPage()
+
+    const waiting = screen.getByTestId('releases-waiting')
+    expect(waiting).toHaveTextContent('GeMTeX')
+    expect(waiting).toHaveTextContent('A new question on page 6')
+    expect(waiting).not.toHaveTextContent('admin.releases_status_RELEASED')
+
+    const history = screen.getByTestId('releases-history')
+    expect(history).toHaveTextContent('admin.releases_status_RELEASED')
+    expect(history).toHaveTextContent('admin.releases_status_SENT_BACK')
+    expect(history).toHaveTextContent('Die Welle fehlt')
+    expect(history).toHaveTextContent('admin-fdpg')
+  })
+
+  it('marks a wave file whose check failed as blocked and shows its file', async () => {
+    await renderPage()
+
+    expect(screen.getAllByTestId('release-blocked')[0]).toHaveTextContent('admin.releases_blocked')
+    expect(screen.getByTestId('releases-waiting')).toHaveTextContent('panel-2024.json')
+  })
+
+  it('marks a waiting form version whose document is gone as replaced', async () => {
+    getAll.mockResolvedValue([{ ...pendingForm, targetMissing: true }])
+
+    await renderPage()
+
+    expect(screen.getByTestId('releases-waiting')).toHaveTextContent('admin.releases_targetReplaced')
+  })
+
+  it('opens the review of a request', async () => {
+    await renderPage()
+
+    await fireEvent.click(screen.getAllByTestId('release-review')[0])
+
+    expect(push).toHaveBeenCalledWith({ name: RouteName.AdminReleaseDetail, params: { id: 'r1' } })
+  })
+
+  it('says so when the requests cannot be read', async () => {
+    getAll.mockRejectedValue(new Error('down'))
+
+    await renderPage()
+
+    expect(showErrorMessage).toHaveBeenCalledWith('general.errorFetchingData')
+  })
+})

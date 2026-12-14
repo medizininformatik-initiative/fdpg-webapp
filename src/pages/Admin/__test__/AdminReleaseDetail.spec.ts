@@ -1,0 +1,287 @@
+import AdminReleaseDetail from '@/pages/Admin/AdminReleaseDetail.vue'
+import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
+import { ProblemLevel } from '@/types/data-dictionary.types'
+import {
+  BasicFieldRequired,
+  BasicFieldSwitch,
+  FormDefinitionState,
+  FormElementType,
+  WizardPage,
+  type IBasicField,
+} from '@/types/form-definition.types'
+import { AxiosError, AxiosHeaders } from 'axios'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const getOne = vi.fn()
+const release = vi.fn()
+const sendBack = vi.fn()
+const getDataSource = vi.fn()
+const getBasicFields = vi.fn()
+const push = vi.fn()
+const showErrorMessage = vi.fn()
+const showSuccessMessage = vi.fn()
+
+vi.mock('@/services/config-release/config-release.service', () => ({
+  ConfigReleaseService: vi.fn().mockImplementation(() => ({ getOne, release, sendBack })),
+}))
+vi.mock('@/services/data-source-config/data-source-config.service', () => ({
+  DataSourceConfigService: vi.fn().mockImplementation(() => ({ getOne: getDataSource })),
+}))
+vi.mock('@/services/form-definition/form-definition.service', () => ({
+  FormDefinitionService: vi.fn().mockImplementation(() => ({ getBasicFields })),
+}))
+vi.mock('vue-router', () => ({ useRouter: vi.fn(() => ({ push })) }))
+vi.mock('vue-i18n', () => ({
+  useI18n: vi.fn(() => ({
+    t: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key} ${Object.values(params).join(' ')}` : key,
+    locale: ref('en'),
+  })),
+}))
+vi.mock('@/composables/use-notifications', () => ({
+  default: vi.fn(() => ({ showErrorMessage, showSuccessMessage })),
+}))
+
+const httpError = (status: number) =>
+  new AxiosError('Request failed', String(status), undefined, undefined, {
+    status,
+    statusText: '',
+    data: {},
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  })
+
+const basicFields: IBasicField[] = [
+  {
+    key: 'projectTitle',
+    d2: '1.2',
+    page: WizardPage.ProjectDetails,
+    switch: BasicFieldSwitch.AlwaysOn,
+    required: BasicFieldRequired.Always,
+  },
+  {
+    key: 'keywords',
+    d2: '1.2',
+    page: WizardPage.ProjectDetails,
+    switch: BasicFieldSwitch.OnOff,
+    required: BasicFieldRequired.DataSourceChooses,
+  },
+]
+
+const formRequest = (overrides: Partial<IConfigReleaseDetail> = {}): IConfigReleaseDetail => ({
+  _id: 'r1',
+  dataSourceKey: 'GEMTEX',
+  kind: ConfigReleaseKind.FormVersion,
+  targetId: 'f1',
+  status: ConfigReleaseStatus.Pending,
+  changeNote: { en: 'A new question on page 6' },
+  requestedBy: 'dsadmin-gemtex',
+  requestedAt: '2026-12-12T08:00:00Z',
+  nextVersion: 4,
+  formVersion: {
+    _id: 'f1',
+    dataSourceKey: 'GEMTEX',
+    state: FormDefinitionState.Pending,
+    basedOnVersion: 3,
+    basicFields: [
+      { key: 'projectTitle', enabled: true, required: true },
+      { key: 'keywords', enabled: false, required: false },
+    ],
+    elements: [
+      {
+        fieldId: 'e1',
+        page: 6,
+        order: 1,
+        type: FormElementType.ShortText,
+        label: { en: 'Which ward?' },
+        required: true,
+      },
+    ],
+    variables: {},
+  },
+  ...overrides,
+})
+
+const waveRequest = (overrides: Partial<IConfigReleaseDetail> = {}): IConfigReleaseDetail => ({
+  _id: 'r2',
+  dataSourceKey: 'RKI_PANEL',
+  kind: ConfigReleaseKind.WaveFile,
+  targetId: 'w1',
+  wave: '2024',
+  status: ConfigReleaseStatus.Pending,
+  requestedBy: 'dsadmin-rki',
+  requestedAt: '2026-12-13T08:00:00Z',
+  targetVersion: '1.1',
+  waveFile: {
+    _id: 'w1',
+    readable: true,
+    wave: '2024',
+    version: '1.1',
+    summary: { variables: 576, level1: 8, level2: 30, questionnaires: ['A'], errors: 0, warnings: 1 },
+    fileName: 'panel-2024.json',
+    fileSize: 204800,
+    uploadedAt: '2026-12-11T10:00:00Z',
+    problems: [{ level: ProblemLevel.Warning, code: 'NO_LEVEL_2', variable: 'age' }],
+    changes: { againstFileId: 'w0', againstVersion: '1.0', added: ['new1'], removed: [], changed: ['age'] },
+  },
+  ...overrides,
+})
+
+const dialogStub = {
+  props: ['title', 'modelValue'],
+  template: '<div v-if="modelValue"><h3>{{ title }}</h3><slot /><slot name="footer" /></div>',
+}
+
+const renderPage = async () => {
+  render(AdminReleaseDetail, {
+    props: { id: 'r1' },
+    global: {
+      plugins: [ElementPlus],
+      stubs: { ElDialog: dialogStub, RouterLink: { props: ['to'], template: '<a><slot /></a>' } },
+    },
+  })
+  await flushPromises()
+}
+
+describe('AdminReleaseDetail.vue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getBasicFields.mockResolvedValue(basicFields)
+    getDataSource.mockResolvedValue({ key: 'GEMTEX', shortName: 'GeMTeX' })
+    getOne.mockResolvedValue(formRequest())
+  })
+
+  it('shows the field list with a basic field the version switched off marked "Not asked"', async () => {
+    await renderPage()
+
+    const list = screen.getByTestId('release-field-list')
+    expect(list).toHaveTextContent('D2 1.2 admin.releases_basicField_projectTitle')
+    expect(list).toHaveTextContent('Which ward?')
+    expect(screen.getByTestId('release-not-asked')).toHaveTextContent('admin.releases_notAsked')
+  })
+
+  it('leaves a marked slot where the researcher preview will go, instead of inventing one', async () => {
+    await renderPage()
+
+    expect(screen.getByTestId('release-preview-slot')).toHaveTextContent('admin.releases_previewNotBuilt')
+  })
+
+  it('gates "Release" behind the review tick', async () => {
+    await renderPage()
+
+    expect(screen.getByTestId('release-release')).toBeDisabled()
+
+    await fireEvent.click(screen.getByTestId('release-reviewed').querySelector('input') as HTMLInputElement)
+
+    expect(screen.getByTestId('release-release')).not.toBeDisabled()
+  })
+
+  it('releases the request and says which number it got', async () => {
+    release.mockResolvedValue(formRequest({ status: ConfigReleaseStatus.Released, releasedVersion: 4 }))
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('release-reviewed').querySelector('input') as HTMLInputElement)
+    await fireEvent.click(screen.getByTestId('release-release'))
+    await flushPromises()
+
+    expect(release).toHaveBeenCalledWith('r1')
+    expect(showSuccessMessage).toHaveBeenCalledWith('admin.releases_released 4')
+    expect(screen.queryByTestId('release-release')).not.toBeInTheDocument()
+  })
+
+  it('needs a reason before it sends a request back', async () => {
+    sendBack.mockResolvedValue(formRequest({ status: ConfigReleaseStatus.SentBack, sendBackReason: 'Zu wenig' }))
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('release-send-back'))
+    expect(screen.getByTestId('send-back-confirm')).toBeDisabled()
+
+    await fireEvent.update(screen.getByTestId('send-back-reason'), ' Zu wenig ')
+    await fireEvent.click(screen.getByTestId('send-back-confirm'))
+    await flushPromises()
+
+    expect(sendBack).toHaveBeenCalledWith('r1', 'Zu wenig')
+    expect(showSuccessMessage).toHaveBeenCalledWith('admin.releases_sentBackTo dsadmin-gemtex')
+  })
+
+  it('reloads and says so when another Admin has decided the request first', async () => {
+    release.mockRejectedValue(httpError(409))
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('release-reviewed').querySelector('input') as HTMLInputElement)
+    await fireEvent.click(screen.getByTestId('release-release'))
+    await flushPromises()
+
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.releases_decidedAlready')
+    expect(getOne).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the check report of a wave file and what changed against the released version', async () => {
+    getOne.mockResolvedValue(waveRequest())
+    getDataSource.mockResolvedValue({ key: 'RKI_PANEL', shortName: 'RKI Panel' })
+
+    await renderPage()
+
+    const block = screen.getByTestId('release-wave-file')
+    expect(block).toHaveTextContent('panel-2024.json')
+    expect(screen.getByTestId('release-variable-count')).toHaveTextContent('576')
+    expect(screen.getByTestId('release-problems')).toHaveTextContent('dataDictionary.problem_NO_LEVEL_2')
+    expect(block).toHaveTextContent('admin.releases_changedAgainst 1.0')
+    expect(getBasicFields).not.toHaveBeenCalled()
+  })
+
+  it('refuses to release a wave file whose check failed', async () => {
+    getOne.mockResolvedValue(waveRequest({ blocked: true }))
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-blocked')).toBeInTheDocument()
+    expect(screen.getByTestId('release-release')).toBeDisabled()
+    expect(screen.getByTestId('release-reviewed').querySelector('input')).toBeDisabled()
+  })
+
+  it('says a form version whose document is gone is replaced, and shows no field list for it', async () => {
+    getOne.mockResolvedValue(formRequest({ targetMissing: true, formVersion: undefined }))
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-target-missing')).toHaveTextContent('admin.releases_targetReplaced')
+    expect(screen.getByTestId('release-field-list')).toHaveTextContent('admin.releases_targetReplaced')
+    expect(screen.getByTestId('release-field-list')).not.toHaveTextContent('admin.releases_noFields')
+    expect(screen.queryByTestId('release-preview-slot')).not.toBeInTheDocument()
+  })
+
+  it('refuses to release a form version whose document is gone, and still offers the send-back', async () => {
+    getOne.mockResolvedValue(formRequest({ targetMissing: true, formVersion: undefined }))
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-reviewed').querySelector('input')).toBeDisabled()
+    expect(screen.getByTestId('release-release')).toBeDisabled()
+    expect(screen.getByTestId('release-send-back')).not.toBeDisabled()
+    expect(screen.getByTestId('release-target-missing')).toHaveTextContent('admin.releases_targetReplacedLead')
+  })
+
+  it('says that a template has no file to show until the upload is built', async () => {
+    getOne.mockResolvedValue(
+      waveRequest({ kind: ConfigReleaseKind.Template, wave: undefined, waveFile: undefined, nextVersion: 1 }),
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-template')).toHaveTextContent('admin.releases_templateNotBuilt')
+  })
+
+  it('offers the way back when the request is not there', async () => {
+    getOne.mockRejectedValue(httpError(404))
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-missing')).toBeInTheDocument()
+    expect(showErrorMessage).not.toHaveBeenCalled()
+  })
+})
