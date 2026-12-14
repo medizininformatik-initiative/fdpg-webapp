@@ -27,7 +27,7 @@
             v-model="uacCondition.conditionReasoning"
             :placeholder="$t('proposal.acceptReasonPlaceholder')"
             :rows="2"
-            :disabled="mode !== 'full'"
+            :disabled="mode === 'readonly'"
           ></FdpgTextEditor>
         </div>
       </div>
@@ -71,16 +71,20 @@
           </div>
         </div>
       </el-checkbox-group>
-      <div v-if="mode === 'componentsOnly'" class="contract-condition-row project-components-save">
-        <el-button
-          type="primary"
-          data-testId="button__saveProjectComponents"
-          :disabled="!isComponentAnswerValid"
-          @click="saveComponents"
+      <template v-if="autoSaveComponents && mode === 'full'">
+        <p class="contract-condition-row project-components-hint" data-testId="project-components-auto-save-hint">
+          {{ t('proposal.projectComponentsAutoSaveHint') }}
+        </p>
+        <p
+          v-if="saveStatus"
+          class="contract-condition-row project-components-save-state"
+          :class="{ 'project-components-save-state--not-saved': saveStatus.isNotSaved }"
+          role="status"
+          data-testId="project-components-save-state"
         >
-          {{ t('general.save') }}
-        </el-button>
-      </div>
+          {{ saveStatus.text }}
+        </p>
+      </template>
     </section>
 
     <section class="section contract-conditions">
@@ -93,7 +97,7 @@
             v-model="form.dataVolume"
             placeholder="proposal.acceptContractDataVolumePlaceholder"
             data-testId="input__dataVolume"
-            :readonly="mode !== 'full'"
+            :readonly="mode === 'readonly'"
           />
         </FdpgFormItem>
       </el-form>
@@ -106,13 +110,21 @@ import useDownload from '@/composables/use-download'
 import useNotifications from '@/composables/use-notifications'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IConditionalApproval, IProjectComponentDataAmount } from '@/types/proposal.types'
-import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
-import { computed, onMounted, reactive, ref, watch, type PropType, type Ref } from 'vue'
-import { useRoute } from 'vue-router'
+import {
+  CONDITION_ANSWER_SENT_KEY,
+  CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionReviewMode,
+} from '@/types/diz-condition-approval.types'
+import { BadRequestError } from '@/types/bad-request-error.enum'
+import axios from 'axios'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch, type PropType, type Ref } from 'vue'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import FdpgTextEditor from './FdpgTextEditor.vue'
 import FdpgCheckbox from './FdpgCheckbox.vue'
 import { useI18n } from 'vue-i18n'
 import { useLocationStore } from '@/stores/locations/location.store'
+import { useAuthStore } from '@/stores/auth/auth.store'
+import { Role } from '@/types/oidc.types'
 import type { ILocation } from '@/types/location.types'
 
 const props = defineProps({
@@ -120,11 +132,16 @@ const props = defineProps({
     type: Object as PropType<IConditionalApproval>,
     required: true,
   },
-  // full: the whole answer is editable. componentsOnly: only the ticks and their numbers, saved with the Save button.
-  // readonly: nothing is editable.
+  // full: the whole answer is editable. readonly: nothing is editable.
   mode: {
     type: String as PropType<ConditionReviewMode>,
     default: 'full',
+  },
+  // The location already has a positive answer that FDPG has not declined: its ticks and their numbers save
+  // themselves through PUT /proposals/:id/location-project-components (FDPG-48 follow-up, decision D6).
+  autoSaveComponents: {
+    type: Boolean,
+    default: false,
   },
   isDraft: {
     type: Boolean,
@@ -133,13 +150,15 @@ const props = defineProps({
 })
 const emit = defineEmits<{
   disableButton: [payload: { value: boolean; button: 'positive' | 'negative' }]
-  saveComponents: [entries: IProjectComponentDataAmount[]]
 }>()
 
 const { params } = useRoute()
 const proposalId = computed(() => params.id as string)
 const { showErrorMessage } = useNotifications()
+// Set by the page once the answer was sent with the step's buttons; leaving the page then needs no warning
+const isAnswerSent = inject(CONDITION_ANSWER_SENT_KEY, ref(false))
 const proposalStore = useProposalStore()
+const authStore = useAuthStore()
 
 const locationStore = useLocationStore()
 const locationLookUpMapRef: Ref<Record<string, ILocation>> = ref({})
@@ -262,8 +281,12 @@ const emitPositiveButtonState = () => {
 watch(
   () => props.uacCondition,
   () => {
+    cancelScheduledSave()
     selectedIds.value = getInitialSelection()
     amounts.value = getInitialAmounts()
+    storedEntriesKey.value = getEntriesKey(props.uacCondition.projectComponentDataAmounts ?? [])
+    storedTotal.value = props.uacCondition.dataAmount ?? undefined
+    takeInitialAnswer()
   },
   { flush: 'sync' },
 )
@@ -289,12 +312,229 @@ watch(
 )
 watch(isComponentAnswerValid, emitPositiveButtonState)
 
-const saveComponents = () => {
-  if (isComponentAnswerValid.value) {
-    emit(
-      'saveComponents',
-      selectedEntries.value.map((entry) => ({ ...entry })),
-    )
+// Decision D6: once the location has a positive answer, its ticks and numbers save themselves 1 s after the last
+// change, when every ticked entry has a valid number. The condition text and the total still go with the ✓ button.
+const AUTO_SAVE_DELAY_MS = 1000
+const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
+const getEntriesKey = (entries: IProjectComponentDataAmount[]) =>
+  entries.map((entry) => `${entry.projectComponentId}:${entry.dataAmount}`).join()
+// What the API holds for this location, to send nothing when the screen shows the stored state
+const storedEntriesKey = ref(getEntriesKey(props.uacCondition.projectComponentDataAmounts ?? []))
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+// The running saves: one request at a time, and a change made during a request is sent after it
+let saveLoop: Promise<void> | undefined
+let isSaveQueued = false
+let isUnmounted = false
+
+const isAutoSaveActive = computed(() => props.autoSaveComponents && props.mode === 'full')
+const hasUnsavedComponents = computed(
+  () => isAutoSaveActive.value && getEntriesKey(selectedEntries.value) !== storedEntriesKey.value,
+)
+
+// The API checks each number against the stored total, which an unsent change of the total does not move.
+// (The hand-over in onValidate writes the entered total into the condition object, so keep the stored one here.)
+const storedTotal = ref<number | undefined>(props.uacCondition.dataAmount ?? undefined)
+const isWithinStoredTotal = computed(() =>
+  selectedEntries.value.every(
+    (entry) => typeof storedTotal.value !== 'number' || entry.dataAmount <= storedTotal.value,
+  ),
+)
+const canAutoSave = computed(() => isComponentAnswerValid.value && isWithinStoredTotal.value)
+
+// Why a change on screen cannot save yet; the status line says so instead of "Saved"
+const notSavedReasonKey = computed<string | undefined>(() => {
+  if (!hasUnsavedComponents.value) {
+    return undefined
+  }
+  if (!hasRequiredTicks.value) {
+    return 'proposal.projectComponentsNotSavedNoTick'
+  }
+  if (!hasValidAmounts.value) {
+    return 'proposal.projectComponentsNotSavedNumber'
+  }
+  if (!isWithinStoredTotal.value) {
+    return 'proposal.projectComponentsNotSavedAboveTotal'
+  }
+  return undefined
+})
+
+const saveStatus = computed<{ text: string; isNotSaved: boolean } | undefined>(() => {
+  if (saveState.value === 'saving') {
+    return { text: t('proposal.projectComponentsSaving'), isNotSaved: false }
+  }
+  if (notSavedReasonKey.value) {
+    return { text: t(notSavedReasonKey.value), isNotSaved: true }
+  }
+  if (saveState.value === 'saved' && !hasUnsavedComponents.value) {
+    return { text: t('proposal.projectComponentsSaved'), isNotSaved: false }
+  }
+  return undefined
+})
+
+const hasErrorCode = (error: unknown, code: BadRequestError): boolean =>
+  axios.isAxiosError(error) &&
+  (error.response?.data?.errors ?? []).some((apiError: { code?: string }) => apiError.code === code)
+
+// The same mapping as the ✓ route (section 5.3), then the stored state is loaded again
+const showAutoSaveError = async (error: unknown) => {
+  if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
+    showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
+  } else if (axios.isAxiosError(error) && error.response?.status === 403) {
+    showErrorMessage(t('proposal.componentAnswerNotChangeable'))
+  } else {
+    showErrorMessage(t('general.failedSubmit'))
+  }
+  if (!isUnmounted) {
+    await proposalStore.setCurrentProposal(proposalId.value)
+  }
+}
+
+// Sends the entries on screen once, if they can be saved and differ from the stored ones
+const saveOnce = async () => {
+  const entries = selectedEntries.value.map((entry) => ({ ...entry }))
+  const entriesKey = getEntriesKey(entries)
+  if (!canAutoSave.value || entriesKey === storedEntriesKey.value) {
+    return
+  }
+  saveState.value = 'saving'
+  try {
+    await proposalStore.setLocationProjectComponents(proposalId.value, entries)
+    storedEntriesKey.value = entriesKey
+    // "Saved" only when the screen still shows what was sent; a later change is sent next
+    saveState.value = getEntriesKey(selectedEntries.value) === entriesKey ? 'saved' : 'idle'
+  } catch (error) {
+    saveState.value = 'idle'
+    isSaveQueued = false
+    await showAutoSaveError(error)
+  }
+}
+
+// Resolves once every save, including one queued during a running request, has finished
+const saveComponentsNow = (): Promise<void> => {
+  if (saveLoop) {
+    isSaveQueued = true
+    return saveLoop
+  }
+  saveLoop = (async () => {
+    try {
+      do {
+        isSaveQueued = false
+        await saveOnce()
+      } while (isSaveQueued)
+    } finally {
+      saveLoop = undefined
+    }
+  })()
+  return saveLoop
+}
+
+const cancelScheduledSave = () => {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+  }
+}
+
+// Sends a change that is still waiting for its delay and waits for every running save, for example when the
+// page is left
+const settleSaves = async () => {
+  if (saveTimer) {
+    cancelScheduledSave()
+    await saveComponentsNow()
+  } else if (saveLoop) {
+    await saveLoop
+  }
+}
+
+// Called by the page before ✓ or ✗ sends the answer, so the two routes never run at the same time. ✓ sends the
+// components with the answer, so a change still waiting for its delay is not sent separately (no extra history
+// entry). Before ✗ it is sent, because the user may still cancel the decline.
+const settleBeforeAnswer = async (isAccept: boolean) => {
+  if (isAccept) {
+    cancelScheduledSave()
+    if (saveLoop) {
+      await saveLoop
+    }
+  } else {
+    await settleSaves()
+  }
+}
+const registerSettleBeforeAnswer = inject(CONDITION_ANSWER_SETTLE_KEY, undefined)
+registerSettleBeforeAnswer?.(settleBeforeAnswer)
+
+watch(
+  () => getEntriesKey(selectedEntries.value),
+  (entriesKey) => {
+    if (!isAutoSaveActive.value) {
+      return
+    }
+    cancelScheduledSave()
+    // While a request runs, the stored key is not yet the one being sent, so every change schedules a save; the
+    // save then compares with the key the request stored.
+    if (!saveLoop) {
+      saveState.value = 'idle'
+      if (entriesKey === storedEntriesKey.value) {
+        return
+      }
+    }
+    if (canAutoSave.value) {
+      saveTimer = setTimeout(() => {
+        saveTimer = undefined
+        void saveComponentsNow()
+      }, AUTO_SAVE_DELAY_MS)
+    }
+  },
+)
+
+// First answer (no positive answer yet): warn before the page is left with an unsent change.
+const initialAnswer = ref({ text: '', total: undefined as number | undefined, entriesKey: '' })
+const takeInitialAnswer = () => {
+  initialAnswer.value = {
+    text: props.uacCondition.conditionReasoning ?? '',
+    total: props.uacCondition.dataAmount ?? undefined,
+    entriesKey: getEntriesKey(selectedEntries.value),
+  }
+}
+takeInitialAnswer()
+
+const hasUnsentFirstAnswer = computed(
+  () =>
+    props.mode === 'full' &&
+    !props.autoSaveComponents &&
+    !isAnswerSent.value &&
+    ((props.uacCondition.conditionReasoning ?? '') !== initialAnswer.value.text ||
+      (form.dataVolume ?? undefined) !== initialAnswer.value.total ||
+      getEntriesKey(selectedEntries.value) !== initialAnswer.value.entriesKey),
+)
+
+onBeforeRouteLeave(async () => {
+  // The header's role switch changes the role before it leaves the page, so this step is already gone and the API
+  // would refuse the save. Staying would leave the page under the wrong role, so the switch goes ahead (known
+  // limitation, spec section 5.6).
+  if (isAnswerSent.value || authStore.singleKnownRole !== Role.DizMember) {
+    cancelScheduledSave()
+    return true
+  }
+  await settleSaves()
+  if (hasUnsentFirstAnswer.value) {
+    return window.confirm(t('proposal.unsentAnswerLeaveConfirm'))
+  }
+  // With auto-save: a component change that could not be saved (see the status line)
+  if (hasUnsavedComponents.value) {
+    return window.confirm(t('proposal.projectComponentsNotSavedLeaveConfirm'))
+  }
+  return true
+})
+
+// Closing the tab cannot wait for a request, so the browser asks while a save is waiting or running
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+  const hasPendingSave = !!saveTimer || !!saveLoop
+  if (hasPendingSave) {
+    void settleSaves()
+  }
+  if (hasUnsentFirstAnswer.value || hasPendingSave || hasUnsavedComponents.value) {
+    event.preventDefault()
+    event.returnValue = ''
   }
 }
 
@@ -326,9 +566,22 @@ const getFileName = (uploadId?: string) => {
 onMounted(async () => {
   emitPositiveButtonState()
   emit('disableButton', { value: props.mode !== 'full' || !props.isDraft, button: 'negative' })
+  window.addEventListener('beforeunload', onBeforeUnload)
 
   const lm = await locationStore.getLocationLookupMap()
   locationLookUpMapRef.value = lm
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  isUnmounted = true
+  registerSettleBeforeAnswer?.(undefined)
+  // A change still waiting for its delay is sent now, but only under the DIZ role: the API refuses it from any other.
+  if (authStore.singleKnownRole === Role.DizMember) {
+    void settleSaves()
+  } else {
+    cancelScheduledSave()
+  }
 })
 </script>
 
@@ -368,9 +621,19 @@ onMounted(async () => {
   }
 }
 
-.project-components-save {
+.project-components-hint,
+.project-components-save-state {
   justify-content: flex-start;
-  margin-top: 1rem;
+  margin: 0.5rem 0 0;
+}
+
+.project-components-save-state {
+  font-weight: 600;
+  color: $green;
+}
+
+.project-components-save-state--not-saved {
+  color: $error;
 }
 
 .visually-hidden {

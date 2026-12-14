@@ -905,7 +905,15 @@
     "toReadyToArchiveModalDescriptionOpenDeliveries": "The project is released for archiving and declared finished. These data deliveries are still open and keep running: {deliveries}. Cancel them first if they are no longer needed.",
     "projectComponentDataAmount": "Patients/cases for this component",
     "projectComponentDataAmountAboveTotal": "The number cannot be higher than the data volume.",
-    "componentAnswerNotChangeable": "Your answer can no longer be changed at this point. The page now shows the current state."
+    "componentAnswerNotChangeable": "Your answer can no longer be changed at this point. The page now shows the current state.",
+    "projectComponentsAutoSaveHint": "Changes to the project components are saved automatically. The condition text and the data volume are only sent with the ✓ button of this step.",
+    "projectComponentsSaving": "Saving…",
+    "projectComponentsSaved": "Saved",
+    "unsentAnswerLeaveConfirm": "Your answer has not been sent yet. Leave the page and discard it?",
+    "projectComponentsNotSavedNoTick": "Not saved: tick at least one project component.",
+    "projectComponentsNotSavedNumber": "Not saved: enter a valid number for every ticked project component.",
+    "projectComponentsNotSavedAboveTotal": "Not saved: a number is above the data volume you sent. Send both with the ✓ button of this step.",
+    "projectComponentsNotSavedLeaveConfirm": "Your changes to the project components are not saved. Leave the page and discard them?"
   },
   "roles": {
     "FdpgMember": "FDPG Employee",

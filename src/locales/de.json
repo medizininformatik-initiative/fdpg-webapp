@@ -905,7 +905,15 @@
     "toReadyToArchiveModalDescriptionOpenDeliveries": "Das Projekt wird zum Archivieren freigegeben und als beendet erklärt. Diese Datenlieferungen sind noch offen und laufen weiter: {deliveries}. Brechen Sie sie vorher ab, wenn sie nicht mehr benötigt werden.",
     "projectComponentDataAmount": "Patienten/Fälle für diese Komponente",
     "projectComponentDataAmountAboveTotal": "Die Zahl darf nicht höher sein als die Datenmenge.",
-    "componentAnswerNotChangeable": "Ihre Antwort kann an dieser Stelle nicht mehr geändert werden. Die Seite zeigt jetzt den aktuellen Stand."
+    "componentAnswerNotChangeable": "Ihre Antwort kann an dieser Stelle nicht mehr geändert werden. Die Seite zeigt jetzt den aktuellen Stand.",
+    "projectComponentsAutoSaveHint": "Änderungen an den Projektkomponenten werden automatisch gespeichert. Bedingungstext und Datenmenge werden nur mit der ✓-Schaltfläche dieses Schritts übermittelt.",
+    "projectComponentsSaving": "Wird gespeichert…",
+    "projectComponentsSaved": "Gespeichert",
+    "unsentAnswerLeaveConfirm": "Ihre Antwort wurde noch nicht übermittelt. Seite verlassen und Änderungen verwerfen?",
+    "projectComponentsNotSavedNoTick": "Nicht gespeichert: Wählen Sie mindestens eine Projektkomponente aus.",
+    "projectComponentsNotSavedNumber": "Nicht gespeichert: Geben Sie für jede ausgewählte Projektkomponente eine gültige Zahl ein.",
+    "projectComponentsNotSavedAboveTotal": "Nicht gespeichert: Eine Zahl liegt über der übermittelten Datenmenge. Übermitteln Sie beides mit der ✓-Schaltfläche dieses Schritts.",
+    "projectComponentsNotSavedLeaveConfirm": "Ihre Änderungen an den Projektkomponenten sind nicht gespeichert. Seite verlassen und Änderungen verwerfen?"
   },
   "roles": {
     "FdpgMember": "FDPG Mitarbeiter",

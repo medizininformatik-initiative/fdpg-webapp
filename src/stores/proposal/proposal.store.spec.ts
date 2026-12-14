@@ -740,25 +740,67 @@ describe('Proposal Store', () => {
     expect(transformForm({ ...mockProposal, projectComponents }, true).projectComponents).toBeUndefined()
   })
 
-  it('should change the components of the location and reload the proposal', async () => {
+  it('should change the components of the location and update its answers without reloading the proposal', async () => {
     const store = useProposalStore()
-    const entries = [{ projectComponentId: 'component-a', dataAmount: 5 }]
+    const entries = [
+      { projectComponentId: 'component-a', dataAmount: 5 },
+      { projectComponentId: 'component-b', dataAmount: 6 },
+    ]
     store.apiService.setLocationProjectComponents = vi.fn().mockResolvedValue(undefined)
-    store.apiService.get = vi.fn().mockResolvedValue({ ...mockProposal })
+    store.apiService.get = vi.fn()
+    store.currentProposal = {
+      ...mockProposal,
+      _id: 'test-proposal-id',
+      conditionalApprovals: [{ location: 'UKT', dataAmount: 9, projectComponentIds: ['component-a'] }],
+      uacApprovals: [{ location: 'UKT', dataAmount: 9, projectComponentIds: ['component-a'] }],
+    } as any
+    const proposalBefore = store.currentProposal
+    const conditionBefore = store.currentProposal?.conditionalApprovals?.[0]
 
     await store.setLocationProjectComponents('test-proposal-id', entries)
 
     expect(store.apiService.setLocationProjectComponents).toHaveBeenCalledWith('test-proposal-id', entries)
-    expect(store.apiService.get).toHaveBeenCalledWith('test-proposal-id')
+    expect(store.apiService.get).not.toHaveBeenCalled()
+    expect(store.currentProposal).toBe(proposalBefore)
+    expect(store.currentProposal?.conditionalApprovals?.[0]).toBe(conditionBefore)
+    ;[store.currentProposal?.conditionalApprovals?.[0], store.currentProposal?.uacApprovals?.[0]].forEach((answer) => {
+      expect(answer?.projectComponentIds).toEqual(['component-a', 'component-b'])
+      expect(answer?.projectComponentDataAmounts).toEqual(entries)
+      expect(answer?.dataAmount).toBe(9)
+    })
   })
 
-  it('should not reload the proposal when changing the components of the location fails', async () => {
+  it('should leave another proposal in the store unchanged', async () => {
+    const store = useProposalStore()
+    store.apiService.setLocationProjectComponents = vi.fn().mockResolvedValue(undefined)
+    store.currentProposal = {
+      ...mockProposal,
+      _id: 'other-proposal-id',
+      conditionalApprovals: [],
+      uacApprovals: [{ location: 'UKT', dataAmount: 9, projectComponentIds: ['component-a'] }],
+    } as any
+
+    await store.setLocationProjectComponents('test-proposal-id', [{ projectComponentId: 'component-b', dataAmount: 1 }])
+
+    expect(store.currentProposal?.uacApprovals?.[0].projectComponentIds).toEqual(['component-a'])
+  })
+
+  it('should neither reload nor update the proposal when changing the components of the location fails', async () => {
     const store = useProposalStore()
     store.apiService.setLocationProjectComponents = vi.fn().mockRejectedValue(new Error('403'))
     store.apiService.get = vi.fn()
+    store.currentProposal = {
+      ...mockProposal,
+      _id: 'test-proposal-id',
+      conditionalApprovals: [],
+      uacApprovals: [{ location: 'UKT', dataAmount: 9, projectComponentIds: ['component-a'] }],
+    } as any
 
-    await expect(store.setLocationProjectComponents('test-proposal-id', [])).rejects.toThrow('403')
+    await expect(
+      store.setLocationProjectComponents('test-proposal-id', [{ projectComponentId: 'component-b', dataAmount: 1 }]),
+    ).rejects.toThrow('403')
     expect(store.apiService.get).not.toHaveBeenCalled()
+    expect(store.currentProposal?.uacApprovals?.[0].projectComponentIds).toEqual(['component-a'])
   })
 
   it('should keep the numbers per component when it loads a proposal', async () => {

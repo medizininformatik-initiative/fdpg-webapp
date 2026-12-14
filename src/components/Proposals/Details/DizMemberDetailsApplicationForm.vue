@@ -68,7 +68,12 @@ import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IButtonConfig } from '@/types/button-config.interface'
 import { CommentType } from '@/types/comment.interface'
 import type { DizApprovalDecision } from '@/types/diz-approval.types'
-import type { ConditionReviewMode } from '@/types/diz-condition-approval.types'
+import {
+  CONDITION_ANSWER_SENT_KEY,
+  CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionReviewMode,
+  type SettleBeforeAnswer,
+} from '@/types/diz-condition-approval.types'
 import type { IProjectTodo } from '@/types/project-todo.interface'
 import {
   LocationState,
@@ -84,7 +89,7 @@ import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import type { UploadFile } from 'element-plus'
 import axios from 'axios'
 import { BadRequestError } from '@/types/bad-request-error.enum'
-import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, onMounted, provide, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
@@ -147,6 +152,16 @@ const locationStore = useLocationStore()
 
 const locationMapRef: Ref<Record<string, ILocation>> = ref({})
 
+// True once the answer to the UAC conditions was sent; the step then lets the page go without the unsent-answer
+// warning (decision D6)
+const isConditionAnswerSent = ref(false)
+provide(CONDITION_ANSWER_SENT_KEY, isConditionAnswerSent)
+// The step's component auto-save is settled before ✓ or ✗ sends the answer, so the two never run at the same time
+let settleBeforeAnswer: SettleBeforeAnswer | undefined
+provide(CONDITION_ANSWER_SETTLE_KEY, (settle) => {
+  settleBeforeAnswer = settle
+})
+
 const possibleLocations = computed(() =>
   (proposalStore?.currentProposal?.userProject?.addressees?.desiredLocations ?? [])
     .map((locId) => locationMapRef.value?.[locId])
@@ -163,6 +178,7 @@ const rejectConditionCheck = async (declineReason: string) => {
       value: false,
       declineReason,
     })
+    isConditionAnswerSent.value = true
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
@@ -200,18 +216,9 @@ const acceptConditionCheck = async (
       conditionReasoning,
       projectComponentDataAmounts: projectComponentDataAmounts ?? [],
     })
+    isConditionAnswerSent.value = true
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
-  } catch (error) {
-    await showComponentAnswerError(error)
-  }
-}
-
-// componentsOnly: the location changes only its ticks and their numbers. The page stays open with the stored state.
-const saveComponentAnswer = async (projectComponentDataAmounts?: IProjectComponentDataAmount[]) => {
-  try {
-    await proposalStore.setLocationProjectComponents(proposalId.value, projectComponentDataAmounts ?? [])
-    showSuccessMessage(t('general.submitted'))
   } catch (error) {
     await showComponentAnswerError(error)
   }
@@ -220,6 +227,7 @@ const saveComponentAnswer = async (projectComponentDataAmounts?: IProjectCompone
 const setDizApproval = async (decision: DizApprovalDecision) => {
   try {
     await proposalStore.setDizApproval(proposalId.value, decision)
+    isConditionAnswerSent.value = true
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
@@ -379,19 +387,20 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
       (currentProposal.signedContracts ?? []).length > 0 ||
       !!conditionalApproval?.isContractSigned ||
       !!uacVote?.isContractSigned
+    // Once FDPG has accepted the condition or the location has signed, the answer is read-only (decisions D2, D3)
     const getMode = (): ConditionReviewMode => {
       if (!afterLocationCheck) {
-        if (isEditable) {
-          return 'full'
-        }
-        return isConditionFdpgAccepted && !isExcluded ? 'componentsOnly' : 'readonly'
+        return isEditable ? 'full' : 'readonly'
       }
       if (currentProposal.status !== ProposalStatus.Contracting || isExcluded) {
         return 'readonly'
       }
-      return hasSigned || isConditionFdpgAccepted ? 'componentsOnly' : 'full'
+      return hasSigned || isConditionFdpgAccepted ? 'readonly' : 'full'
     }
     const mode = getMode()
+    // A positive answer that FDPG has not declined: its ticks and numbers then save themselves (decision D6)
+    const hasPositiveAnswer =
+      !!uacVote || !!(conditionalApproval && !(conditionalApproval.reviewedAt && !conditionalApproval.isAccepted))
 
     return [
       {
@@ -402,10 +411,7 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
           dataAmount?: number,
           updatedConditionReasoning?: string,
           projectComponentDataAmounts?: IProjectComponentDataAmount[],
-        ) =>
-          mode === 'componentsOnly'
-            ? saveComponentAnswer(projectComponentDataAmounts)
-            : handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentDataAmounts),
+        ) => handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentDataAmounts),
         type: 'condition-check',
         testId: 'todo__button__review__uac__condition',
         condition: (conditionalApproval
@@ -424,6 +430,7 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
         },
         readonly: mode === 'readonly',
         conditionMode: mode,
+        autoSaveComponents: mode === 'full' && hasPositiveAnswer,
         additionalData: { isDraft: !!conditionDraft },
       },
     ]
@@ -447,6 +454,7 @@ const handleConditionDecision = async (
   updatedConditionReasoning?: string,
   projectComponentDataAmounts?: IProjectComponentDataAmount[],
 ) => {
+  await settleBeforeAnswer?.(decision)
   if (decision === true) {
     if (!dataAmount) {
       showErrorMessage(t('general.failedSubmit'))

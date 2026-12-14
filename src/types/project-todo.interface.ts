@@ -15,5 +15,7 @@ export interface IProjectTodo {
   additionalInformation?: IEditAdditionalLocationProposalInformation
   readonly: boolean
   additionalData?: { isDraft: boolean }
-  conditionMode?: 'full' | 'componentsOnly' | 'readonly'
+  conditionMode?: 'full' | 'readonly'
+  // The ticked project components and their numbers save themselves (FDPG-48 follow-up, decision D6)
+  autoSaveComponents?: boolean
 }

@@ -29,6 +29,7 @@ import {
   type SortableFields,
 } from '@/types/proposal.types'
 import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
 import type { DeepPartial } from '@/types/deep-partial.type'
 import type { DirectUpload } from '@/types/upload.types'
 import { transformForm } from '@/utils/form-transform'
@@ -157,13 +158,24 @@ export const useProposalStore = defineStore('Proposal', {
       await this.apiService.setDizConditionApproval(id, decision)
     },
 
-    // The location changes its ticked project components and their numbers; the page then shows the stored state.
+    // The location changes its ticked project components and their numbers. The proposal is not loaded again: that
+    // would replace the answer on screen and drop unsent edits of the condition text or the total (decision D6).
+    // The location's answers in the store are updated in place instead, without triggering the page to rebuild.
     async setLocationProjectComponents(
       id: string,
       projectComponentDataAmounts: IProjectComponentDataAmount[],
     ): Promise<void> {
       await this.apiService.setLocationProjectComponents(id, projectComponentDataAmounts)
-      await this.setCurrentProposal(id)
+      const proposal = this.currentProposal ? toRaw(this.currentProposal) : undefined
+      if (proposal?._id !== id) {
+        return
+      }
+      // A DIZ member receives only its own location's answers
+      const answers = [...(proposal.conditionalApprovals ?? []), ...(proposal.uacApprovals ?? [])]
+      answers.forEach((answer) => {
+        answer.projectComponentIds = projectComponentDataAmounts.map((entry) => entry.projectComponentId)
+        answer.projectComponentDataAmounts = projectComponentDataAmounts.map((entry) => ({ ...entry }))
+      })
     },
 
     async signContract(id: string, decision: ContractDecision): Promise<void> {

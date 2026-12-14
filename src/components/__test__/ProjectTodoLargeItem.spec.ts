@@ -49,10 +49,8 @@ describe('ProjectTodoLargeItem.vue', () => {
   it.each([
     [undefined, false, 'full'],
     ['full', false, 'full'],
-    ['componentsOnly', false, 'componentsOnly'],
     ['readonly', false, 'readonly'],
     ['full', true, 'readonly'],
-    ['componentsOnly', true, 'readonly'],
   ])('hands mode %p (disabled: %p) to the step as %p', (conditionMode, isDisabled, expected) => {
     const todoWrapper = mountConditionTodo(
       { conditionMode: conditionMode as IProjectTodo['conditionMode'] },
@@ -62,18 +60,19 @@ describe('ProjectTodoLargeItem.vue', () => {
     expect(review(todoWrapper).props('mode')).toBe(expected)
   })
 
-  it('hides the approve and decline buttons in componentsOnly', () => {
-    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'componentsOnly' }))).toBe(false)
-    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'full' }))).toBe(true)
+  it.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ])('hands autoSaveComponents %p to the step as %p', (autoSaveComponents, expected) => {
+    const todoWrapper = mountConditionTodo({ autoSaveComponents })
+
+    expect(review(todoWrapper).props('autoSaveComponents')).toBe(expected)
   })
 
-  it('hands the saved components to the todo action', async () => {
-    const action = vi.fn()
-    const todoWrapper = mountConditionTodo({ action, conditionMode: 'componentsOnly' })
-
-    review(todoWrapper).vm.$emit('saveComponents', entries)
-
-    expect(action).toHaveBeenCalledWith(true, 25, 'Condition', entries)
+  it('shows the approve and decline buttons in every mode', () => {
+    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'full', autoSaveComponents: true }))).toBe(true)
+    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'readonly' }))).toBe(true)
   })
 
   it('passes the data amount, the condition and the components with their numbers to the approve action', async () => {

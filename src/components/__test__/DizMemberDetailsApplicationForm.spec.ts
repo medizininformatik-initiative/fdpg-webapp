@@ -14,6 +14,11 @@ import DeclineDialog from '@/components/DeclineDialog.vue'
 import DIZDetailSection from '@/components/DIZDetailSection.vue'
 import type { IProjectTodo } from '@/types/project-todo.interface'
 import { BadRequestError } from '@/types/bad-request-error.enum'
+import {
+  CONDITION_ANSWER_SENT_KEY,
+  CONDITION_ANSWER_SETTLE_KEY,
+  type SettleBeforeAnswer,
+} from '@/types/diz-condition-approval.types'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { flushPromises } from '@vue/test-utils'
 import { useRouter } from 'vue-router'
@@ -331,14 +336,25 @@ describe('DizMemberDetails', () => {
       expect(proposalStore.setCurrentProposal).toHaveBeenCalledWith('proposalId')
     })
 
-    // FDPG-48 follow-up, section 5.3: the mode of the step and the route its Save takes.
+    // Section 5.3 (D2, D3): FDPG's acceptance and the signature make the answer read-only. Section 5.6 (D6): a positive answer saves its components on change.
     describe('mode of the step', () => {
       it.each([
+        [
+          'LOCATION CHECK, first answer (UAC draft only)',
+          {
+            status: ProposalStatus.LocationCheck,
+            locationConditionDraft: [{ location: 'UKL', dataAmount: 30 } as IConditionalApproval],
+          },
+          LocationState.DizConditionCheck,
+          'full',
+          false,
+        ],
         [
           'LOCATION CHECK, answer without condition',
           { status: ProposalStatus.LocationCheck, uacApprovals: [uacVote()] },
           LocationState.UacApproved,
           'full',
+          true,
         ],
         [
           'LOCATION CHECK, condition pending at FDPG',
@@ -348,12 +364,24 @@ describe('DizMemberDetails', () => {
           },
           LocationState.ConditionalApprovalPending,
           'full',
+          true,
+        ],
+        [
+          'LOCATION CHECK, condition declined by FDPG',
+          {
+            status: ProposalStatus.LocationCheck,
+            conditionalApprovals: [acceptedCondition({ isAccepted: false })],
+          },
+          LocationState.ConditionalApprovalDeclined,
+          'full',
+          false,
         ],
         [
           'LOCATION CHECK, condition accepted by FDPG',
           { status: ProposalStatus.LocationCheck, conditionalApprovals: [acceptedCondition()] },
           LocationState.ConditionalApprovalAccepted,
-          'componentsOnly',
+          'readonly',
+          false,
         ],
         [
           'LOCATION CHECK, accepted condition of an excluded location',
@@ -364,12 +392,14 @@ describe('DizMemberDetails', () => {
           },
           LocationState.RequestedButExcluded,
           'readonly',
+          false,
         ],
         [
           'CONTRACTING, not signed, no condition',
           { status: ProposalStatus.Contracting, uacApprovals: [uacVote()] },
           LocationState.UacApproved,
           'full',
+          true,
         ],
         [
           'CONTRACTING, not signed, condition pending at FDPG',
@@ -379,24 +409,39 @@ describe('DizMemberDetails', () => {
           },
           LocationState.ConditionalApprovalPending,
           'full',
+          true,
         ],
         [
           'CONTRACTING, condition accepted by FDPG, not signed',
           { status: ProposalStatus.Contracting, conditionalApprovals: [acceptedCondition()] },
           LocationState.ResearcherAcceptedContract,
-          'componentsOnly',
+          'readonly',
+          false,
         ],
         [
           'CONTRACTING, signed (signedContracts), no condition',
           { status: ProposalStatus.Contracting, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
           LocationState.SignedContract,
-          'componentsOnly',
+          'readonly',
+          false,
         ],
         [
           'CONTRACTING, signed (isContractSigned), no condition',
           { status: ProposalStatus.Contracting, uacApprovals: [uacVote({ isContractSigned: true })] },
           LocationState.SignedContract,
-          'componentsOnly',
+          'readonly',
+          false,
+        ],
+        [
+          'CONTRACTING, condition accepted by FDPG, signed',
+          {
+            status: ProposalStatus.Contracting,
+            conditionalApprovals: [acceptedCondition({ isContractSigned: true })],
+            signedContracts: ['UKL'],
+          },
+          LocationState.SignedContract,
+          'readonly',
+          false,
         ],
         [
           'CONTRACTING, excluded location',
@@ -407,69 +452,136 @@ describe('DizMemberDetails', () => {
           },
           LocationState.RequestedButExcluded,
           'readonly',
+          false,
         ],
         [
           'EXPECT DATA DELIVERY, signed',
           { status: ProposalStatus.ExpectDataDelivery, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
           LocationState.SignedContract,
           'readonly',
+          false,
         ],
         [
           'FINISHED PROJECT, signed',
           { status: ProposalStatus.FinishedProject, conditionalApprovals: [acceptedCondition()] },
           LocationState.SignedContract,
           'readonly',
+          false,
         ],
-      ])('%s: %s', async (_label, answer, locationStatus, expected) => {
+      ])('%s: %s', async (_label, answer, locationStatus, expectedMode, expectedAutoSave) => {
         const todoWrapper = await mountWithAnswer(answer as Partial<IProposal>, locationStatus)
         const todo = getConditionTodo(todoWrapper)
 
-        expect(todo.conditionMode).toBe(expected)
-        expect(todo.readonly).toBe(expected === 'readonly')
+        expect(todo.conditionMode).toBe(expectedMode)
+        expect(todo.readonly).toBe(expectedMode === 'readonly')
+        expect(!!todo.autoSaveComponents).toBe(expectedAutoSave)
       })
 
-      it('componentsOnly: Save calls the store, shows the success message and stays on the page', async () => {
+      it('the step action always takes the full route, also with auto-save', async () => {
         const todoWrapper = await mountWithAnswer(
-          { status: ProposalStatus.Contracting, uacApprovals: [uacVote()], signedContracts: ['UKL'] },
-          LocationState.SignedContract,
+          { status: ProposalStatus.Contracting, uacApprovals: [uacVote()] },
+          LocationState.UacApproved,
         )
 
         await getConditionTodo(todoWrapper).action(true, 30, '', entries)
         await flushPromises()
 
-        expect(proposalStore.setLocationProjectComponents).toHaveBeenCalledWith('proposalId', entries)
-        expect(proposalStore.setDizConditionApproval).not.toHaveBeenCalled()
-        expect(showSuccessMessage).toHaveBeenCalledWith('general.submitted')
-        expect(useRouter().push).not.toHaveBeenCalled()
+        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledTimes(1)
+        expect(proposalStore.setLocationProjectComponents).not.toHaveBeenCalled()
       })
+    })
 
-      it.each([
-        [
-          'the selection error',
-          apiError(400, BadRequestError.ProjectComponentSelectionInvalid),
-          'proposal.projectComponentsChangedMeanwhile',
-          true,
-        ],
-        ['403', apiError(403), 'proposal.componentAnswerNotChangeable', true],
-        ['any other error', new Error('network'), 'general.failedSubmit', false],
-      ])('componentsOnly: maps %s', async (_label, error, message, reloads) => {
-        const todoWrapper = await mountWithAnswer(
-          { status: ProposalStatus.LocationCheck, conditionalApprovals: [acceptedCondition()] },
-          LocationState.ConditionalApprovalAccepted,
-        )
-        proposalStore.setCurrentProposal.mockClear()
-        proposalStore.setLocationProjectComponents.mockRejectedValueOnce(error)
+    // Section 5.6: the step asks before the page is left with an unsent first answer, unless it was just sent.
+    describe('answer sent', () => {
+      const answerSent = (todoWrapper: ReturnType<typeof mountComponent>) =>
+        (todoWrapper.vm.$ as unknown as { provides: Record<symbol, { value: boolean }> }).provides[
+          CONDITION_ANSWER_SENT_KEY as symbol
+        ]
 
-        await getConditionTodo(todoWrapper).action(true, 20, 'Condition', entries)
+      it('is false until the answer is sent, then true', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        expect(answerSent(todoWrapper).value).toBe(false)
+
+        await getConditionTodo(todoWrapper).action(true, 30, '', entries)
         await flushPromises()
 
-        expect(showErrorMessage).toHaveBeenCalledWith(message)
-        expect(showSuccessMessage).not.toHaveBeenCalled()
-        if (reloads) {
-          expect(proposalStore.setCurrentProposal).toHaveBeenCalledWith('proposalId')
-        } else {
-          expect(proposalStore.setCurrentProposal).not.toHaveBeenCalled()
-        }
+        expect(answerSent(todoWrapper).value).toBe(true)
+      })
+
+      it('becomes true with a decline', async () => {
+        const todoWrapper = await mountWithAnswer(
+          { locationConditionDraft: [{ location: 'UKL', dataAmount: 30 } as IConditionalApproval] },
+          LocationState.DizConditionCheck,
+        )
+
+        getConditionTodo(todoWrapper).action(false)
+        todoWrapper.findAllComponents(DeclineDialog)[0].vm.$emit('confirm', 'No capacity')
+        await flushPromises()
+
+        expect(answerSent(todoWrapper).value).toBe(true)
+      })
+
+      it('stays false when sending fails', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        proposalStore.setDizConditionApproval.mockRejectedValueOnce(new Error('network'))
+
+        await getConditionTodo(todoWrapper).action(true, 30, '', entries)
+        await flushPromises()
+
+        expect(answerSent(todoWrapper).value).toBe(false)
+      })
+    })
+
+    // Section 5.6: the step's component auto-save finishes before ✓ or ✗ sends the answer.
+    describe('settling the auto-save before the answer', () => {
+      const registerSettle = (todoWrapper: ReturnType<typeof mountComponent>, settle?: SettleBeforeAnswer) =>
+        (
+          todoWrapper.vm.$ as unknown as {
+            provides: Record<symbol, (settle: SettleBeforeAnswer | undefined) => void>
+          }
+        ).provides[CONDITION_ANSWER_SETTLE_KEY as symbol](settle)
+
+      it('waits for the step before ✓ sends the answer', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        let finishSettle: () => void = () => {}
+        const settle = vi.fn(() => new Promise<void>((resolve) => (finishSettle = resolve)))
+        registerSettle(todoWrapper, settle)
+
+        void getConditionTodo(todoWrapper).action(true, 30, '', entries)
+        await flushPromises()
+        expect(settle).toHaveBeenCalledWith(true)
+        expect(proposalStore.setDizConditionApproval).not.toHaveBeenCalled()
+
+        finishSettle()
+        await flushPromises()
+        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledTimes(1)
+      })
+
+      it('waits for the step before ✗ opens the decline dialog', async () => {
+        const todoWrapper = await mountWithAnswer(
+          { locationConditionDraft: [{ location: 'UKL', dataAmount: 30 } as IConditionalApproval] },
+          LocationState.DizConditionCheck,
+        )
+        const settle = vi.fn(() => Promise.resolve())
+        registerSettle(todoWrapper, settle)
+
+        await getConditionTodo(todoWrapper).action(false)
+
+        expect(settle).toHaveBeenCalledWith(false)
+        expect(todoWrapper.findAllComponents(DeclineDialog)[0].props('modelValue')).toBe(true)
+      })
+
+      it('sends the answer without waiting once the step has removed itself', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        const settle = vi.fn(() => Promise.resolve())
+        registerSettle(todoWrapper, settle)
+        registerSettle(todoWrapper, undefined)
+
+        await getConditionTodo(todoWrapper).action(true, 30, '', entries)
+        await flushPromises()
+
+        expect(settle).not.toHaveBeenCalled()
+        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledTimes(1)
       })
     })
   })
