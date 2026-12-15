@@ -1,8 +1,10 @@
 <template>
   <!--
-    Page 3's Method A part: the guidance the data source wrote, the released template to download, and the
-    marked file the researcher uploads again. The marked file's own checks live elsewhere; this part stores the
-    file and the template version, nothing more.
+    Page 3's Method A part: the guidance the data source wrote, the released template to download, the marked
+    file the researcher uploads again, and what FDPG read in it.
+
+    A refused file is reported here, beside the upload, and never as a message that disappears: it names the
+    file, says that nothing was stored, and carries the code a support request can be traced by.
   -->
   <section
     v-loading="isLoading"
@@ -52,6 +54,24 @@
       />
 
       <div class="upload">
+        <el-alert
+          v-if="refusal"
+          type="error"
+          :closable="false"
+          show-icon
+          class="refusal"
+          data-testid="variable-refused"
+          :title="`${t(refusal.titleKey)}: ${refusal.fileName}`"
+        >
+          {{ t(refusal.messageKey, { version: templateVersion }) }}
+          {{ t('proposal.variables_notStored') }}
+          <span class="mono" data-testid="variable-refused-code">{{ refusal.reference }}</span>
+        </el-alert>
+
+        <p v-if="isUploading" class="checking" role="status" data-testid="variable-checking">
+          {{ t('proposal.variables_checking') }}
+        </p>
+
         <div v-if="selection.file" class="file" data-testid="variable-file">
           <div>
             <span class="mono">{{ selection.file.fileName }}</span> · {{ fileSize(selection.file.fileSize) }}
@@ -73,7 +93,29 @@
             </el-button>
           </div>
         </div>
-        <p v-else class="muted" data-testid="variable-no-file">{{ t('proposal.variables_noFile') }}</p>
+        <ul v-if="selection.file" class="checks" data-testid="variable-checks" :aria-label="t('proposal.variables_checks')">
+          <li>{{ t('proposal.variables_checkType') }}</li>
+          <li>{{ t('proposal.variables_checkSize', { size: fileSize(selection.file.fileSize) }) }}</li>
+          <li>{{ t('proposal.variables_checkScan') }}</li>
+          <li>{{ t('proposal.variables_checkVersion', { version: selection.file.templateVersion }) }}</li>
+        </ul>
+
+        <div v-if="markedCount !== undefined" class="marked" data-testid="variable-marked">
+          <strong>{{ t('proposal.variables_marked', { count: markedCount }) }}</strong>
+          <ul class="marked__rows">
+            <li v-for="(row, index) in markedRows" :key="`${row.item}-${index}`">
+              <span class="mono">{{ row.item }}</span>
+              {{ row.description }}
+            </li>
+          </ul>
+          <p v-if="markedRows.length < markedCount" class="muted small" data-testid="variable-marked-capped">
+            {{ t('proposal.variables_markedCapped', { shown: markedRows.length, count: markedCount }) }}
+          </p>
+        </div>
+
+        <p v-if="!selection.file" class="muted" data-testid="variable-no-file">
+          {{ t('proposal.variables_noFile') }}
+        </p>
 
         <el-upload
           v-if="!disabled"
@@ -107,7 +149,12 @@ import { VariableSelectionService } from '@/services/config-template/variable-se
 import type { IVariableSelection } from '@/types/config-template.types'
 import { getLocaleDateTimeString } from '@/utils/date.util'
 import { downloadBlob } from '@/utils/download-blob.util'
-import { getUploadErrorCode, resolveUploadErrorMessageKey } from '@/utils/upload-error.util'
+import {
+  getUploadErrorCode,
+  getUploadErrorMessageKey,
+  getVariableFileRefusalTitleKey,
+  resolveUploadErrorMessageKey,
+} from '@/utils/upload-error.util'
 import { localizedText } from '@/utils/localized-text.util'
 import axios from 'axios'
 import { ElMessageBox, type UploadFile } from 'element-plus'
@@ -127,19 +174,65 @@ const { t, te, locale } = useI18n()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 const service = new VariableSelectionService()
 
+/** What page 3 says about a file it turned away, next to the upload field. */
+interface IRefusal {
+  fileName: string
+  titleKey: string
+  messageKey: string
+  /** The code a support request can be traced by: the API's own, or the HTTP status when it sent none. */
+  reference: string
+}
+
 const selection = ref<IVariableSelection | undefined>(undefined)
+const refusal = ref<IRefusal | undefined>(undefined)
 const isUploading = ref(false)
 const isLoading = ref(false)
 const loadFailed = ref(false)
 
 const guidanceText = computed(() => localizedText(selection.value?.template?.guidance?.text, locale.value))
 
+/** Absent while the template is in the data source's own layout, or while FDPG could not read the file. */
+const markedCount = computed(() => selection.value?.file?.markedCount)
+const markedRows = computed(() => selection.value?.file?.markedRows ?? [])
+const templateVersion = computed(() => selection.value?.template?.version ?? selection.value?.file?.templateVersion)
+
 const fileSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 const statusOf = (error: unknown) => (axios.isAxiosError(error) ? error.response?.status : undefined)
-/** A refusal the malware scan decided: its own message, not "wrong kind of file". */
-const scanRefusal = (error: unknown) =>
-  resolveUploadErrorMessageKey(getUploadErrorCode(error), (key) => te(key))
+
+/** The message for a refusal the API sent no code for, or whose code has no wording of its own. */
+const byStatus = (status: number | undefined): string => {
+  if (status === 413) {
+    return 'proposal.variables_tooLarge'
+  }
+  if (status === 503) {
+    return 'proposal.variables_scannerDown'
+  }
+  return status === 400 || status === 422 ? 'proposal.variables_uploadRefused' : 'proposal.variables_uploadFailed'
+}
+
+/**
+ * Turns a refused upload into one message beside the field.
+ *
+ * A check of this ticket's own has a title that names the problem; everything else keeps the wording it
+ * already had, under the general title, so no refusal reads as "upload failed".
+ */
+const refuse = (fileName: string, error: unknown) => {
+  const code = getUploadErrorCode(error)
+  const ownTitle = getVariableFileRefusalTitleKey(code)
+  if (ownTitle && code) {
+    refusal.value = { fileName, titleKey: ownTitle, messageKey: getUploadErrorMessageKey(code)!, reference: code }
+    return
+  }
+  const status = statusOf(error)
+  const scanned = resolveUploadErrorMessageKey(code, (key) => te(key))
+  refusal.value = {
+    fileName,
+    titleKey: status === 413 ? 'proposal.variables_refusedSizeTitle' : 'proposal.variables_refusedTitle',
+    messageKey: scanned ?? byStatus(status),
+    reference: code ?? String(status ?? ''),
+  }
+}
 
 
 /** A part that could not be read says so: "no template released yet" would be a statement about the data
@@ -188,26 +281,13 @@ const onFileChosen = async (uploadFile: UploadFile) => {
   if (!uploadFile.raw || !props.proposalId) {
     return
   }
+  refusal.value = undefined
   isUploading.value = true
   try {
     selection.value = await service.upload(props.proposalId, props.dataSourceKey, uploadFile.raw)
     showSuccessMessage(t('proposal.variables_uploadSaved'))
   } catch (error) {
-    const scanned = scanRefusal(error)
-    if (scanned) {
-      showErrorMessage(t(scanned))
-      return
-    }
-    const status = statusOf(error)
-    if (status === 400 || status === 422) {
-      showErrorMessage(t('proposal.variables_uploadRefused'))
-    } else if (status === 413) {
-      showErrorMessage(t('proposal.variables_tooLarge'))
-    } else if (status === 503) {
-      showErrorMessage(t('proposal.variables_scannerDown'))
-    } else {
-      showErrorMessage(t('proposal.variables_uploadFailed'))
-    }
+    refuse(uploadFile.name || uploadFile.raw.name, error)
   } finally {
     isUploading.value = false
   }
@@ -229,6 +309,7 @@ const remove = async () => {
   }
   try {
     selection.value = await service.remove(props.proposalId, props.dataSourceKey)
+    refusal.value = undefined
     showSuccessMessage(t('proposal.variables_removed'))
   } catch {
     showErrorMessage(t('proposal.variables_removeFailed'))
@@ -284,6 +365,35 @@ onMounted(load)
 
   .upload {
     margin-top: 8px;
+  }
+
+  .refusal {
+    margin-bottom: 12px;
+  }
+
+  .checking {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+  }
+
+  .checks {
+    margin: 8px 0;
+    padding-left: 20px;
+
+    li {
+      margin: 2px 0;
+    }
+  }
+
+  .marked {
+    margin-top: 16px;
+
+    &__rows {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
   }
 }
 </style>

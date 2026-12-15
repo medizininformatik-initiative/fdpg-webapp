@@ -4,6 +4,7 @@ import { AxiosError } from 'axios'
 import {
   getUploadErrorCode,
   getUploadErrorMessageKey,
+  getVariableFileRefusalTitleKey,
   resolveUploadErrorMessageKey,
   shouldDiscardFile,
   UPLOAD_ERROR_FALLBACK_MESSAGE_KEY,
@@ -110,6 +111,25 @@ describe('shouldDiscardFile', () => {
     'keeps the file for %s, so a retry is still possible',
     (code) => {
       expect(shouldDiscardFile(code)).toBe(false)
+    },
+  )
+})
+
+describe('getVariableFileRefusalTitleKey', () => {
+  it.each([
+    [BadRequestError.VariableFileHasMacros, 'proposal.variables_refusedMacrosTitle'],
+    [BadRequestError.VariableFileColumnsDoNotMatch, 'proposal.variables_refusedColumnsTitle'],
+    [BadRequestError.VariableFileNothingMarked, 'proposal.variables_refusedNothingTitle'],
+  ])('gives %s a title of its own', (code, titleKey) => {
+    expect(getVariableFileRefusalTitleKey(code)).toBe(titleKey)
+    expect(getUploadErrorMessageKey(code)).toBeDefined()
+  })
+
+  // The checks of page 3 are the only refusals with a wording of their own; the rest keep the general one.
+  it.each([BadRequestError.UploadMimetypeNotSupported, UploadError.VirusDetected, undefined])(
+    'has no title of its own for %s',
+    (code) => {
+      expect(getVariableFileRefusalTitleKey(code)).toBeUndefined()
     },
   )
 })

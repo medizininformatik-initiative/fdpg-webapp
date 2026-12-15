@@ -17,7 +17,23 @@ export const UPLOAD_ERROR_MESSAGE_KEYS: Record<string, string> = {
   [UploadError.VirusScannerUnavailable]: 'general.uploadScannerUnavailable',
   [UploadError.FileTooLarge]: 'general.uploadFileTooLarge',
   [UploadError.InternalUploadError]: 'general.uploadInternalError',
+  [BadRequestError.VariableFileHasMacros]: 'proposal.variables_refusedMacros',
+  [BadRequestError.VariableFileColumnsDoNotMatch]: 'proposal.variables_refusedColumns',
+  [BadRequestError.VariableFileNothingMarked]: 'proposal.variables_refusedNothing',
 }
+
+/**
+ * The refusals page 3's Method A upload has a wording of its own for. Each names the problem and what to do,
+ * so a reader never has to guess which of the checks turned their file away.
+ */
+export const VARIABLE_FILE_REFUSAL_TITLE_KEYS: Record<string, string> = {
+  [BadRequestError.VariableFileHasMacros]: 'proposal.variables_refusedMacrosTitle',
+  [BadRequestError.VariableFileColumnsDoNotMatch]: 'proposal.variables_refusedColumnsTitle',
+  [BadRequestError.VariableFileNothingMarked]: 'proposal.variables_refusedNothingTitle',
+}
+
+export const getVariableFileRefusalTitleKey = (code: string | undefined): string | undefined =>
+  code ? VARIABLE_FILE_REFUSAL_TITLE_KEYS[code] : undefined
 
 export const UPLOAD_ERROR_FALLBACK_MESSAGE_KEY = 'general.genericError'
 

@@ -1,10 +1,11 @@
+import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import ElementPlus, { ElMessageBox } from 'element-plus'
 import { AxiosError, AxiosHeaders } from 'axios'
 import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
-import type { IVariableSelection } from '@/types/config-template.types'
+import type { IVariableFile, IVariableSelection } from '@/types/config-template.types'
 
 const get = vi.fn()
 const downloadTemplate = vi.fn()
@@ -44,28 +45,32 @@ const released = (overrides: Partial<IVariableSelection> = {}): IVariableSelecti
     fileSize: 20_480,
     mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     fdpgFormat: true,
+    columns: ['Item', 'Description', 'Needed (x)'],
     releasedAt: '2026-12-15T08:00:00Z',
   },
   outdated: false,
   ...overrides,
 })
 
-const marked = () => ({
+const marked = (overrides: Partial<IVariableFile> = {}): IVariableFile => ({
   fileName: 'marked.xlsx',
   fileSize: 21_000,
   mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   templateVersion: 2,
   uploadedAt: '2026-12-15T09:00:00Z',
+  ...overrides,
 })
 
-const httpError = (status: number) =>
+const httpError = (status: number, code?: string) =>
   new AxiosError('Request failed', String(status), undefined, undefined, {
     status,
     statusText: '',
-    data: {},
+    data: code ? { errors: [{ code }] } : {},
     headers: {},
     config: { headers: new AxiosHeaders() },
   })
+
+const refusalText = () => screen.getByTestId('variable-refused').textContent ?? ''
 
 const renderPart = async (props: Record<string, unknown> = {}) => {
   const result = render(VariableSelectionPart, {
@@ -79,7 +84,7 @@ const renderPart = async (props: Record<string, unknown> = {}) => {
 const chooseFile = async (container: Element) => {
   const input = container.querySelector('input[type="file"]') as HTMLInputElement
   const chosen = new File(['x'], 'marked.xlsx')
-  Object.defineProperty(input, 'files', { value: [chosen] })
+  Object.defineProperty(input, 'files', { value: [chosen], configurable: true })
   await fireEvent.change(input)
   await flushPromises()
   return chosen
@@ -139,16 +144,117 @@ describe('VariableSelectionPart.vue', () => {
     expect(screen.getByTestId('variable-file').textContent).toContain('"version":2')
   })
 
+  it('says what FDPG checked once a file is stored', async () => {
+    get.mockResolvedValue(released({ file: marked() }))
+    await renderPart()
+
+    const checks = screen.getByTestId('variable-checks').textContent ?? ''
+    expect(checks).toContain('proposal.variables_checkType')
+    expect(checks).toContain('proposal.variables_checkSize')
+    expect(checks).toContain('proposal.variables_checkScan')
+    expect(checks).toContain('proposal.variables_checkVersion {"version":2}')
+  })
+
+  it('lists what the file marks when FDPG counted it', async () => {
+    get.mockResolvedValue(
+      released({
+        file: marked({
+          markedCount: 2,
+          markedRows: [
+            { item: 'Age', description: 'Years at the time of the visit' },
+            { item: 'Diagnosis', description: 'ICD-10 code' },
+          ],
+        }),
+      }),
+    )
+    await renderPart()
+
+    const block = screen.getByTestId('variable-marked').textContent ?? ''
+    expect(block).toContain('proposal.variables_marked {"count":2}')
+    expect(block).toContain('Years at the time of the visit')
+    expect(block).toContain('Diagnosis')
+    expect(screen.queryByTestId('variable-marked-capped')).not.toBeInTheDocument()
+  })
+
+  // A file in the data source's own layout is kept as it is, so there is no count to show.
+  it('shows no marked block for a file FDPG did not count', async () => {
+    get.mockResolvedValue(released({ file: marked() }))
+    await renderPart()
+    expect(screen.queryByTestId('variable-marked')).not.toBeInTheDocument()
+  })
+
+  it('says so when it shows fewer rows than the file marks', async () => {
+    get.mockResolvedValue(
+      released({ file: marked({ markedCount: 2_400, markedRows: [{ item: 'Age', description: 'Years' }] }) }),
+    )
+    await renderPart()
+
+    expect(screen.getByTestId('variable-marked-capped').textContent).toContain('{"shown":1,"count":2400}')
+  })
+
   it.each([
-    [400, 'proposal.variables_uploadRefused'],
-    [413, 'proposal.variables_tooLarge'],
-    [503, 'proposal.variables_scannerDown'],
-    [500, 'proposal.variables_uploadFailed'],
-  ])('explains a refused upload (%i)', async (status, message) => {
-    upload.mockRejectedValue(httpError(status))
+    ['400-022', 'proposal.variables_refusedMacrosTitle', 'proposal.variables_refusedMacros'],
+    ['400-023', 'proposal.variables_refusedColumnsTitle', 'proposal.variables_refusedColumns'],
+    ['400-024', 'proposal.variables_refusedNothingTitle', 'proposal.variables_refusedNothing'],
+  ])('names the problem beside the upload field (%s)', async (code, title, message) => {
+    upload.mockRejectedValue(httpError(400, code))
+    const { container } = await renderPart()
+
+    await chooseFile(container)
+
+    expect(refusalText()).toContain(title)
+    expect(refusalText()).toContain('marked.xlsx')
+    expect(refusalText()).toContain(message)
+    expect(refusalText()).toContain('proposal.variables_notStored')
+    expect(screen.getByTestId('variable-refused-code').textContent).toBe(code)
+    expect(showErrorMessage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [400, undefined, 'proposal.variables_refusedTitle', 'proposal.variables_uploadRefused', '400'],
+    [413, undefined, 'proposal.variables_refusedSizeTitle', 'proposal.variables_tooLarge', '413'],
+    [503, undefined, 'proposal.variables_refusedTitle', 'proposal.variables_scannerDown', '503'],
+    [500, undefined, 'proposal.variables_refusedTitle', 'proposal.variables_uploadFailed', '500'],
+    [422, '422-001', 'proposal.variables_refusedTitle', 'general.uploadVirusDetected', '422-001'],
+  ])('explains every other refusal in the same place (%i)', async (status, code, title, message, reference) => {
+    upload.mockRejectedValue(httpError(status, code))
+    const { container } = await renderPart()
+
+    await chooseFile(container)
+
+    expect(refusalText()).toContain(title)
+    expect(refusalText()).toContain(message)
+    expect(screen.getByTestId('variable-refused-code').textContent).toBe(reference)
+  })
+
+  it('takes the message away again when the next file is accepted', async () => {
+    upload.mockRejectedValueOnce(httpError(400, '400-024'))
     const { container } = await renderPart()
     await chooseFile(container)
-    expect(showErrorMessage).toHaveBeenCalledWith(message)
+    expect(screen.getByTestId('variable-refused')).toBeInTheDocument()
+
+    upload.mockResolvedValue(released({ file: marked({ markedCount: 1, markedRows: [] }) }))
+    await chooseFile(container)
+
+    expect(screen.queryByTestId('variable-refused')).not.toBeInTheDocument()
+  })
+
+  it('says that the file is being checked while the upload runs', async () => {
+    let finish: (value: IVariableSelection) => void = () => undefined
+    upload.mockReturnValue(new Promise<IVariableSelection>((resolve) => (finish = resolve)))
+    const { container } = await renderPart()
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'marked.xlsx')], configurable: true })
+    await fireEvent.change(input)
+    await nextTick()
+
+    expect(screen.getByTestId('variable-checking')).toBeInTheDocument()
+
+    finish(released({ file: marked() }))
+    await flushPromises()
+
+    expect(screen.queryByTestId('variable-checking')).not.toBeInTheDocument()
   })
 
   it('warns about a file from an older template version instead of refusing it', async () => {

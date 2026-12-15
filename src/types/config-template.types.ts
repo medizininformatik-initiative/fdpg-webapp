@@ -51,8 +51,15 @@ export interface IOfferedTemplate {
   fileSize: number
   mimetype: string
   fdpgFormat: boolean
+  columns: string[]
   releasedAt: string
   guidance?: IVariableGuidance
+}
+
+/** One row the researcher marked, as their file spelled it. */
+export interface IMarkedRow {
+  item: string
+  description: string
 }
 
 /** The marked template an application holds. */
@@ -63,6 +70,10 @@ export interface IVariableFile {
   /** The template version the file was made from. */
   templateVersion: number
   uploadedAt: string
+  /** How many rows the file marks. Absent unless the template is in FDPG's format and the file was read. */
+  markedCount?: number
+  /** The marked rows, capped by the API; fewer than `markedCount` when the file marks very many. */
+  markedRows?: IMarkedRow[]
 }
 
 /** Page 3's Method A part: what to download, what was uploaded, and whether it is still current. */
