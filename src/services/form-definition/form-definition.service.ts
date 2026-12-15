@@ -11,6 +11,12 @@ export class FormDefinitionService {
     return response.data
   }
 
+  /** One released version of the data source's form: the one an application holds (FDPG-7). 404 if unknown. */
+  async getVersion(key: string, version: number): Promise<IFormDefinition> {
+    const response = await this.apiClient.get(`${this.basePath}/${encodeURIComponent(key)}/versions/${version}`)
+    return response.data
+  }
+
   /** The data source's draft; the API answers 404 while there is none. */
   async getDraft(key: string): Promise<IFormDefinition> {
     const response = await this.apiClient.get(`${this.basePath}/${encodeURIComponent(key)}/draft`)
