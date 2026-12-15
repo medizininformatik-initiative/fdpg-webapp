@@ -1,8 +1,7 @@
 <template>
   <!--
     Minimal release: Admin reviews one request and releases it or sends it back with a reason.
-    The "Changes" tab (delivery B) and the schema download (FDPG-22) are not here,
-    and "Preview as researcher" waits for FDPG-17's renderer.
+    The "Changes" tab (delivery B) and the schema download (FDPG-22) are not here.
   -->
   <div v-loading="isLoading" class="admin-release-detail" data-testid="admin-release-detail">
     <el-breadcrumb separator="/" class="crumbs">
@@ -81,11 +80,10 @@
         data-testid="release-target-missing"
       />
 
-      <!-- Form version: the field list, and the slot FDPG-17's preview takes. -->
+      <!-- Form version: the field list, and the pages as researchers will see them (FDPG-17). -->
       <template v-if="request.kind === ConfigReleaseKind.FormVersion">
-        <section class="block" data-testid="release-field-list">
-          <h3 class="block__title">{{ t('admin.releases_fieldList') }}</h3>
-          <template v-if="request.formVersion">
+        <el-tabs v-if="request.formVersion" v-model="formTab" class="block">
+          <el-tab-pane name="fields" :label="t('admin.releases_fieldList')" data-testid="release-field-list">
             <p class="muted small">{{ t('admin.releases_fieldListLead', { version: targetVersionText }) }}</p>
             <table class="plain">
               <thead>
@@ -131,14 +129,15 @@
                 </tr>
               </tbody>
             </table>
-          </template>
-          <!-- No document, no field list: the empty one would read as a version that asks nothing. -->
-          <p v-else class="muted">{{ t('admin.releases_targetReplaced') }}</p>
-        </section>
-
-        <section v-if="request.formVersion" class="block" data-testid="release-preview-slot">
-          <h3 class="block__title">{{ t('admin.releases_previewSlot') }}</h3>
-          <el-alert type="info" :closable="false" show-icon :title="t('admin.releases_previewNotBuilt')" />
+          </el-tab-pane>
+          <el-tab-pane name="preview" :label="t('admin.releases_previewSlot')" data-testid="release-preview">
+            <ConfiguredFormPreview :form="request.formVersion" :catalogue="basicFields" />
+          </el-tab-pane>
+        </el-tabs>
+        <!-- No document, no field list: the empty one would read as a version that asks nothing. -->
+        <section v-else class="block" data-testid="release-field-list">
+          <h3 class="block__title">{{ t('admin.releases_fieldList') }}</h3>
+          <p class="muted">{{ t('admin.releases_targetReplaced') }}</p>
         </section>
       </template>
 
@@ -277,6 +276,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPreview.vue'
 import useNotifications from '@/composables/use-notifications'
 import { ConfigReleaseService } from '@/services/config-release/config-release.service'
 import { ConfigTemplateService } from '@/services/config-template/config-template.service'
@@ -331,6 +331,7 @@ const shortName = ref<string | undefined>(undefined)
 const isLoading = ref(false)
 const isDeciding = ref(false)
 const reviewed = ref(false)
+const formTab = ref<'fields' | 'preview'>('fields')
 const sendBack = reactive({ open: false, reason: '' })
 
 const sourceName = computed(() => shortName.value ?? request.value?.dataSourceKey ?? '')

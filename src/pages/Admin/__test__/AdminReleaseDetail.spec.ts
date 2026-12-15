@@ -197,10 +197,33 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('release-not-asked')).toHaveTextContent('admin.releases_notAsked')
   })
 
-  it('leaves a marked slot where the researcher preview will go, instead of inventing one', async () => {
+  it('opens on the field list and previews the version under review in a tab of its own', async () => {
     await renderPage()
 
-    expect(screen.getByTestId('release-preview-slot')).toHaveTextContent('admin.releases_previewNotBuilt')
+    expect(screen.getByTestId('release-field-list')).toBeVisible()
+    expect(screen.getByTestId('release-preview')).not.toBeVisible()
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'admin.releases_previewSlot' }))
+
+    const preview = screen.getByTestId('release-preview')
+    expect(preview).toBeVisible()
+    expect(screen.getByTestId('release-field-list')).not.toBeVisible()
+
+    await fireEvent.click(preview.querySelector('input[type="radio"][value="6"]') as HTMLInputElement)
+
+    expect(preview).toHaveTextContent('Which ward?')
+    expect(screen.getByTestId('configured-form-preview-basic-keywords')).toHaveTextContent(
+      'proposal.configuredForm_notAsked',
+    )
+  })
+
+  it('keeps the review tick while Admin moves between the tabs', async () => {
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('release-reviewed').querySelector('input') as HTMLInputElement)
+    await fireEvent.click(screen.getByRole('tab', { name: 'admin.releases_previewSlot' }))
+
+    expect(screen.getByTestId('release-release')).not.toBeDisabled()
   })
 
   it('gates "Release" behind the review tick', async () => {
@@ -285,7 +308,7 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('release-target-missing')).toHaveTextContent('admin.releases_targetReplaced')
     expect(screen.getByTestId('release-field-list')).toHaveTextContent('admin.releases_targetReplaced')
     expect(screen.getByTestId('release-field-list')).not.toHaveTextContent('admin.releases_noFields')
-    expect(screen.queryByTestId('release-preview-slot')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('release-preview')).not.toBeInTheDocument()
   })
 
   it('refuses to release a form version whose document is gone, and still offers the send-back', async () => {
