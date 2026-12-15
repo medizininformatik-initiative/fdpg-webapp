@@ -98,6 +98,14 @@
 
           <MiiVariableSelection v-if="isMIISelected && !isRegisteringForm" />
 
+          <!-- FDPG-32: the Method B part of page 3; moves into the configured-variables slot once it exists. -->
+          <WaveVariableSelection
+            v-if="isConfiguredApplication"
+            v-model:selections="proposalForm.configuredDataSources![0].waveSelections"
+            :data-source-key="proposalForm.configuredDataSources![0].key"
+            :review-mode="isReviewMode || !isProposalEditable()"
+          />
+
           <TaskViewer :object-id="proposalForm.userProject?.variableSelection?._id" />
 
           <ProjectAddresses
@@ -474,6 +482,9 @@ import { debounce } from 'lodash-es'
 
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
 import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
+import WaveVariableSelection from '@/components/data-dictionary/WaveVariableSelection.vue'
+import type { IWaveSelection } from '@/types/data-dictionary.types'
+import { missingWaveSelection, waveAnchorId, wavesWithoutVariables } from '@/utils/wave-selection-check.util'
 import GuidePage from '@/components/guide/GuidePage.vue'
 import FinalCheckPage from '@/components/guide/FinalCheckPage.vue'
 import { GuideService } from '@/services/guide/guide.service'
@@ -941,7 +952,20 @@ const translateValidationError = ({ constraint, property }: IValidationErrorInfo
 }
 
 // Handles both backend field validation errors (400 with { errors }) and generic failures
+/**
+ * FDPG-32: the API refuses a wave file that is no longer the current release, for example when Admin released a new
+ * version after page 3 was opened. Only a reload shows the new release.
+ */
+const isWaveFileReplaced = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.data?.code === 'WAVE_FILE_NOT_RELEASED'
+/** Autosave says it once, not on every attempt, until a save goes through again. */
+const hasToldWaveFileReplaced = ref(false)
+
 const handleSaveError = (error: unknown) => {
+  if (isWaveFileReplaced(error)) {
+    showErrorMessage(t('proposal.variableSelection_fileReplaced'))
+    return
+  }
   const validationErrors = axios.isAxiosError(error) ? error.response?.data?.errors : undefined
   if (Array.isArray(validationErrors) && validationErrors.length > 0) {
     showErrorMessage(validationErrors.map(translateValidationError))
@@ -1007,13 +1031,32 @@ const buildFinalCheckParts = (): IFinalCheckPart[] => {
   }
   return [
     { key: 'shared', label: t('proposal.finalCheck_sharedPart'), missing },
-    // Stand-in until the configured form's own check exists (FDPG-7): a data source's part lists nothing missing.
+    // Stand-in until the configured form's own check exists (FDPG-7): a data source's part lists only the variables
+    // of a Method B data dictionary (FDPG-32), which the server also checks at hand-in.
     ...(proposalForm.value?.configuredDataSources ?? []).map((part) => ({
       key: part.key,
       label: dataSourceName(part.key),
-      missing: [],
+      missing:
+        isProposalEditable() &&
+        missingWaveSelection(part, offeredDataSourcesStore.configuredByKey[part.key]?.variableMethod)
+          ? missingVariablesOf(part)
+          : [],
     })),
   ]
+}
+
+/**
+ * Page 9's lines for the variables of a Method B data source (FDPG-32): one for no wave chosen, else one per chosen
+ * wave without a variable, named by its wave. Each link scrolls to that wave's list on page 3.
+ */
+const missingVariablesOf = (part: { key: string; waveSelections?: IWaveSelection[] }): IFinalCheckMissingAnswer[] => {
+  const waves = part.waveSelections?.length ? wavesWithoutVariables(part) : [undefined]
+  return waves.map((wave) => ({
+    step: CreatPrposalSteps.Variables,
+    prop: `waveSelections.${part.key}`,
+    anchorId: waveAnchorId(wave),
+    label: wave ? t('proposal.variableSelection_missingInWave', { wave }) : t('proposal.variableSelection_missing'),
+  }))
 }
 
 /** The data source's name, as on page 1 (decision 9); its short name or key while the record is not loaded. */
@@ -1040,7 +1083,13 @@ const refreshFinalCheck = async () => {
 const goToAnswer = (answer: IFinalCheckMissingAnswer) => {
   layoutStore.setActiveStep(answer.step as CreatPrposalSteps)
   // After the page's own scroll to the top (layout store, 100 ms).
-  setTimeout(() => formRef.value?.scrollToField(answer.prop), 200)
+  setTimeout(() => {
+    if (answer.anchorId) {
+      document.getElementById(answer.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      formRef.value?.scrollToField(answer.prop)
+    }
+  }, 200)
 }
 
 const finalCheckBlockers = computed(() =>
@@ -1417,8 +1466,13 @@ const autoSaveDraft = async () => {
       await createNewProposal()
     }
     hasFormChanged.value = false
+    hasToldWaveFileReplaced.value = false
   } catch (error: unknown) {
-    // Silently fail for auto-save to avoid disrupting user experience
+    // Silently fail for auto-save to avoid disrupting user experience, except when only a reload helps (FDPG-32).
+    if (isWaveFileReplaced(error) && !hasToldWaveFileReplaced.value) {
+      hasToldWaveFileReplaced.value = true
+      handleSaveError(error)
+    }
   } finally {
     isAutoSaving.value = false
   }

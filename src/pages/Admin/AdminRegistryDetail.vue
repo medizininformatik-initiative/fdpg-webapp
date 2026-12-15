@@ -55,6 +55,19 @@
               <el-input v-model="settings.descriptionDe" type="textarea" :rows="4" />
             </el-form-item>
           </div>
+          <!-- FDPG-31: the questionnaire warning of page 3 leaves out the variables that list this questionnaire. -->
+          <el-form-item
+            v-if="dataSource.variableMethod === VariableMethod.B"
+            :label="t('admin.registryDetail_questionnaireAnsweredByAll')"
+          >
+            <el-input
+              v-model="settings.questionnaireAnsweredByAll"
+              maxlength="50"
+              class="narrow"
+              data-testid="detail-questionnaire-answered-by-all"
+            />
+            <div class="hint">{{ t('admin.registryDetail_questionnaireAnsweredByAllHint') }}</div>
+          </el-form-item>
           <div class="actions">
             <el-button
               type="primary"
@@ -179,6 +192,7 @@ import {
   type IDataSourceConfig,
   type IDataSourceKeyAccount,
   ReadinessItem,
+  VariableMethod,
 } from '@/types/data-source-config.types'
 import type { IDataSource } from '@/types/data-source.types'
 import { RouteName } from '@/types/route-name.enum'
@@ -213,7 +227,14 @@ const dataHolders = ref<IDataHolder[]>([])
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isSwitching = ref(false)
-const settings = reactive({ shortName: '', nameEn: '', nameDe: '', descriptionEn: '', descriptionDe: '' })
+const settings = reactive({
+  shortName: '',
+  nameEn: '',
+  nameDe: '',
+  descriptionEn: '',
+  descriptionDe: '',
+  questionnaireAnsweredByAll: '',
+})
 
 const isKeyChangeOpen = ref(false)
 const newKey = ref('')
@@ -261,6 +282,7 @@ const show = (loaded: IDataSourceConfig) => {
     nameDe: loaded.name?.de ?? '',
     descriptionEn: loaded.description?.en ?? '',
     descriptionDe: loaded.description?.de ?? '',
+    questionnaireAnsweredByAll: loaded.questionnaireAnsweredByAll ?? '',
   })
 }
 
@@ -296,6 +318,9 @@ const saveSettings = async () => {
         shortName: settings.shortName.trim(),
         name: { en: settings.nameEn.trim() || undefined, de: settings.nameDe.trim() || undefined },
         description: { en: settings.descriptionEn.trim() || undefined, de: settings.descriptionDe.trim() || undefined },
+        ...(dataSource.value.variableMethod === VariableMethod.B
+          ? { questionnaireAnsweredByAll: settings.questionnaireAnsweredByAll.trim() }
+          : {}),
       }),
     )
     showSuccessMessage(t('admin.registryDetail_saved'))

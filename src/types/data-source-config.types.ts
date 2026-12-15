@@ -34,6 +34,8 @@ export interface IDataSourceConfig extends IDataSourceConfigKey {
   variableMethod?: VariableMethod
   firstDataHolderId?: string
   dataHolderIds?: string[]
+  /** Method B only (FDPG-31): the questionnaire every participant answered; the questionnaire warning leaves it out. */
+  questionnaireAnsweredByAll?: string
   status?: DataSourceConfigStatus
   createdAt?: string
   /** Admin only: when the Hub record the data source was made from left the Health Study Hub. */
@@ -45,6 +47,8 @@ export interface IDataSourceConfigUpdate {
   shortName?: string
   name?: ILocalizedText
   description?: ILocalizedText
+  /** Method B only (FDPG-31); an empty text removes it. */
+  questionnaireAnsweredByAll?: string
 }
 
 /** A Keycloak account that holds a data source's key (warning before a key change). */

@@ -81,6 +81,14 @@
       </template>
     </template>
 
+    <!-- FDPG-32: the variables chosen from a Method B data dictionary, with the wave and the file version. -->
+    <WaveSelectionSummary
+      v-for="part in methodBParts"
+      :key="part.key"
+      :data-source-key="part.key"
+      :selections="part.waveSelections ?? []"
+    />
+
     <ReviewLabel
       class="form-label-mt-4"
       title="proposal.appendix"
@@ -135,6 +143,7 @@ import { useAuthStore } from '@/stores/auth/auth.store'
 import { useI18n } from 'vue-i18n'
 import { biosampleSection } from '@/constants/print-structure/biosample-section'
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
+import WaveSelectionSummary from '@/components/data-dictionary/WaveSelectionSummary.vue'
 import { useLocationStore } from '@/stores/locations/location.store'
 import type { ILocationKeyLabel } from '@/types/location.types'
 import { ProposalType } from '@/types/proposal-type.enum'
@@ -160,6 +169,10 @@ const sections = computed(
 )
 
 const proposalData = ref<IProposal>()
+/** FDPG-32: the configured parts that hold variables chosen from a Method B data dictionary. */
+const methodBParts = computed(() =>
+  (proposalData.value?.configuredDataSources ?? []).filter((part) => part.waveSelections !== undefined),
+)
 
 const layoutStore = useLayoutStore()
 const router = useRouter()

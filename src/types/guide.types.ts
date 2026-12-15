@@ -93,6 +93,8 @@ export interface IFinalCheckMissingAnswer {
   prop: string
   /** The question as the page shows it. */
   label: string
+  /** The element's id on its page, when the answer is no form item: a wave's list on page 3 (FDPG-32). */
+  anchorId?: string
 }
 
 /** One line of the status table on page 9: the shared questions, or one data source's own part. */

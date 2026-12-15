@@ -103,3 +103,46 @@ export interface IWaveFileReport extends IWaveFile {
   problems: IWaveFileProblem[]
   changes?: IWaveFileChanges
 }
+
+/** A released wave file as researchers see it on page 3 (FDPG-32), without its variables. */
+export interface IResearcherWaveFile {
+  _id: string
+  /** `null` for a data source without waves. */
+  wave: string | null
+  version: string
+  packageTitle?: string
+  packageDescription?: string
+  /** `RETIRED`: a later release of the wave replaced it; applications that chose it keep it. */
+  status: WaveFileStatus.Released | WaveFileStatus.Retired
+  variableCount: number
+  /** Every questionnaire any variable lists, sorted. */
+  questionnaires: string[]
+}
+
+/** One released wave file with its variables. */
+export interface IResearcherWaveFileDetail extends IResearcherWaveFile {
+  variables: IDictionaryVariable[]
+}
+
+/** The released data dictionary of a Method B data source (`GET /offered-data-sources/:key/dictionary`). */
+export interface IResearcherDictionary {
+  key: string
+  /**
+   * The questionnaire every participant answered, set by Admin per data source (FDPG-31), for example `SD` for the
+   * RKI Panel. The questionnaire warning leaves out the variables that list it.
+   */
+  questionnaireAnsweredByAll?: string
+  /** The current release of each wave, newest wave first; one entry for a data source without waves. */
+  waves: IResearcherWaveFile[]
+}
+
+/**
+ * The variables an application chose from one wave file (FDPG-32), stored in `configuredDataSources[].waveSelections`.
+ * The API fills `wave` and `version` from the file; the application keeps the file it chose from.
+ */
+export interface IWaveSelection {
+  fileId: string
+  wave?: string | null
+  version?: string
+  variables: string[]
+}
