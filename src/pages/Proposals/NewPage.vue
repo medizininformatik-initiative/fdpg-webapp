@@ -343,7 +343,7 @@
             :key="step"
             v-model="proposalForm"
             :step="step"
-            :review-mode="isReviewMode"
+            :review-mode="isReviewMode || !isProposalEditable()"
           />
         </template>
         <ShoppingList

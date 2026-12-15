@@ -1,3 +1,4 @@
+import type { IConfigTemplate } from './config-template.types'
 import type { IWaveFileChanges, IWaveFileProblem, IWaveFileSummary } from './data-dictionary.types'
 import type { ILocalizedText } from './data-source-config.types'
 import type { IFormDefinition } from './form-definition.types'
@@ -31,8 +32,9 @@ export interface IConfigRelease {
   releasedVersion?: number
   /** The number a release would give now. Form versions and templates only. */
   nextVersion?: number
-  /** A wave file's own version, which a release does not change. */
+  /** A wave file's own version, which a release does not change; a template's version once it is released. */
   targetVersion?: string
+  /** The file name of a wave file or a template. */
   targetName?: string
   targetVariables?: number
   /** The target was discarded or replaced after the request was made. */
@@ -60,6 +62,7 @@ export interface IConfigReleaseWaveFile {
 export interface IConfigReleaseDetail extends IConfigRelease {
   formVersion?: IFormDefinition
   waveFile?: IConfigReleaseWaveFile
+  template?: IConfigTemplate
 }
 
 export interface IConfigReleaseQuery {

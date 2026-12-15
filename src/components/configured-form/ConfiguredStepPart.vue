@@ -66,6 +66,15 @@
         <el-skeleton v-else :rows="3" animated />
       </div>
     </template>
+
+    <!-- Page 3's variables part of a Method A data source. -->
+    <VariableSelectionPart
+      v-for="part in methodAParts"
+      :key="part.key"
+      :proposal-id="proposal._id"
+      :data-source-key="part.key"
+      :disabled="reviewMode"
+    />
   </div>
 </template>
 
@@ -80,8 +89,10 @@
  */
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
 import { loadReleasedForm } from '@/components/configured-form/released-forms'
+import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
-import type { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
+import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
+import { VariableMethod } from '@/types/data-source-config.types'
 import type { IFormDefinition } from '@/types/form-definition.types'
 import type { IConfiguredDataSourcePart, IProposal } from '@/types/proposal.types'
 import {
@@ -90,7 +101,7 @@ import {
   questionsOfPage,
   WIZARD_PAGE_OF_STEP,
 } from '@/utils/configured-form'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
@@ -201,6 +212,21 @@ const setAnswers = (index: number, answers: ConfiguredAnswers) => {
   updated[index] = { ...updated[index], answers }
   proposal.value.configuredDataSources = updated
 }
+
+// A data source that was paused after it was chosen stays in the application but is no longer offered, so its
+// record is read one by one rather than taken from the offered list alone.
+onMounted(() =>
+  (proposal.value.configuredDataSources ?? []).forEach((part) => offeredStore.loadOne(part.key)),
+)
+
+/** The data sources of this application whose variables are a template, on page 3 and nowhere else. */
+const methodAParts = computed(() =>
+  props.step !== CreatPrposalSteps.Variables
+    ? []
+    : (proposal.value.configuredDataSources ?? []).filter(
+        (part) => offeredStore.configuredByKey[part.key]?.variableMethod === VariableMethod.A,
+      ),
+)
 </script>
 
 <style scoped lang="scss">

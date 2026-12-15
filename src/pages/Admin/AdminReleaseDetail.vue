@@ -197,10 +197,33 @@
         <p v-else class="muted">{{ t('admin.releases_targetReplaced') }}</p>
       </section>
 
-      <!-- Template: the upload comes with FDPG-28, so there is no file to show yet. -->
+      <!-- The template file and what its header row said about the layout. -->
       <section v-else class="block" data-testid="release-template">
         <h3 class="block__title">{{ t('admin.releases_template') }}</h3>
-        <el-alert type="info" :closable="false" show-icon :title="t('admin.releases_templateNotBuilt')" />
+        <template v-if="request.template">
+          <dl class="facts">
+            <dt>{{ t('admin.releases_file') }}</dt>
+            <dd>
+              <span class="mono">{{ request.template.fileName }}</span>
+              · {{ fileSize(request.template.fileSize) }} ·
+              {{ t('admin.releases_uploadedOn', { date: getLocaleDateString(request.template.uploadedAt) }) }}
+            </dd>
+            <dt>{{ t('admin.releases_templateFormat') }}</dt>
+            <dd data-testid="release-template-format">
+              {{
+                request.template.fdpgFormat ? t('admin.releases_fdpgFormat') : t('admin.releases_ownLayout')
+              }}
+            </dd>
+            <dt>{{ t('admin.releases_templateColumns') }}</dt>
+            <dd class="mono" data-testid="release-template-columns">
+              {{ request.template.columns.join(' · ') || t('admin.releases_templateNoColumns') }}
+            </dd>
+          </dl>
+          <el-button plain data-testid="release-template-download" @click="downloadTemplate">
+            {{ t('admin.releases_templateDownload') }}
+          </el-button>
+        </template>
+        <p v-else class="muted">{{ t('admin.releases_targetReplaced') }}</p>
       </section>
 
       <div v-if="request.status === ConfigReleaseStatus.Pending" class="decide">
@@ -256,6 +279,7 @@
 <script setup lang="ts">
 import useNotifications from '@/composables/use-notifications'
 import { ConfigReleaseService } from '@/services/config-release/config-release.service'
+import { ConfigTemplateService } from '@/services/config-template/config-template.service'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
 import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
@@ -263,6 +287,7 @@ import { ProblemLevel, type IWaveFileProblem } from '@/types/data-dictionary.typ
 import { type IBasicField, type IFormElement } from '@/types/form-definition.types'
 import { RouteName } from '@/types/route-name.enum'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
+import { downloadBlob } from '@/utils/download-blob.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { waveFileProblemText } from '@/utils/wave-file-problem.util'
 import axios from 'axios'
@@ -298,6 +323,7 @@ const { showErrorMessage, showSuccessMessage } = useNotifications()
 const releaseService = new ConfigReleaseService()
 const configService = new DataSourceConfigService()
 const formDefinitionService = new FormDefinitionService()
+const configTemplateService = new ConfigTemplateService()
 
 const request = ref<IConfigReleaseDetail | undefined>(undefined)
 const basicFields = ref<IBasicField[]>([])
@@ -395,6 +421,19 @@ const fieldList = computed(() => {
 })
 
 const fileSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+/** The template Admin is reviewing, as the data source uploaded it. */
+const downloadTemplate = async () => {
+  const template = request.value?.template
+  if (!template) {
+    return
+  }
+  try {
+    downloadBlob(await configTemplateService.download(template.dataSourceKey, template._id), template.fileName)
+  } catch {
+    showErrorMessage(t('general.errorFetchingData'))
+  }
+}
 
 const problemText = (problem: IWaveFileProblem) => {
   const { key, params } = waveFileProblemText(problem)

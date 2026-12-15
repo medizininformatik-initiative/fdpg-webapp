@@ -1,5 +1,6 @@
 import AdminReleaseDetail from '@/pages/Admin/AdminReleaseDetail.vue'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
+import { TemplateStatus, type IConfigTemplate } from '@/types/config-template.types'
 import { ProblemLevel } from '@/types/data-dictionary.types'
 import {
   BasicFieldRequired,
@@ -24,6 +25,8 @@ const getBasicFields = vi.fn()
 const push = vi.fn()
 const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
+const downloadTemplate = vi.fn()
+const downloadBlob = vi.fn()
 
 vi.mock('@/services/config-release/config-release.service', () => ({
   ConfigReleaseService: vi.fn().mockImplementation(() => ({ getOne, release, sendBack })),
@@ -33,6 +36,12 @@ vi.mock('@/services/data-source-config/data-source-config.service', () => ({
 }))
 vi.mock('@/services/form-definition/form-definition.service', () => ({
   FormDefinitionService: vi.fn().mockImplementation(() => ({ getBasicFields })),
+}))
+vi.mock('@/services/config-template/config-template.service', () => ({
+  ConfigTemplateService: vi.fn().mockImplementation(() => ({ download: downloadTemplate })),
+}))
+vi.mock('@/utils/download-blob.util', () => ({
+  downloadBlob: (blob: Blob, fileName: string) => downloadBlob(blob, fileName),
 }))
 vi.mock('vue-router', () => ({ useRouter: vi.fn(() => ({ push })) }))
 vi.mock('vue-i18n', () => ({
@@ -130,6 +139,30 @@ const waveRequest = (overrides: Partial<IConfigReleaseDetail> = {}): IConfigRele
   },
   ...overrides,
 })
+
+const templateRequest = (template: Partial<IConfigTemplate> = {}): IConfigReleaseDetail =>
+  waveRequest({
+    kind: ConfigReleaseKind.Template,
+    dataSourceKey: 'GEMTEX',
+    targetId: 't1',
+    wave: undefined,
+    waveFile: undefined,
+    targetVersion: undefined,
+    nextVersion: 1,
+    template: {
+      _id: 't1',
+      dataSourceKey: 'GEMTEX',
+      fileName: 'variables.xlsx',
+      fileSize: 20480,
+      mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      fdpgFormat: true,
+      columns: ['Item', 'Description', 'Needed (x)'],
+      status: TemplateStatus.Pending,
+      uploadedAt: '2026-12-12T09:00:00Z',
+      uploadedBy: 'dsadmin-gemtex',
+      ...template,
+    },
+  })
 
 const dialogStub = {
   props: ['title', 'modelValue'],
@@ -266,14 +299,37 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('release-target-missing')).toHaveTextContent('admin.releases_targetReplacedLead')
   })
 
-  it('says that a template has no file to show until the upload is built', async () => {
+  it('shows the template, what its header row said and the way to the file itself', async () => {
+    getOne.mockResolvedValue(templateRequest())
+    downloadTemplate.mockResolvedValue(new Blob(['x']))
+
+    await renderPage()
+    await fireEvent.click(screen.getByTestId('release-template-download'))
+
+    expect(screen.getByTestId('release-template-format')).toHaveTextContent('admin.releases_fdpgFormat')
+    expect(screen.getByTestId('release-template-columns')).toHaveTextContent('Item · Description · Needed (x)')
+    expect(downloadTemplate).toHaveBeenCalledWith('GEMTEX', 't1')
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'variables.xlsx')
+  })
+
+  it("says plainly that a template is in the data source's own layout, without calling it an error", async () => {
+    getOne.mockResolvedValue(templateRequest({ fdpgFormat: false, columns: ['Variable', 'Comment'] }))
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-template-format')).toHaveTextContent('admin.releases_ownLayout')
+    expect(screen.getByTestId('release-template')).not.toHaveTextContent('admin.releases_error')
+  })
+
+  it('says a template whose file is gone is replaced, and offers nothing to download', async () => {
     getOne.mockResolvedValue(
       waveRequest({ kind: ConfigReleaseKind.Template, wave: undefined, waveFile: undefined, nextVersion: 1 }),
     )
 
     await renderPage()
 
-    expect(screen.getByTestId('release-template')).toHaveTextContent('admin.releases_templateNotBuilt')
+    expect(screen.getByTestId('release-template')).toHaveTextContent('admin.releases_targetReplaced')
+    expect(screen.queryByTestId('release-template-download')).not.toBeInTheDocument()
   })
 
   it('offers the way back when the request is not there', async () => {

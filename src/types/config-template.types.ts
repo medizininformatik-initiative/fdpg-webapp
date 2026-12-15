@@ -1,0 +1,75 @@
+import type { ConfigReleaseStatus } from './config-release.types'
+import type { ILocalizedText } from './data-source-config.types'
+
+/** Where a template version stands; the API reads it from the template's release requests. */
+export enum TemplateStatus {
+  Draft = 'DRAFT',
+  Pending = 'PENDING',
+  SentBack = 'SENT_BACK',
+  Released = 'RELEASED',
+  Retired = 'RETIRED',
+}
+
+export interface IConfigTemplateReleaseRequest {
+  _id: string
+  status: ConfigReleaseStatus
+  changeNote?: ILocalizedText
+  requestedAt: string
+  decidedAt?: string
+  sendBackReason?: string
+}
+
+/** One uploaded template version of a Method A data source. */
+export interface IConfigTemplate {
+  _id: string
+  dataSourceKey: string
+  fileName: string
+  fileSize: number
+  mimetype: string
+  /** True when the header row carries FDPG's template columns. */
+  fdpgFormat: boolean
+  columns: string[]
+  version?: number
+  status: TemplateStatus
+  uploadedAt: string
+  uploadedBy: string
+  releaseRequest?: IConfigTemplateReleaseRequest
+}
+
+/** What the data source tells researchers about marking the template. */
+export interface IVariableGuidance {
+  text?: ILocalizedText
+  updatedAt?: string
+  updatedBy?: string
+}
+
+/** The released template as a researcher sees it on page 3. */
+export interface IOfferedTemplate {
+  dataSourceKey: string
+  version: number
+  fileName: string
+  fileSize: number
+  mimetype: string
+  fdpgFormat: boolean
+  releasedAt: string
+  guidance?: IVariableGuidance
+}
+
+/** The marked template an application holds. */
+export interface IVariableFile {
+  fileName: string
+  fileSize: number
+  mimetype: string
+  /** The template version the file was made from. */
+  templateVersion: number
+  uploadedAt: string
+}
+
+/** Page 3's Method A part: what to download, what was uploaded, and whether it is still current. */
+export interface IVariableSelection {
+  key: string
+  template?: IOfferedTemplate
+  file?: IVariableFile
+  /** The uploaded file was made from an older template version. A warning, never a refusal. */
+  outdated: boolean
+}

@@ -36,6 +36,9 @@
             <span class="mono">{{ row.targetName }}</span>
             <small class="muted block">{{ t('admin.releases_variables', { n: row.targetVariables ?? 0 }) }}</small>
           </template>
+          <template v-else-if="row.kind === ConfigReleaseKind.Template && !row.targetMissing">
+            <span class="mono">{{ row.targetName }}</span>
+          </template>
           <span v-else-if="row.targetMissing" class="muted">{{ t('admin.releases_targetReplaced') }}</span>
           <span v-else class="muted">-</span>
         </template>
