@@ -416,7 +416,7 @@ const fieldList = computed(() => {
         required: settings.get(field.key)?.required ?? false,
       })),
     own: [...form.elements]
-      .filter((element: IFormElement) => element.page === page && !element.retired)
+      .filter((element: IFormElement) => element.page === page && !element.retired && !element.basicField)
       .sort((a, b) => a.order - b.order),
   })).filter((page) => page.basic.length > 0 || page.own.length > 0)
 })

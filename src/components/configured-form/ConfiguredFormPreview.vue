@@ -93,8 +93,10 @@ const answers = ref<ConfiguredAnswers>({})
 
 const basicFieldsOfPage = computed(() => {
   const settings = new Map((props.form.basicFields ?? []).map((row) => [row.key, row]))
+  // "Type of use" is asked as a question with the data source's own options, so it is not listed a second time.
+  const asQuestions = new Set<string | undefined>(props.form.elements.map((element) => element.basicField))
   return props.catalogue
-    .filter((field) => field.page === page.value)
+    .filter((field) => field.page === page.value && !asQuestions.has(field.key))
     .map((field) => ({
       key: field.key,
       enabled: settings.get(field.key)?.enabled ?? false,

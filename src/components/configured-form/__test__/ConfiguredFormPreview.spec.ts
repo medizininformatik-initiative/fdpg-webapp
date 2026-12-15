@@ -8,6 +8,7 @@ import {
   BasicFieldSwitch,
   FormElementType,
   type IBasicField,
+  type IFormElement,
   WizardPage,
 } from '@/types/form-definition.types'
 
@@ -68,6 +69,46 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
     expect(keywords.classes()).toContain('is-off')
     expect(keywords.text()).toContain('proposal.configuredForm_notAsked')
     expect(wrapper.text()).toContain('Start')
+  })
+
+  it('asks "Type of use" once, as a question with the data source\'s own options (FDPG-7)', async () => {
+    const typeOfUse: IBasicField = {
+      key: 'typeOfUse',
+      d2: '1.1',
+      page: WizardPage.DataUsage,
+      switch: BasicFieldSwitch.AlwaysOn,
+      required: BasicFieldRequired.Always,
+    }
+    const row = { key: 'typeOfUse', enabled: true, required: true }
+    const question: IFormElement = {
+      fieldId: 'use',
+      basicField: 'typeOfUse',
+      page: 5,
+      order: 0,
+      type: FormElementType.MultipleChoice,
+      label: { de: 'Art der Nutzung', en: 'Type of use' },
+      required: true,
+      options: [
+        { optionId: 'o1', label: { en: 'Platform' } },
+        { optionId: 'o2', label: { en: 'Extract' } },
+      ],
+    }
+    const openPage5 = async (elements: IFormElement[]) => {
+      const wrapper = mount(ConfiguredFormPreview, {
+        props: { form: { basicFields: [row], elements }, catalogue: [typeOfUse] },
+        global: { plugins: [ElementPlus] },
+      })
+      await wrapper.findAll('.el-radio-button input')[2].setValue(true)
+      return wrapper
+    }
+    const basicRow = '[data-testid="configured-form-preview-basic-typeOfUse"]'
+
+    const asked = await openPage5([question])
+    expect(asked.find(basicRow).exists()).toBe(false)
+    expect(asked.findAll('input[type="checkbox"]')).toHaveLength(2)
+
+    // A version released before the question existed still names the basic field.
+    expect((await openPage5([])).find(basicRow).exists()).toBe(true)
   })
 
   it('says when a page has nothing to ask', async () => {

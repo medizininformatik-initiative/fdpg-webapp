@@ -79,6 +79,11 @@ export interface IFormElementOption {
 export interface IFormElement {
   /** Field identity. Empty for a new element; the API generates it and it never changes. */
   fieldId?: string
+  /**
+   * `typeOfUse` on the "Type of use" question (FDPG-7). The API adds it to every form and fixes its page, type,
+   * label and "Required"; the data source sets its options and help text.
+   */
+  basicField?: 'typeOfUse'
   page: number
   order: number
   type: FormElementType
