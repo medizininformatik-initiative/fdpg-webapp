@@ -8,7 +8,7 @@
         :model-value="modelValue[element.fieldId!]"
         :specify="modelValue[specifyKey(element.fieldId!)]"
         :read-only="readOnly"
-        @update:model-value="(value: unknown) => setAnswer(element.fieldId!, value)"
+        @update:model-value="(value: unknown) => setValue(element, value)"
         @update:specify="(value?: string) => setAnswer(specifyKey(element.fieldId!), value)"
       />
       <ConfiguredTextElement v-else :class="{ 'is-follow-up': element.condition }" :element="element" />
@@ -26,7 +26,13 @@
 import ConfiguredQuestion from '@/components/configured-form/ConfiguredQuestion.vue'
 import ConfiguredTextElement from '@/components/configured-form/ConfiguredTextElement.vue'
 import type { IFormElement } from '@/types/form-definition.types'
-import { type ConfiguredAnswers, isAnswerable, specifyKey, visibleQuestionsOfPage } from '@/utils/configured-form'
+import {
+  type ConfiguredAnswers,
+  isAnswerable,
+  isSpecifyChosen,
+  specifyKey,
+  visibleQuestionsOfPage,
+} from '@/utils/configured-form'
 import { computed } from 'vue'
 
 const props = withDefaults(
@@ -43,12 +49,26 @@ const emit = defineEmits<{ 'update:modelValue': [answers: ConfiguredAnswers] }>(
 
 const questions = computed(() => visibleQuestionsOfPage(props.elements, props.page, props.modelValue))
 
-const setAnswer = (key: string, value: unknown) => {
+const withAnswer = (key: string, value: unknown): ConfiguredAnswers => {
   const answers = { ...props.modelValue }
   if (value === undefined) {
     delete answers[key]
   } else {
     answers[key] = value
+  }
+  return answers
+}
+
+const setAnswer = (key: string, value: unknown) => emit('update:modelValue', withAnswer(key, value))
+
+/**
+ * A question's answer. The "please specify" text belongs to its option and goes with it, in the same update:
+ * a second one would start from the old answers and bring the old choice back.
+ */
+const setValue = (element: IFormElement, value: unknown) => {
+  const answers = withAnswer(element.fieldId!, value)
+  if (!isSpecifyChosen(element, value)) {
+    delete answers[specifyKey(element.fieldId!)]
   }
   emit('update:modelValue', answers)
 }

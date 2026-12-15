@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import ConfiguredQuestion from '@/components/configured-form/ConfiguredQuestion.vue'
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
 import ConfiguredTextElement from '@/components/configured-form/ConfiguredTextElement.vue'
@@ -127,16 +127,6 @@ describe('ConfiguredQuestion.vue (FDPG-10)', () => {
     expect(specify.attributes('maxlength')).toBe('500')
   })
 
-  it('drops the "please specify" text when its option is unchosen', async () => {
-    const wrapper = mountQuestion({
-      element: element(FormElementType.SingleChoice, { options }),
-      modelValue: 'other',
-      specify: 'Something else',
-    })
-    await wrapper.findAll('input[type="radio"]')[0].setValue(true)
-    expect(wrapper.emitted('update:specify')?.[0]).toEqual([undefined])
-  })
-
   it('is read-only in the preview', () => {
     const wrapper = mountQuestion({ element: element(FormElementType.ShortText), readOnly: true })
     expect(wrapper.find('input').attributes('disabled')).toBeDefined()
@@ -166,6 +156,42 @@ describe('ConfiguredQuestionList.vue', () => {
     })
     await wrapper.findAll('input')[0].setValue('new')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([{ b: 'kept', a: 'new' }])
+  })
+
+  /** Mounts the list with its answers bound, as the wizard and the preview do. */
+  const mountBound = (type: FormElementType, value: unknown) => {
+    const answers = ref<Record<string, unknown>>({ q: value, 'q.specify': 'Something else', b: 'kept' })
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(ConfiguredQuestionList, {
+            elements: [element(type, { fieldId: 'q', options })],
+            page: 4,
+            modelValue: answers.value,
+            'onUpdate:modelValue': (next: Record<string, unknown>) => (answers.value = next),
+          }),
+      }),
+      { global: { plugins: [ElementPlus] } },
+    )
+    return { wrapper, answers }
+  }
+
+  it('keeps the new choice and drops the "please specify" text when "Other" is left', async () => {
+    const { wrapper, answers } = mountBound(FormElementType.SingleChoice, 'other')
+    await wrapper.findAll('input[type="radio"]')[0].setValue(true)
+    expect(answers.value).toEqual({ q: 'yes', b: 'kept' })
+  })
+
+  it('does the same when "Other" is unticked in a multiple choice', async () => {
+    const { wrapper, answers } = mountBound(FormElementType.MultipleChoice, ['yes', 'other'])
+    await wrapper.findAll('input[type="checkbox"]')[1].setValue(false)
+    expect(answers.value).toEqual({ q: ['yes'], b: 'kept' })
+  })
+
+  it('keeps the text while "Other" stays ticked', async () => {
+    const { wrapper, answers } = mountBound(FormElementType.MultipleChoice, ['other'])
+    await wrapper.findAll('input[type="checkbox"]')[0].setValue(true)
+    expect(answers.value).toEqual({ q: ['other', 'yes'], 'q.specify': 'Something else', b: 'kept' })
   })
 })
 
