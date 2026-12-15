@@ -28,6 +28,7 @@ export enum RouteName {
   // Phase 1 (delivery A): DataSourceAdmin
   DataSourceAdminForm = 'DataSourceAdminForm',
   DataSourceAdminVariables = 'DataSourceAdminVariables',
+  DataSourceAdminPreview = 'DataSourceAdminPreview',
 }
 
 export type FdpgDashboardRoutes =

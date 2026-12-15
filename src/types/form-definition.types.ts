@@ -15,6 +15,10 @@ export enum FormElementType {
   MultipleChoice = 'MULTIPLE_CHOICE',
   Dropdown = 'DROPDOWN',
   Date = 'DATE',
+  /** A heading between questions (FDPG-12); its text is `label`. Not answerable. */
+  Heading = 'HEADING',
+  /** An information text between questions (FDPG-12): `text`, plain with line breaks; `label` an optional title. */
+  Info = 'INFO',
 }
 
 /** Pages of the configured wizard. Own questions go on pages 3 to 8. */
@@ -57,10 +61,19 @@ export interface IBasicFieldSetting {
   required: boolean
 }
 
+/** Follow-up rule (FDPG-11), one level deep. */
+export interface IFormElementCondition {
+  /** The trigger: a single choice, multiple choice or dropdown question. */
+  fieldId: string
+  optionIds: string[]
+}
+
 export interface IFormElementOption {
   /** Empty for a new option; the API generates it. */
   optionId?: string
   label: ILocalizedText
+  /** "Other, please specify": choosing it opens a short text of up to 500 characters (FDPG-10). */
+  specify?: boolean
 }
 
 export interface IFormElement {
@@ -70,10 +83,18 @@ export interface IFormElement {
   order: number
   type: FormElementType
   label: ILocalizedText
+  /** Answerable questions: the text behind the "?" (FDPG-24). No text in either language: no "?". */
   help?: ILocalizedText
+  /** Information texts only (FDPG-12): plain text with line breaks, never HTML. */
+  text?: ILocalizedText
+  /** Text questions: shown in full in a permanent box, up to 5,000 characters (FDPG-23). */
   example?: ILocalizedText
+  /** Text questions: the answer limit in characters. The API sets the default on save (FDPG-10). */
+  maxLength?: number
   required?: boolean
   options?: IFormElementOption[]
+  /** Follow-up question (FDPG-11): shown only while the trigger's answer holds one of the options. */
+  condition?: IFormElementCondition
   retired?: boolean
 }
 
