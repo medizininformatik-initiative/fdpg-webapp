@@ -183,13 +183,7 @@ const showSpecify = computed(() => isSpecifyChosen(props.element, props.modelVal
 
 const optionLabel = (option: IFormElementOption) => localizedText(option.label, locale.value)
 
-const setValue = (value: unknown) => {
-  emit('update:modelValue', value)
-  if (!isSpecifyChosen(props.element, value) && props.specify !== undefined) {
-    // The text belongs to the option; it goes when the option is no longer chosen.
-    emit('update:specify', undefined)
-  }
-}
+const setValue = (value: unknown) => emit('update:modelValue', value)
 </script>
 
 <style lang="scss" scoped>
