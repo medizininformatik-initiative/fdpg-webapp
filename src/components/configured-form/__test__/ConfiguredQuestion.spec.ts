@@ -71,6 +71,23 @@ describe('ConfiguredQuestion.vue (FDPG-10)', () => {
     expect(textarea.attributes('placeholder')).toBeUndefined()
   })
 
+  it('puts the example box under the field (FDPG-23)', () => {
+    const wrapper = mountQuestion({ element: element(FormElementType.LongText, { example: { en: 'Example' } }) })
+    const field = wrapper.find('textarea').element
+    const box = wrapper.find('[data-testid="configured-question-example"]').element
+    expect(field.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('names the date format in the screen language', () => {
+    const placeholder = () =>
+      mountQuestion({ element: element(FormElementType.Date) })
+        .find('input')
+        .attributes('placeholder')
+    expect(placeholder()).toBe('DD.MM.YYYY')
+    locale.value = 'de'
+    expect(placeholder()).toBe('TT.MM.JJJJ')
+  })
+
   it('renders single choice as radio buttons', async () => {
     const wrapper = mountQuestion({ element: element(FormElementType.SingleChoice, { options }) })
     const radios = wrapper.findAll('input[type="radio"]')
