@@ -24,10 +24,41 @@ export interface IWaveFileProblem {
   params?: Record<string, unknown>
 }
 
+/**
+ * One variable of a wave file, as the API's model stores it (F3). Texts are German only and never translated;
+ * codes, categories and missing values are exactly as the file gives them.
+ */
+export interface IDictionaryVariable {
+  name: string
+  title?: string
+  description?: string
+  /** `title` if the file has one, else `description`. */
+  text?: string
+  type?: string
+  categories?: { value: unknown; label: string }[]
+  categoriesOrdered?: boolean
+  allowedCodes?: unknown[]
+  minimum?: unknown
+  maximum?: unknown
+  missingValues?: unknown[]
+  /** The chapter, the first level of the list. */
+  level1?: string
+  /** The second and last level of the list. */
+  level2?: string
+  instrument?: string
+  /**
+   * The questionnaires the variable belongs to, for example `['A']`; the RKI Panel's core variables list all five,
+   * `['A', 'B', 'C', 'D', 'SD']` (TMF/RKI, 14 December 2026). A filter, never a level of the list.
+   */
+  questionnaires?: string[]
+  derivedFrom?: string[]
+}
+
 export interface IWaveFileSummary {
   variables: number
   level1: number
   level2: number
+  /** Every questionnaire any variable lists, sorted. */
   questionnaires: string[]
   errors: number
   warnings: number

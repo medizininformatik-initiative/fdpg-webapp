@@ -79,6 +79,12 @@ export interface IHubRecordText {
   value: string
 }
 
+/** The search of page 1 (`GET /offered-data-sources`, FDPG-27); the page applies the data-holder filter itself. */
+export interface IOfferedDataSourceSearch {
+  search?: string
+  titlesOnly?: boolean
+}
+
 /** A configured data source as researchers see it on page 1 (`GET /offered-data-sources`, FDPG-26). */
 export interface IOfferedDataSource {
   key: string
