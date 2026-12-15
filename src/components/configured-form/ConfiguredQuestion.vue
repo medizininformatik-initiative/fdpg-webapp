@@ -33,12 +33,6 @@
       {{ help }}
     </div>
 
-    <!-- FDPG-23: the example text stays visible while the researcher types; it is not an HTML placeholder. -->
-    <div v-if="example" class="configured-question__example" data-testid="configured-question-example">
-      <span class="configured-question__example-title">{{ t('proposal.configuredForm_example') }}</span>
-      <p class="configured-question__example-text">{{ example }}</p>
-    </div>
-
     <el-input
       v-if="element.type === FormElementType.ShortText"
       :id="inputId"
@@ -117,7 +111,7 @@
       type="date"
       format="DD.MM.YYYY"
       value-format="YYYY-MM-DD"
-      placeholder="TT.MM.JJJJ"
+      :placeholder="datePlaceholder"
       :disabled="readOnly"
       :aria-label="label"
       @update:model-value="setValue"
@@ -135,6 +129,12 @@
       show-word-limit
       @update:model-value="(value: string) => emit('update:specify', value)"
     />
+
+    <!-- FDPG-23: under the field; the example text stays visible while the researcher types; it is not an HTML placeholder. -->
+    <div v-if="example" class="configured-question__example" data-testid="configured-question-example">
+      <span class="configured-question__example-title">{{ t('proposal.configuredForm_example') }}</span>
+      <p class="configured-question__example-text">{{ example }}</p>
+    </div>
   </div>
 </template>
 
@@ -174,6 +174,8 @@ const helpId = computed(() => `configured-question-help-${props.element.fieldId}
 const helpOpen = ref(false)
 const example = computed(() => localizedText(props.element.example, locale.value))
 const options = computed(() => props.element.options ?? [])
+/** The typing format (DD.MM.YYYY) in the letters of the screen language. */
+const datePlaceholder = computed(() => (locale.value.startsWith('de') ? 'TT.MM.JJJJ' : 'DD.MM.YYYY'))
 const textLimit = computed(() => textLimitOf(props.element))
 const textValue = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
 const listValue = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []))
@@ -191,6 +193,8 @@ const setValue = (value: unknown) => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/assets/sass/variable' as *;
+
 .configured-question {
   display: flex;
   flex-direction: column;
@@ -208,8 +212,9 @@ const setValue = (value: unknown) => {
   }
 
   &__help-toggle {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border-radius: 50%;
     border: 1px solid var(--el-color-primary);
     background: var(--el-bg-color);
@@ -255,6 +260,16 @@ const setValue = (value: unknown) => {
   &__example-text {
     margin: 4px 0 0;
     white-space: pre-wrap;
+  }
+
+  /* The portal removes Element Plus's frame from every one-line input (_override.scss); these need one. */
+  :deep(.el-input__wrapper) {
+    padding: 0 12px !important;
+    box-shadow: 0 0 0 1px $gray-800 inset !important;
+  }
+
+  :deep(.el-input__wrapper.is-focus) {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset !important;
   }
 
   &__choices {
