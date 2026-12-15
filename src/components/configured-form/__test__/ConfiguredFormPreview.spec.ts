@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { ref } from 'vue'
 import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPreview.vue'
+import { VariableMethod } from '@/types/data-source-config.types'
 import {
   BasicFieldRequired,
   BasicFieldSwitch,
@@ -113,6 +114,40 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
 
   it('says when a page has nothing to ask', async () => {
     const wrapper = mountPreview()
+    await wrapper.findAll('.el-radio-button input')[2].setValue(true)
     expect(wrapper.text()).toContain('proposal.configuredForm_emptyPage')
+  })
+
+  describe("page 3's free-text field", () => {
+    it('is shown read-only, so page 3 is never an empty page', () => {
+      const wrapper = mountPreview()
+      expect(wrapper.find('[data-testid="variable-free-text"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="variable-free-text-input"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.text()).not.toContain('proposal.configuredForm_emptyPage')
+    })
+
+    it('shows the description and the required mark of a Method C data source', () => {
+      const wrapper = mount(ConfiguredFormPreview, {
+        props: {
+          form: { ...form, variables: { methodCDescription: { en: 'Name the measurements you need' } } },
+          catalogue,
+          variableMethod: VariableMethod.C,
+        },
+        global: { plugins: [ElementPlus] },
+      })
+
+      expect(wrapper.find('[data-testid="variable-free-text-description"]').text()).toBe(
+        'Name the measurements you need',
+      )
+      expect(wrapper.find('[data-testid="variable-free-text"]').text()).toContain(
+        'proposal.variables_freeTextLabelC',
+      )
+    })
+
+    it('stands on page 3 and nowhere else', async () => {
+      const wrapper = mountPreview()
+      await wrapper.findAll('.el-radio-button input')[1].setValue(true)
+      expect(wrapper.find('[data-testid="variable-free-text"]').exists()).toBe(false)
+    })
   })
 })

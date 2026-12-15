@@ -1,6 +1,7 @@
 import AdminReleaseDetail from '@/pages/Admin/AdminReleaseDetail.vue'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
 import { TemplateStatus, type IConfigTemplate } from '@/types/config-template.types'
+import { VariableMethod } from '@/types/data-source-config.types'
 import { ProblemLevel } from '@/types/data-dictionary.types'
 import {
   BasicFieldRequired,
@@ -9,6 +10,7 @@ import {
   FormElementType,
   WizardPage,
   type IBasicField,
+  type IFormDefinition,
 } from '@/types/form-definition.types'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { fireEvent, render, screen } from '@testing-library/vue'
@@ -81,6 +83,28 @@ const basicFields: IBasicField[] = [
   },
 ]
 
+const formVersion: IFormDefinition = {
+  _id: 'f1',
+  dataSourceKey: 'GEMTEX',
+  state: FormDefinitionState.Pending,
+  basedOnVersion: 3,
+  basicFields: [
+    { key: 'projectTitle', enabled: true, required: true },
+    { key: 'keywords', enabled: false, required: false },
+  ],
+  elements: [
+    {
+      fieldId: 'e1',
+      page: 6,
+      order: 1,
+      type: FormElementType.ShortText,
+      label: { en: 'Which ward?' },
+      required: true,
+    },
+  ],
+  variables: {},
+}
+
 const formRequest = (overrides: Partial<IConfigReleaseDetail> = {}): IConfigReleaseDetail => ({
   _id: 'r1',
   dataSourceKey: 'GEMTEX',
@@ -91,27 +115,7 @@ const formRequest = (overrides: Partial<IConfigReleaseDetail> = {}): IConfigRele
   requestedBy: 'dsadmin-gemtex',
   requestedAt: '2026-12-12T08:00:00Z',
   nextVersion: 4,
-  formVersion: {
-    _id: 'f1',
-    dataSourceKey: 'GEMTEX',
-    state: FormDefinitionState.Pending,
-    basedOnVersion: 3,
-    basicFields: [
-      { key: 'projectTitle', enabled: true, required: true },
-      { key: 'keywords', enabled: false, required: false },
-    ],
-    elements: [
-      {
-        fieldId: 'e1',
-        page: 6,
-        order: 1,
-        type: FormElementType.ShortText,
-        label: { en: 'Which ward?' },
-        required: true,
-      },
-    ],
-    variables: {},
-  },
+  formVersion,
   ...overrides,
 })
 
@@ -353,6 +357,49 @@ describe('AdminReleaseDetail.vue', () => {
 
     expect(screen.getByTestId('release-template')).toHaveTextContent('admin.releases_targetReplaced')
     expect(screen.queryByTestId('release-template-download')).not.toBeInTheDocument()
+  })
+
+  it('says the free text of page 3 may stay empty while the version does not ask for it', async () => {
+    await renderPage()
+
+    const block = screen.getByTestId('release-free-text')
+    expect(block).toHaveTextContent('proposal.variables_freeTextLabel')
+    expect(screen.getByTestId('release-free-text-required')).toHaveTextContent('admin.releases_freeTextOptional')
+    expect(screen.queryByTestId('release-free-text-description')).not.toBeInTheDocument()
+  })
+
+  it("shows the version's own label and that the free text has to be answered", async () => {
+    getOne.mockResolvedValue(
+      formRequest({
+        formVersion: {
+          ...formVersion,
+          variables: { freeTextLabel: { en: 'Which values do you need?' }, freeTextRequired: true },
+        },
+      }),
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-free-text-label')).toHaveTextContent('Which values do you need?')
+    expect(screen.getByTestId('release-free-text-required')).toHaveTextContent('admin.releases_freeTextRequired')
+  })
+
+  it('shows the description of a Method C version, whose free text is always answered', async () => {
+    getDataSource.mockResolvedValue({ key: 'DIFE', shortName: 'DIFE', variableMethod: VariableMethod.C })
+    getOne.mockResolvedValue(
+      formRequest({
+        formVersion: {
+          ...formVersion,
+          variables: { methodCDescription: { en: 'Name the variables in free text.' } },
+        },
+      }),
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('release-free-text-label')).toHaveTextContent('proposal.variables_freeTextLabelC')
+    expect(screen.getByTestId('release-free-text-required')).toHaveTextContent('admin.releases_freeTextRequired')
+    expect(screen.getByTestId('release-free-text-description')).toHaveTextContent('Name the variables in free text.')
   })
 
   it('offers the way back when the request is not there', async () => {

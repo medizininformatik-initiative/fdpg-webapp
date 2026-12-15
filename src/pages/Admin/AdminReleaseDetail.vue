@@ -139,6 +139,22 @@
           <h3 class="block__title">{{ t('admin.releases_fieldList') }}</h3>
           <p class="muted">{{ t('admin.releases_targetReplaced') }}</p>
         </section>
+
+        <section v-if="request.formVersion" class="block" data-testid="release-free-text">
+          <h3 class="block__title">{{ t('admin.releases_freeTextTitle') }}</h3>
+          <dl class="facts">
+            <dt>{{ t('admin.releases_freeTextQuestion') }}</dt>
+            <dd data-testid="release-free-text-label">{{ freeText.label }}</dd>
+            <dt>{{ t('admin.releases_freeTextAnswering') }}</dt>
+            <dd data-testid="release-free-text-required">
+              {{ freeText.required ? t('admin.releases_freeTextRequired') : t('admin.releases_freeTextOptional') }}
+            </dd>
+            <template v-if="freeText.description">
+              <dt>{{ t('admin.releases_freeTextDescription') }}</dt>
+              <dd data-testid="release-free-text-description">{{ freeText.description }}</dd>
+            </template>
+          </dl>
+        </section>
       </template>
 
       <!-- Wave file: the check report. -->
@@ -284,6 +300,7 @@ import { DataSourceConfigService } from '@/services/data-source-config/data-sour
 import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
 import { ProblemLevel, type IWaveFileProblem } from '@/types/data-dictionary.types'
+import { VariableMethod } from '@/types/data-source-config.types'
 import { type IBasicField, type IFormElement } from '@/types/form-definition.types'
 import { RouteName } from '@/types/route-name.enum'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
@@ -328,6 +345,7 @@ const configTemplateService = new ConfigTemplateService()
 const request = ref<IConfigReleaseDetail | undefined>(undefined)
 const basicFields = ref<IBasicField[]>([])
 const shortName = ref<string | undefined>(undefined)
+const variableMethod = ref<VariableMethod | undefined>(undefined)
 const isLoading = ref(false)
 const isDeciding = ref(false)
 const reviewed = ref(false)
@@ -421,6 +439,22 @@ const fieldList = computed(() => {
   })).filter((page) => page.basic.length > 0 || page.own.length > 0)
 })
 
+/**
+ * What page 3 asks beside the method. Method C always asks the free text and carries the description;
+ * Method A and B ask it with the version's own label and may leave it optional.
+ */
+const freeText = computed(() => {
+  const settings = request.value?.formVersion?.variables ?? {}
+  const isMethodC = variableMethod.value === VariableMethod.C
+  return {
+    label: isMethodC
+      ? t('proposal.variables_freeTextLabelC')
+      : localizedText(settings.freeTextLabel, locale.value) || t('proposal.variables_freeTextLabel'),
+    required: isMethodC || settings.freeTextRequired === true,
+    description: isMethodC ? localizedText(settings.methodCDescription, locale.value) : '',
+  }
+})
+
 const fileSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 /** The template Admin is reviewing, as the data source uploaded it. */
@@ -449,7 +483,9 @@ const load = async () => {
     if (request.value.kind === ConfigReleaseKind.FormVersion && basicFields.value.length === 0) {
       basicFields.value = await formDefinitionService.getBasicFields()
     }
-    shortName.value = (await configService.getOne(request.value.dataSourceKey)).shortName
+    const config = await configService.getOne(request.value.dataSourceKey)
+    shortName.value = config.shortName
+    variableMethod.value = config.variableMethod
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) {
       request.value = undefined

@@ -2,8 +2,9 @@ import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.
 import { clearReleasedForms } from '@/components/configured-form/released-forms'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { VariableMethod } from '@/types/data-source-config.types'
-import type { IFormDefinition } from '@/types/form-definition.types'
+import { FormElementType, type IFormDefinition } from '@/types/form-definition.types'
 import type { IProposal } from '@/types/proposal.types'
+import { flushPromises } from '@vue/test-utils'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -30,8 +31,10 @@ const emptyForm = {
 } as unknown as IFormDefinition
 
 const variableSelectionStub = {
-  props: ['proposalId', 'dataSourceKey', 'disabled'],
-  template: '<div :data-testid="`part-${dataSourceKey}`" :data-disabled="String(disabled)" />',
+  props: ['proposalId', 'dataSourceKey', 'disabled', 'variableMethod', 'settings', 'text'],
+  template:
+    '<div :data-testid="`part-${dataSourceKey}`" :data-disabled="String(disabled)"' +
+    ' :data-method="variableMethod" :data-required="String(settings?.freeTextRequired)" />',
 }
 
 const proposal = (key = 'GEMTEX'): IProposal =>
@@ -41,11 +44,12 @@ const proposal = (key = 'GEMTEX'): IProposal =>
   }) as unknown as IProposal
 
 const renderPart = async (step: CreatPrposalSteps, reviewMode = false, key = 'GEMTEX') => {
-  render(ConfiguredStepPart, {
+  const result = render(ConfiguredStepPart, {
     props: { step, reviewMode, modelValue: proposal(key) },
     global: { stubs: { VariableSelectionPart: variableSelectionStub } },
   })
-  await Promise.resolve()
+  await flushPromises()
+  return result
 }
 
 describe('ConfiguredStepPart.vue, the variables part', () => {
@@ -68,12 +72,39 @@ describe('ConfiguredStepPart.vue, the variables part', () => {
     expect(screen.queryByTestId('part-GEMTEX')).not.toBeInTheDocument()
   })
 
-  it('shows nothing for a data source whose variables are not a template', async () => {
-    offered.configuredByKey = { DIFE_B: { key: 'DIFE_B', variableMethod: VariableMethod.B } }
+  // The part carries the free-text field, which every configured data source asks for, so it is shown for
+  // Method B and C as well; what is inside it differs per method.
+  it.each([[VariableMethod.B], [VariableMethod.C]])('shows it for a data source with Method %s', async (method) => {
+    offered.configuredByKey = { OTHER: { key: 'OTHER', variableMethod: method } }
 
-    await renderPart(CreatPrposalSteps.Variables, false, 'DIFE_B')
+    await renderPart(CreatPrposalSteps.Variables, false, 'OTHER')
 
-    expect(screen.queryByTestId('part-DIFE_B')).not.toBeInTheDocument()
+    expect(screen.getByTestId('part-OTHER').dataset.method).toBe(method)
+  })
+
+  it("hands it the page-3 settings of the application's form version", async () => {
+    getVersion.mockResolvedValue({ ...emptyForm, variables: { freeTextRequired: true } })
+
+    await renderPart(CreatPrposalSteps.Variables)
+
+    expect(screen.getByTestId('part-GEMTEX').dataset.required).toBe('true')
+  })
+
+  // The TMF pin of the workshops: page 3 asks for the variables, then the free text, then the data source's
+  // own questions.
+  it('stands before the question tabs', async () => {
+    getVersion.mockResolvedValue({
+      ...emptyForm,
+      elements: [{ fieldId: 'f1', page: 3, order: 1, type: FormElementType.ShortText, label: { en: 'Cohort' } }],
+    })
+
+    const { container } = await renderPart(CreatPrposalSteps.Variables)
+
+    const rendered = container.querySelectorAll('[data-testid="part-GEMTEX"], [role="tablist"]')
+    expect([...rendered].map((node) => node.getAttribute('data-testid') ?? 'tablist')).toEqual([
+      'part-GEMTEX',
+      'tablist',
+    ])
   })
 
   // A data source paused after it was chosen is not on the offered list any more, so page 3 would show nothing

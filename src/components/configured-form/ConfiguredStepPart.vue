@@ -1,5 +1,18 @@
 <template>
   <div class="configured-step-part" :data-testid="`configured-step-part-${step}`" :data-step="step">
+    <!-- Page 3 asks for the variables before the data source's own questions. -->
+    <VariableSelectionPart
+      v-for="variablePart in variableParts"
+      :key="variablePart.part.key"
+      :proposal-id="proposal._id"
+      :data-source-key="variablePart.part.key"
+      :variable-method="variablePart.variableMethod"
+      :settings="variablePart.settings"
+      :text="variablePart.part.variableText"
+      :disabled="reviewMode"
+      @update:text="(value: string) => setVariableText(variablePart.index, value)"
+    />
+
     <template v-if="page && tabs.length">
       <!-- WAI-ARIA tabs (PHASE1-RULES decision 9): one tab per configured data source of the application. -->
       <div
@@ -66,15 +79,6 @@
         <el-skeleton v-else :rows="3" animated />
       </div>
     </template>
-
-    <!-- Page 3's variables part of a Method A data source. -->
-    <VariableSelectionPart
-      v-for="part in methodAParts"
-      :key="part.key"
-      :proposal-id="proposal._id"
-      :data-source-key="part.key"
-      :disabled="reviewMode"
-    />
   </div>
 </template>
 
@@ -92,7 +96,6 @@ import { loadReleasedForm } from '@/components/configured-form/released-forms'
 import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
-import { VariableMethod } from '@/types/data-source-config.types'
 import type { IFormDefinition } from '@/types/form-definition.types'
 import type { IConfiguredDataSourcePart, IProposal } from '@/types/proposal.types'
 import {
@@ -219,14 +222,26 @@ onMounted(() =>
   (proposal.value.configuredDataSources ?? []).forEach((part) => offeredStore.loadOne(part.key)),
 )
 
-/** The data sources of this application whose variables are a template, on page 3 and nowhere else. */
-const methodAParts = computed(() =>
+/**
+ * The variables part of page 3, one per configured data source of the application and nowhere else. It
+ * carries the method's own block and the free-text field, so every method has one.
+ */
+const variableParts = computed(() =>
   props.step !== CreatPrposalSteps.Variables
     ? []
-    : (proposal.value.configuredDataSources ?? []).filter(
-        (part) => offeredStore.configuredByKey[part.key]?.variableMethod === VariableMethod.A,
-      ),
+    : parts.value.map((part, index) => ({
+        part,
+        index,
+        variableMethod: offeredStore.configuredByKey[part.key]?.variableMethod,
+        settings: forms[versionId(part)]?.variables,
+      })),
 )
+
+const setVariableText = (index: number, variableText: string) => {
+  const updated = [...parts.value]
+  updated[index] = { ...updated[index], variableText }
+  proposal.value.configuredDataSources = updated
+}
 </script>
 
 <style scoped lang="scss">

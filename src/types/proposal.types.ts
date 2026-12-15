@@ -589,6 +589,8 @@ export interface IConfiguredDataSourcePart {
   formVersion: number
   /** Answers by field id (`IFormElement.fieldId`). */
   answers?: Record<string, unknown>
+  /** The free-text answer of page 3; every configured data source asks for it. Absent while nothing is written. */
+  variableText?: string
   /** Method B only: the variables chosen per wave (FDPG-32). Absent on other data sources and on old applications. */
   waveSelections?: IWaveSelection[]
 }

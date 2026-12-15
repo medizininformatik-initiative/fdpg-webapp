@@ -4,11 +4,13 @@
     <h2 class="title">{{ t('sidebar.variables') }}</h2>
     <ConfigTemplateVersions />
     <DataDictionaryWaveFiles />
+    <VariablesFreeTextSettings />
   </div>
 </template>
 
 <script setup lang="ts">
 import ConfigTemplateVersions from '@/components/config-template/ConfigTemplateVersions.vue'
+import VariablesFreeTextSettings from '@/components/config-template/VariablesFreeTextSettings.vue'
 import DataDictionaryWaveFiles from '@/components/data-dictionary/DataDictionaryWaveFiles.vue'
 import { useI18n } from 'vue-i18n'
 

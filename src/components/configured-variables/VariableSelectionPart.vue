@@ -1,7 +1,8 @@
 <template>
   <!--
-    Page 3's Method A part: the guidance the data source wrote, the released template to download, the marked
-    file the researcher uploads again, and what FDPG read in it.
+    Page 3's variables part of a configured data source. Method A brings the guidance the data source wrote,
+    the released template to download, the marked file the researcher uploads again, and what FDPG read in
+    it. Method B's own part is rendered in the slot. Every method ends with the one free-text field.
 
     A refused file is reported here, beside the upload, and never as a message that disappears: it names the
     file, says that nothing was stored, and carries the code a support request can be traced by.
@@ -12,141 +13,160 @@
     data-testid="variable-selection"
     :aria-label="t('proposal.variables_title')"
   >
-    <h3 class="title">{{ t('proposal.variables_title') }}</h3>
+    <h3 v-if="hasOwnBlock" class="title">{{ t('proposal.variables_title') }}</h3>
 
-    <div
-      v-if="guidanceText"
-      class="guidance fdpg-formatted-text"
-      data-testid="variable-guidance"
-      v-html="guidanceText"
-    />
-
-    <p v-if="!proposalId" class="muted" data-testid="variable-no-application">
-      {{ t('proposal.variables_saveFirst') }}
-    </p>
-
-    <p v-else-if="loadFailed" class="muted" data-testid="variable-load-failed">
-      {{ t('general.errorFetchingData') }}
-    </p>
-
-    <template v-else-if="selection?.template">
-      <p class="lead">{{ t('proposal.variables_lead') }}</p>
-      <div class="template">
-        <div>
-          <strong>{{ t('proposal.variables_templateVersion', { version: selection.template.version }) }}</strong>
-          <span class="mono">{{ selection.template.fileName }}</span>
-          · {{ fileSize(selection.template.fileSize) }}
-        </div>
-        <el-button type="primary" plain data-testid="variable-download-template" @click="downloadTemplate">
-          {{ t('proposal.variables_download') }}
-        </el-button>
-      </div>
-
-      <el-alert
-        v-if="selection.outdated"
-        type="warning"
-        :closable="false"
-        show-icon
-        class="outdated"
-        data-testid="variable-outdated"
-        :title="t('proposal.variables_outdated', { version: selection.template.version })"
-        :description="t('proposal.variables_outdatedHint')"
+    <template v-if="isMethodA">
+      <div
+        v-if="guidanceText"
+        class="guidance fdpg-formatted-text"
+        data-testid="variable-guidance"
+        v-html="guidanceText"
       />
 
-      <div class="upload">
+      <p v-if="!proposalId" class="muted" data-testid="variable-no-application">
+        {{ t('proposal.variables_saveFirst') }}
+      </p>
+
+      <p v-else-if="loadFailed" class="muted" data-testid="variable-load-failed">
+        {{ t('general.errorFetchingData') }}
+      </p>
+
+      <template v-else-if="selection?.template">
+        <p class="lead">{{ t('proposal.variables_lead') }}</p>
+        <div class="template">
+          <div>
+            <strong>{{ t('proposal.variables_templateVersion', { version: selection.template.version }) }}</strong>
+            <span class="mono">{{ selection.template.fileName }}</span>
+            · {{ fileSize(selection.template.fileSize) }}
+          </div>
+          <el-button type="primary" plain data-testid="variable-download-template" @click="downloadTemplate">
+            {{ t('proposal.variables_download') }}
+          </el-button>
+        </div>
+
         <el-alert
-          v-if="refusal"
-          type="error"
+          v-if="selection.outdated"
+          type="warning"
           :closable="false"
           show-icon
-          class="refusal"
-          data-testid="variable-refused"
-          :title="`${t(refusal.titleKey)}: ${refusal.fileName}`"
-        >
-          {{ t(refusal.messageKey, { version: templateVersion }) }}
-          {{ t('proposal.variables_notStored') }}
-          <span class="mono" data-testid="variable-refused-code">{{ refusal.reference }}</span>
-        </el-alert>
+          class="outdated"
+          data-testid="variable-outdated"
+          :title="t('proposal.variables_outdated', { version: selection.template.version })"
+          :description="t('proposal.variables_outdatedHint')"
+        />
 
-        <p v-if="isUploading" class="checking" role="status" data-testid="variable-checking">
-          {{ t('proposal.variables_checking') }}
-        </p>
+        <div class="upload">
+          <el-alert
+            v-if="refusal"
+            type="error"
+            :closable="false"
+            show-icon
+            class="refusal"
+            data-testid="variable-refused"
+            :title="`${t(refusal.titleKey)}: ${refusal.fileName}`"
+          >
+            {{ t(refusal.messageKey, { version: templateVersion }) }}
+            {{ t('proposal.variables_notStored') }}
+            <span class="mono" data-testid="variable-refused-code">{{ refusal.reference }}</span>
+          </el-alert>
 
-        <div v-if="selection.file" class="file" data-testid="variable-file">
-          <div>
-            <span class="mono">{{ selection.file.fileName }}</span> · {{ fileSize(selection.file.fileSize) }}
-            <small class="muted">
-              {{
-                t('proposal.variables_uploaded', {
-                  date: getLocaleDateTimeString(selection.file.uploadedAt),
-                  version: selection.file.templateVersion,
-                })
-              }}
-            </small>
-          </div>
-          <div class="file__actions">
-            <el-button size="small" text data-testid="variable-download-file" @click="downloadMarked">
-              {{ t('proposal.variables_downloadMine') }}
-            </el-button>
-            <el-button v-if="!disabled" size="small" data-testid="variable-remove" @click="remove">
-              {{ t('proposal.variables_remove') }}
-            </el-button>
-          </div>
-        </div>
-        <ul v-if="selection.file" class="checks" data-testid="variable-checks" :aria-label="t('proposal.variables_checks')">
-          <li>{{ t('proposal.variables_checkType') }}</li>
-          <li>{{ t('proposal.variables_checkSize', { size: fileSize(selection.file.fileSize) }) }}</li>
-          <li>{{ t('proposal.variables_checkScan') }}</li>
-          <li>{{ t('proposal.variables_checkVersion', { version: selection.file.templateVersion }) }}</li>
-        </ul>
-
-        <div v-if="markedCount !== undefined" class="marked" data-testid="variable-marked">
-          <strong>{{ t('proposal.variables_marked', { count: markedCount }) }}</strong>
-          <ul class="marked__rows">
-            <li v-for="(row, index) in markedRows" :key="`${row.item}-${index}`">
-              <span class="mono">{{ row.item }}</span>
-              {{ row.description }}
-            </li>
-          </ul>
-          <p v-if="markedRows.length < markedCount" class="muted small" data-testid="variable-marked-capped">
-            {{ t('proposal.variables_markedCapped', { shown: markedRows.length, count: markedCount }) }}
+          <p v-if="isUploading" class="checking" role="status" data-testid="variable-checking">
+            {{ t('proposal.variables_checking') }}
           </p>
+
+          <div v-if="selection.file" class="file" data-testid="variable-file">
+            <div>
+              <span class="mono">{{ selection.file.fileName }}</span> · {{ fileSize(selection.file.fileSize) }}
+              <small class="muted">
+                {{
+                  t('proposal.variables_uploaded', {
+                    date: getLocaleDateTimeString(selection.file.uploadedAt),
+                    version: selection.file.templateVersion,
+                  })
+                }}
+              </small>
+            </div>
+            <div class="file__actions">
+              <el-button size="small" text data-testid="variable-download-file" @click="downloadMarked">
+                {{ t('proposal.variables_downloadMine') }}
+              </el-button>
+              <el-button v-if="!disabled" size="small" data-testid="variable-remove" @click="remove">
+                {{ t('proposal.variables_remove') }}
+              </el-button>
+            </div>
+          </div>
+          <ul
+            v-if="selection.file"
+            class="checks"
+            data-testid="variable-checks"
+            :aria-label="t('proposal.variables_checks')"
+          >
+            <li>{{ t('proposal.variables_checkType') }}</li>
+            <li>{{ t('proposal.variables_checkSize', { size: fileSize(selection.file.fileSize) }) }}</li>
+            <li>{{ t('proposal.variables_checkScan') }}</li>
+            <li>{{ t('proposal.variables_checkVersion', { version: selection.file.templateVersion }) }}</li>
+          </ul>
+
+          <div v-if="markedCount !== undefined" class="marked" data-testid="variable-marked">
+            <strong>{{ t('proposal.variables_marked', { count: markedCount }) }}</strong>
+            <ul class="marked__rows">
+              <li v-for="(row, index) in markedRows" :key="`${row.item}-${index}`">
+                <span class="mono">{{ row.item }}</span>
+                {{ row.description }}
+              </li>
+            </ul>
+            <p v-if="markedRows.length < markedCount" class="muted small" data-testid="variable-marked-capped">
+              {{ t('proposal.variables_markedCapped', { shown: markedRows.length, count: markedCount }) }}
+            </p>
+          </div>
+
+          <p v-if="!selection.file" class="muted" data-testid="variable-no-file">
+            {{ t('proposal.variables_noFile') }}
+          </p>
+
+          <el-upload
+            v-if="!disabled"
+            action=""
+            accept=".xlsx,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,text/csv"
+            :auto-upload="false"
+            :show-file-list="false"
+            :disabled="isUploading"
+            :on-change="onFileChosen"
+          >
+            <el-button :loading="isUploading" data-testid="variable-upload">
+              {{ selection.file ? t('proposal.variables_uploadAgain') : t('proposal.variables_upload') }}
+            </el-button>
+          </el-upload>
+          <p class="muted small">{{ t('proposal.variables_accepted') }}</p>
         </div>
+      </template>
 
-        <p v-if="!selection.file" class="muted" data-testid="variable-no-file">
-          {{ t('proposal.variables_noFile') }}
-        </p>
-
-        <el-upload
-          v-if="!disabled"
-          action=""
-          accept=".xlsx,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,text/csv"
-          :auto-upload="false"
-          :show-file-list="false"
-          :disabled="isUploading"
-          :on-change="onFileChosen"
-        >
-          <el-button :loading="isUploading" data-testid="variable-upload">
-            {{ selection.file ? t('proposal.variables_uploadAgain') : t('proposal.variables_upload') }}
-          </el-button>
-        </el-upload>
-        <p class="muted small">{{ t('proposal.variables_accepted') }}</p>
-      </div>
+      <p v-else-if="!isLoading" class="muted" data-testid="variable-no-template">
+        {{ t('proposal.variables_noTemplate') }}
+      </p>
     </template>
 
-    <p v-else-if="!isLoading" class="muted" data-testid="variable-no-template">
-      {{ t('proposal.variables_noTemplate') }}
-    </p>
-
-    <!-- Room for the free-text field "Anything else about the data you need?", which is built separately. -->
+    <!-- The Method B part of page 3 belongs to its own component and is given this place. -->
     <slot />
+
+    <VariableFreeTextField
+      :method="variableMethod"
+      :settings="settings"
+      :model-value="text"
+      :disabled="disabled"
+      :id-suffix="dataSourceKey"
+      @update:model-value="(value: string) => emit('update:text', value)"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
+import VariableFreeTextField from '@/components/configured-variables/VariableFreeTextField.vue'
 import useNotifications from '@/composables/use-notifications'
 import { VariableSelectionService } from '@/services/config-template/variable-selection.service'
 import type { IVariableSelection } from '@/types/config-template.types'
+import { VariableMethod } from '@/types/data-source-config.types'
+import type { IVariablesSettings } from '@/types/form-definition.types'
 import { getLocaleDateTimeString } from '@/utils/date.util'
 import { downloadBlob } from '@/utils/download-blob.util'
 import {
@@ -158,17 +178,27 @@ import {
 import { localizedText } from '@/utils/localized-text.util'
 import axios from 'axios'
 import { ElMessageBox, type UploadFile } from 'element-plus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const slots = useSlots()
 
 const props = defineProps<{
   /** The application; without one nothing can be stored yet. */
   proposalId?: string
   /** The configured data source this part belongs to. */
   dataSourceKey: string
+  /** Its variable method: Method A brings the template block, Method B its own part in the slot. */
+  variableMethod?: VariableMethod
+  /** The page-3 settings of the form version the application holds. */
+  settings?: IVariablesSettings
+  /** The free-text answer of this data source's part. */
+  text?: string
   /** Review mode, or an application the researcher can no longer change. */
   disabled?: boolean
 }>()
+
+const emit = defineEmits<{ 'update:text': [value: string] }>()
 
 const { t, te, locale } = useI18n()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
@@ -188,6 +218,18 @@ const refusal = ref<IRefusal | undefined>(undefined)
 const isUploading = ref(false)
 const isLoading = ref(false)
 const loadFailed = ref(false)
+
+/** Only a Method A data source hands out a template, so only it reads and shows the template block. */
+const isMethodA = computed(() => props.variableMethod === VariableMethod.A)
+
+/**
+ * The heading belongs to a block of its own: Method A's template, Method C's described field, or Method B's
+ * part once it is given in the slot. While Method B's part is rendered elsewhere on page 3, a heading here
+ * would read as a second variables section holding nothing but the free text.
+ */
+const hasOwnBlock = computed(
+  () => isMethodA.value || props.variableMethod === VariableMethod.C || Boolean(slots.default),
+)
 
 const guidanceText = computed(() => localizedText(selection.value?.template?.guidance?.text, locale.value))
 
@@ -234,11 +276,10 @@ const refuse = (fileName: string, error: unknown) => {
   }
 }
 
-
 /** A part that could not be read says so: "no template released yet" would be a statement about the data
  *  source, and the researcher would believe it. */
 const load = async () => {
-  if (!props.proposalId) {
+  if (!props.proposalId || !isMethodA.value) {
     return
   }
   isLoading.value = true
@@ -316,7 +357,7 @@ const remove = async () => {
   }
 }
 
-watch(() => [props.proposalId, props.dataSourceKey], load)
+watch(() => [props.proposalId, props.dataSourceKey, props.variableMethod], load)
 onMounted(load)
 </script>
 

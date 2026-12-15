@@ -6,6 +6,7 @@ import ElementPlus, { ElMessageBox } from 'element-plus'
 import { AxiosError, AxiosHeaders } from 'axios'
 import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
 import type { IVariableFile, IVariableSelection } from '@/types/config-template.types'
+import { VariableMethod } from '@/types/data-source-config.types'
 
 const get = vi.fn()
 const downloadTemplate = vi.fn()
@@ -74,7 +75,7 @@ const refusalText = () => screen.getByTestId('variable-refused').textContent ?? 
 
 const renderPart = async (props: Record<string, unknown> = {}) => {
   const result = render(VariableSelectionPart, {
-    props: { proposalId: 'p1', dataSourceKey: 'GEMTEX', ...props },
+    props: { proposalId: 'p1', dataSourceKey: 'GEMTEX', variableMethod: VariableMethod.A, ...props },
     global: { plugins: [ElementPlus] },
   })
   await flushPromises()
@@ -311,4 +312,86 @@ describe('VariableSelectionPart.vue', () => {
     expect(screen.queryByTestId('variable-no-template')).not.toBeInTheDocument()
   })
 
+  describe('the free-text field', () => {
+    it('is shown for every variable method, because no data source can remove it', async () => {
+      for (const method of [VariableMethod.A, VariableMethod.B, VariableMethod.C]) {
+        const { unmount } = await renderPart({ variableMethod: method })
+        expect(screen.getByTestId('variable-free-text')).toBeInTheDocument()
+        unmount()
+      }
+    })
+
+    it('keeps the heading for Method A and C, which bring a block of their own', async () => {
+      for (const method of [VariableMethod.A, VariableMethod.C]) {
+        const { unmount } = await renderPart({ variableMethod: method })
+        expect(screen.getByRole('heading', { name: 'proposal.variables_title' })).toBeInTheDocument()
+        unmount()
+      }
+    })
+
+    it('drops the heading for Method B, whose own part is rendered elsewhere on the page', async () => {
+      await renderPart({ variableMethod: VariableMethod.B })
+
+      expect(screen.queryByRole('heading', { name: 'proposal.variables_title' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('variable-free-text')).toBeInTheDocument()
+    })
+
+    it('takes the heading back once Method B gives its part in the slot', async () => {
+      render(VariableSelectionPart, {
+        props: { proposalId: 'p1', dataSourceKey: 'GEMTEX', variableMethod: VariableMethod.B },
+        slots: { default: '<p>The waves of the data dictionary</p>' },
+        global: { plugins: [ElementPlus] },
+      })
+      await flushPromises()
+
+      expect(screen.getByRole('heading', { name: 'proposal.variables_title' })).toBeInTheDocument()
+    })
+
+    it('leaves the template block out for Method B and C, and asks for no template', async () => {
+      await renderPart({ variableMethod: VariableMethod.C })
+
+      expect(get).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('variable-upload')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('variable-no-template')).not.toBeInTheDocument()
+      expect(screen.getByTestId('variable-free-text')).toBeInTheDocument()
+    })
+
+    it("shows a Method C description above the box, as the researcher's hint", async () => {
+      await renderPart({
+        variableMethod: VariableMethod.C,
+        settings: { methodCDescription: { en: 'Name the measurements you need' } },
+      })
+
+      expect(screen.getByTestId('variable-free-text-description')).toHaveTextContent(
+        'Name the measurements you need',
+      )
+      expect(screen.getByTestId('variable-free-text')).toHaveTextContent('proposal.variables_freeTextLabelC')
+    })
+
+    it('asks "Anything else about the data you need?" for Method A unless the data source renamed it', async () => {
+      const { unmount } = await renderPart()
+      expect(screen.getByTestId('variable-free-text')).toHaveTextContent('proposal.variables_freeTextLabel')
+      expect(screen.queryByTestId('variable-free-text-description')).not.toBeInTheDocument()
+      unmount()
+
+      await renderPart({ settings: { freeTextLabel: { en: 'Anything we should know?' } } })
+      expect(screen.getByTestId('variable-free-text')).toHaveTextContent('Anything we should know?')
+    })
+
+    it('shows the answer the application holds and reports every change', async () => {
+      const { emitted } = await renderPart({ text: 'Blood counts' })
+      const box = screen.getByTestId('variable-free-text-input') as HTMLTextAreaElement
+
+      expect(box.value).toBe('Blood counts')
+
+      await fireEvent.update(box, 'Blood counts and age')
+      expect(emitted()['update:text']).toEqual([['Blood counts and age']])
+    })
+
+    it('takes no answer in review mode', async () => {
+      await renderPart({ disabled: true })
+
+      expect(screen.getByTestId('variable-free-text-input')).toBeDisabled()
+    })
+  })
 })

@@ -11,7 +11,12 @@
       data-testid="configured-form-preview-no-draft"
       :description="t('admin.formPreview_noDraft')"
     />
-    <ConfiguredFormPreview v-else-if="form" :form="form" :catalogue="catalogue" />
+    <ConfiguredFormPreview
+      v-else-if="form"
+      :form="form"
+      :catalogue="catalogue"
+      :variable-method="variableMethod"
+    />
   </div>
 </template>
 
@@ -24,6 +29,7 @@ import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPr
 import useNotifications from '@/composables/use-notifications'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
 import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
+import type { VariableMethod } from '@/types/data-source-config.types'
 import type { IBasicField, IFormDefinition } from '@/types/form-definition.types'
 import { pickDataSourceKey } from '@/utils/data-source-admin-key.util'
 import axios from 'axios'
@@ -38,6 +44,7 @@ const forms = new FormDefinitionService()
 const key = ref<string | undefined>()
 const form = ref<IFormDefinition | undefined>()
 const catalogue = ref<IBasicField[]>([])
+const variableMethod = ref<VariableMethod | undefined>()
 const isLoading = ref(false)
 const loadFailed = ref(false)
 
@@ -49,6 +56,7 @@ onMounted(async () => {
       return
     }
     catalogue.value = await forms.getBasicFields()
+    variableMethod.value = (await dataSources.getOne(key.value)).variableMethod
     form.value = await forms.getDraft(key.value)
   } catch (error) {
     // 404: the data source has no draft yet; the page says so.

@@ -1,0 +1,104 @@
+<template>
+  <div class="variable-free-text" data-testid="variable-free-text" :data-method="method">
+    <label class="variable-free-text__label" :for="inputId">
+      {{ label }}
+      <span v-if="required" class="variable-free-text__required" aria-hidden="true">*</span>
+    </label>
+
+    <!-- The description the data source wrote stands above the box, as a hint, not as a placeholder. -->
+    <p v-if="description" class="variable-free-text__description" data-testid="variable-free-text-description">
+      {{ description }}
+    </p>
+
+    <el-input
+      :id="inputId"
+      :model-value="modelValue ?? ''"
+      type="textarea"
+      :autosize="{ minRows: 4, maxRows: 16 }"
+      :maxlength="maxLength"
+      :disabled="disabled"
+      :aria-required="required"
+      show-word-limit
+      data-testid="variable-free-text-input"
+      @update:model-value="(value: string) => emit('update:modelValue', value)"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The one free-text field of page 3. The researcher fills it in on page 3; the preview and the data source's
+ * own "What researchers see on page 3" pane show the same field without taking an answer.
+ *
+ * With Method C the data source's description is the field's hint and an answer is always required. With
+ * Method A and B the field asks "Anything else about the data you need?" unless the data source gave it
+ * another label, and the form version says whether it has to be answered.
+ */
+import { VariableMethod } from '@/types/data-source-config.types'
+import { FormElementType, type IVariablesSettings } from '@/types/form-definition.types'
+import { DEFAULT_TEXT_LIMITS } from '@/utils/configured-form'
+import { localizedText } from '@/utils/localized-text.util'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const props = withDefaults(
+  defineProps<{
+    /** The data source's variable method; it decides the label, the hint and whether an answer is required. */
+    method?: VariableMethod
+    /** The page-3 settings of the form version, draft or released. */
+    settings?: IVariablesSettings
+    modelValue?: string
+    /** Review mode, the preview, and the data source's own pane: the box is shown but takes nothing. */
+    disabled?: boolean
+    /** Tells two fields apart when a page shows more than one. */
+    idSuffix?: string
+  }>(),
+  { disabled: false },
+)
+
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+const { t, locale } = useI18n()
+
+/** The field follows the rules of a long-text question, so it takes as many characters as one. */
+const maxLength = DEFAULT_TEXT_LIMITS[FormElementType.LongText]
+
+const isMethodC = computed(() => props.method === VariableMethod.C)
+
+const inputId = computed(() => `variable-free-text-${props.idSuffix ?? 'page3'}`)
+
+const required = computed(() => isMethodC.value || Boolean(props.settings?.freeTextRequired))
+
+const description = computed(() =>
+  isMethodC.value ? localizedText(props.settings?.methodCDescription, locale.value) : '',
+)
+
+const label = computed(() => {
+  if (isMethodC.value) {
+    return t('proposal.variables_freeTextLabelC')
+  }
+  return localizedText(props.settings?.freeTextLabel, locale.value) || t('proposal.variables_freeTextLabel')
+})
+</script>
+
+<style lang="scss" scoped>
+.variable-free-text {
+  margin-top: 24px;
+
+  &__label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  &__required {
+    color: var(--el-color-danger);
+  }
+
+  &__description {
+    margin: 0 0 8px;
+    color: var(--el-text-color-secondary);
+    white-space: pre-line;
+  }
+}
+</style>

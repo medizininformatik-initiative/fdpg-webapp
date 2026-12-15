@@ -29,8 +29,18 @@
 
       <ConfiguredQuestionList v-model="answers" :elements="form.elements" :page="page" :read-only="readOnly" />
 
+      <!-- Page 3's free-text field, which every form has and no data source can remove. -->
+      <VariableFreeTextField
+        v-if="page === WizardPage.Variables"
+        :method="variableMethod"
+        :settings="form.variables"
+        disabled
+        id-suffix="preview"
+      />
+
+      <!-- Page 3 always asks the free-text field, so it is never an empty page. -->
       <el-empty
-        v-if="basicFieldsOfPage.length === 0 && questionCount === 0"
+        v-if="basicFieldsOfPage.length === 0 && questionCount === 0 && page !== WizardPage.Variables"
         :description="t('proposal.configuredForm_emptyPage')"
         :image-size="60"
       />
@@ -45,16 +55,20 @@
  * here are never saved.
  */
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
-import type { IBasicField, IFormDraftSave } from '@/types/form-definition.types'
+import VariableFreeTextField from '@/components/configured-variables/VariableFreeTextField.vue'
+import type { VariableMethod } from '@/types/data-source-config.types'
+import { type IBasicField, type IFormDraftSave, WizardPage } from '@/types/form-definition.types'
 import { type ConfiguredAnswers, questionsOfPage } from '@/utils/configured-form'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
   defineProps<{
-    form: Pick<IFormDraftSave, 'basicFields' | 'elements'>
+    form: Pick<IFormDraftSave, 'basicFields' | 'elements' | 'variables'>
     /** The basic-field catalogue (`GET /form-definitions/basic-fields`), for each field's page and order. */
     catalogue: IBasicField[]
+    /** The data source's variable method; it decides what page 3's free-text field asks for. */
+    variableMethod?: VariableMethod
     /** True: nothing can be typed. False: the reviewer can try the questions; nothing is saved. */
     readOnly?: boolean
   }>(),
