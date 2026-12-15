@@ -123,7 +123,7 @@ export interface IFormDefinition extends IFormDraftSave {
 }
 
 export interface IFormProblem {
-  /** Text key: `formEditor.problem.<code>`. */
+  /** Text key: `admin.formProblem_<code>`. */
   code: string
   fieldId?: string
   page?: number
