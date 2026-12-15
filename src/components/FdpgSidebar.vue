@@ -133,6 +133,12 @@ const mainMenuMap: Menu = {
       title: 'sidebar.variables',
       icon: 'bi bi-table',
     },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminPreview,
+      title: 'admin.formPreview_title',
+      icon: 'bi bi-eye-fill',
+    },
   ],
   [Role.Admin]: [
     {
