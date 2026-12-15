@@ -11,8 +11,8 @@ import type { IConditionalApproval, IProjectComponent, IProposal } from '@/types
 import {
   CONDITION_ANSWER_SENT_KEY,
   CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionAnswerHooks,
   type ConditionReviewMode,
-  type SettleBeforeAnswer,
 } from '@/types/diz-condition-approval.types'
 import { BadRequestError } from '@/types/bad-request-error.enum'
 import { Role } from '@/types/oidc.types'
@@ -64,7 +64,7 @@ const setup = ({
 }: ISetupOptions = {}) => {
   const uacCondition = { location: 'UKL', conditionReasoning: '', dataAmount: 10, ...condition } as IConditionalApproval
   const answerSent = ref(isAnswerSent)
-  const registerSettle = vi.fn<(settle: SettleBeforeAnswer | undefined) => void>()
+  const registerSettle = vi.fn<(hooks: ConditionAnswerHooks | undefined) => void>()
   const wrapper = mount(ProjectTodosConditionReview, {
     props: { uacCondition, mode, isDraft, autoSaveComponents },
     global: {
@@ -85,9 +85,10 @@ const setup = ({
       stubs: { FdpgTextEditor: true, FdpgFormItem: true, FdpgLabel: true, FdpgNumberInput: true },
     },
   })
-  // The step's settle function as the page receives it
-  const settleBeforeAnswer = (isAccept: boolean) => registerSettle.mock.calls[0][0]!(isAccept)
-  return { wrapper, uacCondition, answerSent, registerSettle, settleBeforeAnswer }
+  // The step's hooks as the page receives them
+  const settleBeforeAnswer = (isAccept: boolean) => registerSettle.mock.calls[0][0]!.settleBeforeAnswer(isAccept)
+  const answerFailed = () => registerSettle.mock.calls[0][0]!.answerFailed()
+  return { wrapper, uacCondition, answerSent, registerSettle, settleBeforeAnswer, answerFailed }
 }
 
 const checkboxes = (wrapper: VueWrapper) => wrapper.findAll('[data-testId="project-components-checklist"] .el-checkbox')
@@ -953,12 +954,20 @@ describe('ProjectTodosConditionReview.vue', () => {
     })
 
     describe('before the step sends the answer', () => {
+      const slowSave = () => {
+        let finishSave: () => void = () => {}
+        vi.mocked(useProposalStore().setLocationProjectComponents).mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishSave = resolve)),
+        )
+        return () => finishSave()
+      }
+
       it('drops a change still waiting for its delay before ✓, which sends it with the answer', async () => {
         const { wrapper, settleBeforeAnswer } = setupAutoSave()
         await flushPromises()
         await setAmount(wrapper, ID_B, 9)
 
-        await settleBeforeAnswer(true)
+        expect(await settleBeforeAnswer(true)).toEqual([{ projectComponentId: ID_B, dataAmount: 9 }])
         await advance(2000)
         expect(useProposalStore().setLocationProjectComponents).not.toHaveBeenCalled()
       })
@@ -966,10 +975,7 @@ describe('ProjectTodosConditionReview.vue', () => {
       it('waits for a running save before ✓', async () => {
         const { wrapper, settleBeforeAnswer } = setupAutoSave()
         await flushPromises()
-        let finishSave: () => void = () => {}
-        vi.mocked(useProposalStore().setLocationProjectComponents).mockImplementationOnce(
-          () => new Promise<void>((resolve) => (finishSave = resolve)),
-        )
+        const finishSave = slowSave()
         await setAmount(wrapper, ID_B, 9)
         await advance(1000)
 
@@ -983,21 +989,113 @@ describe('ProjectTodosConditionReview.vue', () => {
         expect(isSettled).toBe(true)
       })
 
+      it('does not send a change queued behind a running save before ✓; ✓ returns it to send it itself', async () => {
+        const { wrapper, settleBeforeAnswer } = setupAutoSave()
+        await flushPromises()
+        const store = useProposalStore()
+        const finishSave = slowSave()
+        await setAmount(wrapper, ID_B, 9)
+        await advance(1000)
+        // Its delay ends while the first save runs, so it is queued behind it
+        await setAmount(wrapper, ID_B, 7)
+        await advance(1000)
+
+        const settled = settleBeforeAnswer(true)
+        finishSave()
+        expect(await settled).toEqual([{ projectComponentId: ID_B, dataAmount: 7 }])
+        await advance(2000)
+        expect(store.setLocationProjectComponents).toHaveBeenCalledTimes(1)
+        expect(store.setLocationProjectComponents).toHaveBeenCalledWith('proposal-id', [
+          { projectComponentId: ID_B, dataAmount: 9 },
+        ])
+      })
+
+      it('takes no component change and saves nothing from the click on ✓ until ✓ fails', async () => {
+        const { wrapper, settleBeforeAnswer } = setupAutoSave()
+        await flushPromises()
+
+        await settleBeforeAnswer(true)
+        await flushPromises()
+        expect(checkboxes(wrapper).every((checkbox) => checkbox.classes().includes('is-disabled'))).toBe(true)
+        expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(true)
+        // A change that still reaches the step (for example, typed before the inputs locked) arms no save
+        await setAmount(wrapper, ID_B, 5)
+        await advance(2000)
+        expect(useProposalStore().setLocationProjectComponents).not.toHaveBeenCalled()
+      })
+
+      it('saves a change that ✓ was to carry when ✓ fails without a reload', async () => {
+        const { wrapper, settleBeforeAnswer, answerFailed } = setupAutoSave()
+        await flushPromises()
+        const store = useProposalStore()
+        await setAmount(wrapper, ID_B, 9)
+        await settleBeforeAnswer(true)
+
+        answerFailed()
+        await flushPromises()
+        expect(store.setLocationProjectComponents).toHaveBeenCalledTimes(1)
+        expect(store.setLocationProjectComponents).toHaveBeenCalledWith('proposal-id', [
+          { projectComponentId: ID_B, dataAmount: 9 },
+        ])
+        expect(saveState(wrapper).text()).toBe('proposal.projectComponentsSaved')
+        expect(checkboxes(wrapper)[0].classes()).not.toContain('is-disabled')
+        expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(false)
+      })
+
+      it('shows "Not saved" for a change that cannot be saved when ✓ fails', async () => {
+        const { wrapper, settleBeforeAnswer, answerFailed } = setupAutoSave()
+        await flushPromises()
+        await tick(wrapper, 0, true)
+        await settleBeforeAnswer(true)
+
+        answerFailed()
+        await advance(2000)
+        expect(useProposalStore().setLocationProjectComponents).not.toHaveBeenCalled()
+        expect(saveState(wrapper).text()).toBe('proposal.projectComponentsNotSavedNumber')
+      })
+
+      it('sends nothing when ✓ fails with the stored state on screen', async () => {
+        const { settleBeforeAnswer, answerFailed } = setupAutoSave()
+        await flushPromises()
+        await settleBeforeAnswer(true)
+
+        answerFailed()
+        await advance(2000)
+        expect(useProposalStore().setLocationProjectComponents).not.toHaveBeenCalled()
+      })
+
       it('sends a change still waiting for its delay before ✗, because the decline may be cancelled', async () => {
         const { wrapper, settleBeforeAnswer } = setupAutoSave()
         await flushPromises()
         await setAmount(wrapper, ID_B, 9)
 
-        await settleBeforeAnswer(false)
+        expect(await settleBeforeAnswer(false)).toBeUndefined()
         expect(useProposalStore().setLocationProjectComponents).toHaveBeenCalledTimes(1)
         await advance(2000)
         expect(useProposalStore().setLocationProjectComponents).toHaveBeenCalledTimes(1)
+        expect(amountInput(wrapper, ID_B)?.props('readonly')).toBe(false)
+      })
+
+      it('settles without an error when the save and the reload after it both fail', async () => {
+        const { wrapper, settleBeforeAnswer } = setupAutoSave()
+        await flushPromises()
+        const store = useProposalStore()
+        vi.mocked(store.setLocationProjectComponents).mockRejectedValueOnce(new Error('network'))
+        vi.mocked(store.setCurrentProposal).mockRejectedValueOnce(new Error('network'))
+        await setAmount(wrapper, ID_B, 9)
+
+        await expect(settleBeforeAnswer(false)).resolves.toBeUndefined()
+        expect(showErrorMessage).toHaveBeenCalledWith('general.failedSubmit')
+        expect(store.setCurrentProposal).toHaveBeenCalledTimes(1)
       })
 
       it('registers itself with the page and removes itself when it closes', async () => {
         const { wrapper, registerSettle } = setupAutoSave()
         await flushPromises()
-        expect(registerSettle).toHaveBeenCalledWith(expect.any(Function))
+        expect(registerSettle).toHaveBeenCalledWith({
+          settleBeforeAnswer: expect.any(Function),
+          answerFailed: expect.any(Function),
+        })
 
         wrapper.unmount()
         expect(registerSettle).toHaveBeenLastCalledWith(undefined)

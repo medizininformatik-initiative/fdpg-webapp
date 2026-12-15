@@ -17,7 +17,7 @@ import { BadRequestError } from '@/types/bad-request-error.enum'
 import {
   CONDITION_ANSWER_SENT_KEY,
   CONDITION_ANSWER_SETTLE_KEY,
-  type SettleBeforeAnswer,
+  type ConditionAnswerHooks,
 } from '@/types/diz-condition-approval.types'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { flushPromises } from '@vue/test-utils'
@@ -336,7 +336,8 @@ describe('DizMemberDetails', () => {
       expect(proposalStore.setCurrentProposal).toHaveBeenCalledWith('proposalId')
     })
 
-    // Section 5.3 (D2, D3): FDPG's acceptance and the signature make the answer read-only. Section 5.6 (D6): a positive answer saves its components on change.
+    // Section 5.3 (D2, D3): FDPG's acceptance and the signature make the answer read-only, and the step says which.
+    // Section 5.6 (D6): a positive answer saves its components on change.
     describe('mode of the step', () => {
       it.each([
         [
@@ -348,6 +349,7 @@ describe('DizMemberDetails', () => {
           LocationState.DizConditionCheck,
           'full',
           false,
+          undefined,
         ],
         [
           'LOCATION CHECK, answer without condition',
@@ -355,6 +357,7 @@ describe('DizMemberDetails', () => {
           LocationState.UacApproved,
           'full',
           true,
+          undefined,
         ],
         [
           'LOCATION CHECK, condition pending at FDPG',
@@ -365,6 +368,7 @@ describe('DizMemberDetails', () => {
           LocationState.ConditionalApprovalPending,
           'full',
           true,
+          undefined,
         ],
         [
           'LOCATION CHECK, condition declined by FDPG',
@@ -375,6 +379,7 @@ describe('DizMemberDetails', () => {
           LocationState.ConditionalApprovalDeclined,
           'full',
           false,
+          undefined,
         ],
         [
           'LOCATION CHECK, condition accepted by FDPG',
@@ -382,6 +387,7 @@ describe('DizMemberDetails', () => {
           LocationState.ConditionalApprovalAccepted,
           'readonly',
           false,
+          'accepted',
         ],
         [
           'LOCATION CHECK, accepted condition of an excluded location',
@@ -393,6 +399,7 @@ describe('DizMemberDetails', () => {
           LocationState.RequestedButExcluded,
           'readonly',
           false,
+          undefined,
         ],
         [
           'CONTRACTING, not signed, no condition',
@@ -400,6 +407,7 @@ describe('DizMemberDetails', () => {
           LocationState.UacApproved,
           'full',
           true,
+          undefined,
         ],
         [
           'CONTRACTING, not signed, condition pending at FDPG',
@@ -410,6 +418,7 @@ describe('DizMemberDetails', () => {
           LocationState.ConditionalApprovalPending,
           'full',
           true,
+          undefined,
         ],
         [
           'CONTRACTING, condition accepted by FDPG, not signed',
@@ -417,6 +426,7 @@ describe('DizMemberDetails', () => {
           LocationState.ResearcherAcceptedContract,
           'readonly',
           false,
+          'accepted',
         ],
         [
           'CONTRACTING, signed (signedContracts), no condition',
@@ -424,6 +434,7 @@ describe('DizMemberDetails', () => {
           LocationState.SignedContract,
           'readonly',
           false,
+          'signed',
         ],
         [
           'CONTRACTING, signed (isContractSigned), no condition',
@@ -431,6 +442,7 @@ describe('DizMemberDetails', () => {
           LocationState.SignedContract,
           'readonly',
           false,
+          'signed',
         ],
         [
           'CONTRACTING, condition accepted by FDPG, signed',
@@ -442,6 +454,7 @@ describe('DizMemberDetails', () => {
           LocationState.SignedContract,
           'readonly',
           false,
+          'signed',
         ],
         [
           'CONTRACTING, excluded location',
@@ -453,6 +466,7 @@ describe('DizMemberDetails', () => {
           LocationState.RequestedButExcluded,
           'readonly',
           false,
+          undefined,
         ],
         [
           'EXPECT DATA DELIVERY, signed',
@@ -460,6 +474,7 @@ describe('DizMemberDetails', () => {
           LocationState.SignedContract,
           'readonly',
           false,
+          undefined,
         ],
         [
           'FINISHED PROJECT, signed',
@@ -467,14 +482,17 @@ describe('DizMemberDetails', () => {
           LocationState.SignedContract,
           'readonly',
           false,
+          undefined,
         ],
-      ])('%s: %s', async (_label, answer, locationStatus, expectedMode, expectedAutoSave) => {
+      ])('%s: %s', async (_label, answer, locationStatus, expectedMode, expectedAutoSave, expectedLockReason) => {
         const todoWrapper = await mountWithAnswer(answer as Partial<IProposal>, locationStatus)
         const todo = getConditionTodo(todoWrapper)
 
         expect(todo.conditionMode).toBe(expectedMode)
         expect(todo.readonly).toBe(expectedMode === 'readonly')
         expect(!!todo.autoSaveComponents).toBe(expectedAutoSave)
+        // The step names FDPG's acceptance and the signature as the reason, and no other read-only state
+        expect(todo.conditionLockReason).toBe(expectedLockReason)
       })
 
       it('the step action always takes the full route, also with auto-save', async () => {
@@ -534,27 +552,85 @@ describe('DizMemberDetails', () => {
 
     // Section 5.6: the step's component auto-save finishes before ✓ or ✗ sends the answer.
     describe('settling the auto-save before the answer', () => {
-      const registerSettle = (todoWrapper: ReturnType<typeof mountComponent>, settle?: SettleBeforeAnswer) =>
+      const registerHooks = (todoWrapper: ReturnType<typeof mountComponent>, hooks?: ConditionAnswerHooks) =>
         (
           todoWrapper.vm.$ as unknown as {
-            provides: Record<symbol, (settle: SettleBeforeAnswer | undefined) => void>
+            provides: Record<symbol, (hooks: ConditionAnswerHooks | undefined) => void>
           }
-        ).provides[CONDITION_ANSWER_SETTLE_KEY as symbol](settle)
+        ).provides[CONDITION_ANSWER_SETTLE_KEY as symbol](hooks)
+      const stepHooks = (components?: typeof entries) => ({
+        settleBeforeAnswer: vi.fn((_isAccept: boolean) => Promise.resolve(components)),
+        answerFailed: vi.fn(),
+      })
 
       it('waits for the step before ✓ sends the answer', async () => {
         const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
         let finishSettle: () => void = () => {}
-        const settle = vi.fn(() => new Promise<void>((resolve) => (finishSettle = resolve)))
-        registerSettle(todoWrapper, settle)
+        const hooks = stepHooks()
+        hooks.settleBeforeAnswer.mockImplementationOnce(
+          () => new Promise((resolve) => (finishSettle = () => resolve(undefined))),
+        )
+        registerHooks(todoWrapper, hooks)
 
         void getConditionTodo(todoWrapper).action(true, 30, '', entries)
         await flushPromises()
-        expect(settle).toHaveBeenCalledWith(true)
+        expect(hooks.settleBeforeAnswer).toHaveBeenCalledWith(true)
         expect(proposalStore.setDizConditionApproval).not.toHaveBeenCalled()
 
         finishSettle()
         await flushPromises()
         expect(proposalStore.setDizConditionApproval).toHaveBeenCalledTimes(1)
+        expect(hooks.answerFailed).not.toHaveBeenCalled()
+      })
+
+      it('sends the components the step returns after the settle, not those of the click', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        const afterSettle = [{ projectComponentId: ID_A, dataAmount: 7 }]
+        registerHooks(todoWrapper, stepHooks(afterSettle))
+
+        await getConditionTodo(todoWrapper).action(true, 30, 'Condition', entries)
+        await flushPromises()
+
+        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledWith('proposalId', {
+          value: true,
+          dataAmount: 30,
+          conditionReasoning: 'Condition',
+          projectComponentDataAmounts: afterSettle,
+        })
+      })
+
+      it.each([
+        ['a network error', () => new Error('network'), false],
+        ['a 403, after the reload', () => apiError(403), true],
+        ['a 403 whose reload fails too', () => apiError(403), true],
+      ])('tells the step when ✓ fails with %s', async (label, error, isReloaded) => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        const hooks = stepHooks()
+        registerHooks(todoWrapper, hooks)
+        proposalStore.setCurrentProposal.mockClear()
+        if (label.includes('reload fails')) {
+          proposalStore.setCurrentProposal.mockRejectedValueOnce(new Error('network'))
+        }
+        proposalStore.setDizConditionApproval.mockRejectedValueOnce(error())
+
+        await expect(getConditionTodo(todoWrapper).action(true, 30, '', entries)).resolves.toBeUndefined()
+        await flushPromises()
+
+        expect(proposalStore.setCurrentProposal).toHaveBeenCalledTimes(isReloaded ? 1 : 0)
+        expect(hooks.answerFailed).toHaveBeenCalledTimes(1)
+        expect(useRouter().push).not.toHaveBeenCalled()
+      })
+
+      it('tells the step when ✓ has no data amount to send', async () => {
+        const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
+        const hooks = stepHooks()
+        registerHooks(todoWrapper, hooks)
+
+        await getConditionTodo(todoWrapper).action(true, undefined, '', entries)
+
+        expect(showErrorMessage).toHaveBeenCalledWith('general.failedSubmit')
+        expect(proposalStore.setDizConditionApproval).not.toHaveBeenCalled()
+        expect(hooks.answerFailed).toHaveBeenCalledTimes(1)
       })
 
       it('waits for the step before ✗ opens the decline dialog', async () => {
@@ -562,26 +638,30 @@ describe('DizMemberDetails', () => {
           { locationConditionDraft: [{ location: 'UKL', dataAmount: 30 } as IConditionalApproval] },
           LocationState.DizConditionCheck,
         )
-        const settle = vi.fn(() => Promise.resolve())
-        registerSettle(todoWrapper, settle)
+        const hooks = stepHooks()
+        registerHooks(todoWrapper, hooks)
 
         await getConditionTodo(todoWrapper).action(false)
 
-        expect(settle).toHaveBeenCalledWith(false)
+        expect(hooks.settleBeforeAnswer).toHaveBeenCalledWith(false)
+        expect(hooks.answerFailed).not.toHaveBeenCalled()
         expect(todoWrapper.findAllComponents(DeclineDialog)[0].props('modelValue')).toBe(true)
       })
 
       it('sends the answer without waiting once the step has removed itself', async () => {
         const todoWrapper = await mountWithAnswer({ uacApprovals: [uacVote()] })
-        const settle = vi.fn(() => Promise.resolve())
-        registerSettle(todoWrapper, settle)
-        registerSettle(todoWrapper, undefined)
+        const hooks = stepHooks()
+        registerHooks(todoWrapper, hooks)
+        registerHooks(todoWrapper, undefined)
 
         await getConditionTodo(todoWrapper).action(true, 30, '', entries)
         await flushPromises()
 
-        expect(settle).not.toHaveBeenCalled()
-        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledTimes(1)
+        expect(hooks.settleBeforeAnswer).not.toHaveBeenCalled()
+        expect(proposalStore.setDizConditionApproval).toHaveBeenCalledWith(
+          'proposalId',
+          expect.objectContaining({ projectComponentDataAmounts: entries }),
+        )
       })
     })
   })

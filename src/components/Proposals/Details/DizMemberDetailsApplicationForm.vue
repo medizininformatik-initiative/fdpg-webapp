@@ -71,8 +71,9 @@ import type { DizApprovalDecision } from '@/types/diz-approval.types'
 import {
   CONDITION_ANSWER_SENT_KEY,
   CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionAnswerHooks,
+  type ConditionLockReason,
   type ConditionReviewMode,
-  type SettleBeforeAnswer,
 } from '@/types/diz-condition-approval.types'
 import type { IProjectTodo } from '@/types/project-todo.interface'
 import {
@@ -157,9 +158,9 @@ const locationMapRef: Ref<Record<string, ILocation>> = ref({})
 const isConditionAnswerSent = ref(false)
 provide(CONDITION_ANSWER_SENT_KEY, isConditionAnswerSent)
 // The step's component auto-save is settled before ✓ or ✗ sends the answer, so the two never run at the same time
-let settleBeforeAnswer: SettleBeforeAnswer | undefined
-provide(CONDITION_ANSWER_SETTLE_KEY, (settle) => {
-  settleBeforeAnswer = settle
+let conditionAnswerHooks: ConditionAnswerHooks | undefined
+provide(CONDITION_ANSWER_SETTLE_KEY, (hooks) => {
+  conditionAnswerHooks = hooks
 })
 
 const possibleLocations = computed(() =>
@@ -190,25 +191,36 @@ const hasErrorCode = (error: unknown, code: BadRequestError): boolean =>
   axios.isAxiosError(error) &&
   (error.response?.data?.errors ?? []).some((apiError: { code?: string }) => apiError.code === code)
 
+// Loads the stored state again after an error. A failed reload (for example, the network is down) keeps the screen;
+// the error message is already shown.
+const reloadAfterError = async () => {
+  try {
+    await proposalStore.setCurrentProposal(proposalId.value)
+  } catch {
+    // keep the screen
+  }
+}
+
 // The same error handling for both routes of the answer: the selection error means the list changed in the
 // meantime, 403 means the answer can no longer be changed this way. Both reload the page to the stored state.
 const showComponentAnswerError = async (error: unknown) => {
   if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
     showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
-    await proposalStore.setCurrentProposal(proposalId.value)
+    await reloadAfterError()
   } else if (axios.isAxiosError(error) && error.response?.status === 403) {
     showErrorMessage(t('proposal.componentAnswerNotChangeable'))
-    await proposalStore.setCurrentProposal(proposalId.value)
+    await reloadAfterError()
   } else {
     showErrorMessage(t('general.failedSubmit'))
   }
 }
 
+// Returns whether the answer was sent
 const acceptConditionCheck = async (
   dataAmount: number,
   conditionReasoning?: string,
   projectComponentDataAmounts?: IProjectComponentDataAmount[],
-) => {
+): Promise<boolean> => {
   try {
     await proposalStore.setDizConditionApproval(proposalId.value, {
       value: true,
@@ -216,12 +228,14 @@ const acceptConditionCheck = async (
       conditionReasoning,
       projectComponentDataAmounts: projectComponentDataAmounts ?? [],
     })
-    isConditionAnswerSent.value = true
-    showSuccessMessage(t('general.submitted'))
-    await router.push({ name: RouteName.Dashboard })
   } catch (error) {
     await showComponentAnswerError(error)
+    return false
   }
+  isConditionAnswerSent.value = true
+  showSuccessMessage(t('general.submitted'))
+  await router.push({ name: RouteName.Dashboard })
+  return true
 }
 
 const setDizApproval = async (decision: DizApprovalDecision) => {
@@ -398,6 +412,22 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
       return hasSigned || isConditionFdpgAccepted ? 'readonly' : 'full'
     }
     const mode = getMode()
+    // The step names these two reasons for a read-only answer; other read-only states show no reason
+    const getLockReason = (): ConditionLockReason | undefined => {
+      if (mode !== 'readonly') {
+        return undefined
+      }
+      const isLockableState =
+        !isExcluded &&
+        currentProposal.status === (afterLocationCheck ? ProposalStatus.Contracting : ProposalStatus.LocationCheck)
+      if (!isLockableState) {
+        return undefined
+      }
+      if (hasSigned) {
+        return 'signed'
+      }
+      return isConditionFdpgAccepted ? 'accepted' : undefined
+    }
     // A positive answer that FDPG has not declined: its ticks and numbers then save themselves (decision D6)
     const hasPositiveAnswer =
       !!uacVote || !!(conditionalApproval && !(conditionalApproval.reviewedAt && !conditionalApproval.isAccepted))
@@ -431,6 +461,7 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
         readonly: mode === 'readonly',
         conditionMode: mode,
         autoSaveComponents: mode === 'full' && hasPositiveAnswer,
+        conditionLockReason: getLockReason(),
         additionalData: { isDraft: !!conditionDraft },
       },
     ]
@@ -454,15 +485,22 @@ const handleConditionDecision = async (
   updatedConditionReasoning?: string,
   projectComponentDataAmounts?: IProjectComponentDataAmount[],
 ) => {
-  await settleBeforeAnswer?.(decision)
-  if (decision === true) {
-    if (!dataAmount) {
-      showErrorMessage(t('general.failedSubmit'))
-      return
-    }
-    await acceptConditionCheck(dataAmount, updatedConditionReasoning, projectComponentDataAmounts)
-  } else {
+  const hooks = conditionAnswerHooks
+  if (decision !== true) {
+    await hooks?.settleBeforeAnswer(false)
     isDeclineDialogOpen.value = true
+    return
+  }
+  // ✓ sends the components as they are once the auto-save has settled, not as they were at the click
+  const componentsToSend = (await hooks?.settleBeforeAnswer(true)) ?? projectComponentDataAmounts
+  if (!dataAmount) {
+    showErrorMessage(t('general.failedSubmit'))
+    hooks?.answerFailed()
+    return
+  }
+  const isSent = await acceptConditionCheck(dataAmount, updatedConditionReasoning, componentsToSend)
+  if (!isSent) {
+    hooks?.answerFailed()
   }
 }
 

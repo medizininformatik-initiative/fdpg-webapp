@@ -42,7 +42,7 @@
       <p>{{ t('proposal.projectComponentsSelectDescription') }}</p>
       <el-checkbox-group v-model="selectedIds" class="contract-condition-row project-components-checklist">
         <div v-for="component in components" :key="component._id" class="project-component-row">
-          <FdpgCheckbox :value="component._id as string" :disabled="mode === 'readonly' || component.crossedOut">
+          <FdpgCheckbox :value="component._id as string" :disabled="areComponentsLocked || component.crossedOut">
             <template v-if="component.crossedOut">
               <s>{{ component.name }}</s>
               <span class="visually-hidden"> ({{ t('proposal.projectComponentsCrossedOutLabel') }})</span>
@@ -59,7 +59,7 @@
               v-model="amounts[component._id as string]"
               placeholder="proposal.acceptContractDataVolumePlaceholder"
               :data-testId="'input__projectComponentDataAmount__' + component._id"
-              :readonly="mode === 'readonly'"
+              :readonly="areComponentsLocked"
             />
             <p
               v-if="getAmountError(component._id as string)"
@@ -113,6 +113,7 @@ import type { IConditionalApproval, IProjectComponentDataAmount } from '@/types/
 import {
   CONDITION_ANSWER_SENT_KEY,
   CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionAnswerHooks,
   type ConditionReviewMode,
 } from '@/types/diz-condition-approval.types'
 import { BadRequestError } from '@/types/bad-request-error.enum'
@@ -325,6 +326,10 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 let saveLoop: Promise<void> | undefined
 let isSaveQueued = false
 let isUnmounted = false
+// True from the click on ✓ until it fails: the components cannot be changed and nothing is auto-saved, because ✓
+// sends them itself
+const isAnswerSending = ref(false)
+const areComponentsLocked = computed(() => props.mode === 'readonly' || isAnswerSending.value)
 
 const isAutoSaveActive = computed(() => props.autoSaveComponents && props.mode === 'full')
 const hasUnsavedComponents = computed(
@@ -384,8 +389,14 @@ const showAutoSaveError = async (error: unknown) => {
   } else {
     showErrorMessage(t('general.failedSubmit'))
   }
-  if (!isUnmounted) {
+  if (isUnmounted) {
+    return
+  }
+  try {
     await proposalStore.setCurrentProposal(proposalId.value)
+  } catch {
+    // A failed reload (for example, the network is down) keeps the screen; the message above is shown. The save loop
+    // must not fail, or leaving the page and ✓ would stop working.
   }
 }
 
@@ -447,25 +458,40 @@ const settleSaves = async () => {
 }
 
 // Called by the page before ✓ or ✗ sends the answer, so the two routes never run at the same time. ✓ sends the
-// components with the answer, so a change still waiting for its delay is not sent separately (no extra history
-// entry). Before ✗ it is sent, because the user may still cancel the decline.
-const settleBeforeAnswer = async (isAccept: boolean) => {
-  if (isAccept) {
-    cancelScheduledSave()
-    if (saveLoop) {
-      await saveLoop
-    }
-  } else {
+// components with the answer, so a change waiting for its delay or queued behind a running save is not sent
+// separately (no extra history entry), and no change can be made until ✓ has finished. ✓ then sends the components
+// as they are after the settle. Before ✗ a waiting change is sent, because the user may still cancel the decline.
+const settleBeforeAnswer = async (isAccept: boolean): Promise<IProjectComponentDataAmount[] | undefined> => {
+  if (!isAccept) {
     await settleSaves()
+    return undefined
+  }
+  isAnswerSending.value = true
+  cancelScheduledSave()
+  isSaveQueued = false
+  if (saveLoop) {
+    await saveLoop
+  }
+  return selectedEntries.value.map((entry) => ({ ...entry }))
+}
+
+// ✓ did not send the answer. After an error that reloads the page, the screen shows the stored state again. After
+// any other error, a component change that ✓ was to carry is saved again, or the status line says why it cannot be.
+const answerFailed = () => {
+  isAnswerSending.value = false
+  if (!isUnmounted && hasUnsavedComponents.value && canAutoSave.value) {
+    void saveComponentsNow()
   }
 }
-const registerSettleBeforeAnswer = inject(CONDITION_ANSWER_SETTLE_KEY, undefined)
-registerSettleBeforeAnswer?.(settleBeforeAnswer)
+
+const registerConditionAnswerHooks = inject(CONDITION_ANSWER_SETTLE_KEY, undefined)
+const conditionAnswerHooks: ConditionAnswerHooks = { settleBeforeAnswer, answerFailed }
+registerConditionAnswerHooks?.(conditionAnswerHooks)
 
 watch(
   () => getEntriesKey(selectedEntries.value),
   (entriesKey) => {
-    if (!isAutoSaveActive.value) {
+    if (!isAutoSaveActive.value || isAnswerSending.value) {
       return
     }
     cancelScheduledSave()
@@ -575,7 +601,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   isUnmounted = true
-  registerSettleBeforeAnswer?.(undefined)
+  registerConditionAnswerHooks?.(undefined)
   // A change still waiting for its delay is sent now, but only under the DIZ role: the API refuses it from any other.
   if (authStore.singleKnownRole === Role.DizMember) {
     void settleSaves()
