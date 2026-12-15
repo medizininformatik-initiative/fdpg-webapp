@@ -913,7 +913,9 @@
     "projectComponentsNotSavedNoTick": "Not saved: tick at least one project component.",
     "projectComponentsNotSavedNumber": "Not saved: enter a valid number for every ticked project component.",
     "projectComponentsNotSavedAboveTotal": "Not saved: a number is above the data volume you sent. Send both with the ✓ button of this step.",
-    "projectComponentsNotSavedLeaveConfirm": "Your changes to the project components are not saved. Leave the page and discard them?"
+    "projectComponentsNotSavedLeaveConfirm": "Your changes to the project components are not saved. Leave the page and discard them?",
+    "answerLockedAccepted": "Your answer can no longer be changed because FDPG has accepted your condition. Please contact FDPG if you need a change.",
+    "answerLockedSigned": "Your answer can no longer be changed because your location has signed the contract. Please contact FDPG if you need a change."
   },
   "roles": {
     "FdpgMember": "FDPG Employee",

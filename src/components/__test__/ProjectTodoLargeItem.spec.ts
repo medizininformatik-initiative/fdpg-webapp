@@ -70,9 +70,43 @@ describe('ProjectTodoLargeItem.vue', () => {
     expect(review(todoWrapper).props('autoSaveComponents')).toBe(expected)
   })
 
-  it('shows the approve and decline buttons in every mode', () => {
+  it('shows the approve and decline buttons while the answer can be changed', () => {
     expect(hasActionButtons(mountConditionTodo({ conditionMode: 'full', autoSaveComponents: true }))).toBe(true)
-    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'readonly' }))).toBe(true)
+    expect(hasActionButtons(mountConditionTodo({ conditionMode: 'full' }))).toBe(true)
+  })
+
+  it.each([
+    ['the page sets read-only', { conditionMode: 'readonly' }, {}],
+    ['the project is locked', { conditionMode: 'full' }, { isDisabled: true }],
+  ] as const)('hides the approve and decline buttons when %s', (_case, todo, props) => {
+    expect(hasActionButtons(mountConditionTodo(todo, props))).toBe(false)
+  })
+
+  it('keeps the buttons of a decision step', () => {
+    const todoWrapper = mountConditionTodo({ type: 'decision', conditionMode: 'readonly' })
+
+    expect(hasActionButtons(todoWrapper)).toBe(true)
+  })
+
+  const lockLine = (todoWrapper: VueWrapper) => todoWrapper.find('[data-testId="condition-answer-locked"]')
+
+  it.each([
+    ['accepted', 'proposal.answerLockedAccepted'],
+    ['signed', 'proposal.answerLockedSigned'],
+  ] as const)('says why a read-only answer cannot be changed (%s)', (conditionLockReason, key) => {
+    const todoWrapper = mountConditionTodo({ conditionMode: 'readonly', conditionLockReason })
+
+    expect(lockLine(todoWrapper).text()).toBe(key)
+  })
+
+  it('shows no reason for another read-only state', () => {
+    expect(lockLine(mountConditionTodo({ conditionMode: 'readonly' })).exists()).toBe(false)
+  })
+
+  it('shows no reason while the answer can be changed', () => {
+    expect(lockLine(mountConditionTodo({ conditionMode: 'full', conditionLockReason: 'accepted' })).exists()).toBe(
+      false,
+    )
   })
 
   it('passes the data amount, the condition and the components with their numbers to the approve action', async () => {

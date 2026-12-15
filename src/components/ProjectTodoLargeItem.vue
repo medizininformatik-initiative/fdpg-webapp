@@ -8,7 +8,7 @@
         />
         {{ projectTodo.title }}
       </h3>
-      <div v-if="hasActions" class="check-proposal-card-actions">
+      <div v-if="hasActions && !isConditionReadonly" class="check-proposal-card-actions">
         <el-button
           :disabled="isDisabled || negativeChildDisableButton"
           class="negative"
@@ -37,6 +37,9 @@
     <div class="check-proposal-card-content">
       {{ $t(projectTodo.description) }}
     </div>
+    <p v-if="lockReasonKey" class="check-proposal-card-locked" data-testId="condition-answer-locked">
+      {{ $t(lockReasonKey) }}
+    </p>
     <div v-if="projectTodo.type === 'condition-check' && uacCondition">
       <ProjectTodosConditionReview
         :mode="conditionMode"
@@ -84,6 +87,26 @@ const uacCondition = computed(() => props.projectTodo.condition)
 const conditionMode = computed<ConditionReviewMode>(() =>
   props.isDisabled ? 'readonly' : (props.projectTodo.conditionMode ?? 'full'),
 )
+
+// A read-only answer has nothing to send, so the step shows no ✓ and ✕
+const isConditionReadonly = computed(
+  () => props.projectTodo.type === 'condition-check' && conditionMode.value === 'readonly',
+)
+
+// Why the answer is read-only, when the page names FDPG's acceptance or the signature as the reason
+const lockReasonKey = computed(() => {
+  if (!isConditionReadonly.value) {
+    return undefined
+  }
+  switch (props.projectTodo.conditionLockReason) {
+    case 'accepted':
+      return 'proposal.answerLockedAccepted'
+    case 'signed':
+      return 'proposal.answerLockedSigned'
+    default:
+      return undefined
+  }
+})
 
 const positiveChildDisableButton = ref<boolean>(props.isDisabled)
 const negativeChildDisableButton = ref<boolean>(props.isDisabled)
@@ -161,7 +184,8 @@ const onChildTriggeredDisableButton = ({ value, button }: { value: boolean; butt
           margin-left: 10px;
         }
 
-        &:hover {
+        // A disabled button keeps its grey look
+        &:not(.is-disabled):hover {
           &.positive {
             background-color: $green;
           }
@@ -179,6 +203,11 @@ const onChildTriggeredDisableButton = ({ value, button }: { value: boolean; butt
 
   .check-proposal-card-content {
     padding-top: 20px;
+  }
+
+  .check-proposal-card-locked {
+    margin: 1rem 0 0;
+    font-weight: 600;
   }
 }
 </style>

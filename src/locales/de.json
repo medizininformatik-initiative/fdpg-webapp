@@ -913,7 +913,9 @@
     "projectComponentsNotSavedNoTick": "Nicht gespeichert: Wählen Sie mindestens eine Projektkomponente aus.",
     "projectComponentsNotSavedNumber": "Nicht gespeichert: Geben Sie für jede ausgewählte Projektkomponente eine gültige Zahl ein.",
     "projectComponentsNotSavedAboveTotal": "Nicht gespeichert: Eine Zahl liegt über der übermittelten Datenmenge. Übermitteln Sie beides mit der ✓-Schaltfläche dieses Schritts.",
-    "projectComponentsNotSavedLeaveConfirm": "Ihre Änderungen an den Projektkomponenten sind nicht gespeichert. Seite verlassen und Änderungen verwerfen?"
+    "projectComponentsNotSavedLeaveConfirm": "Ihre Änderungen an den Projektkomponenten sind nicht gespeichert. Seite verlassen und Änderungen verwerfen?",
+    "answerLockedAccepted": "Ihre Antwort kann nicht mehr geändert werden, weil die FDPG Ihre Bedingung akzeptiert hat. Bitte wenden Sie sich an die FDPG, wenn Sie eine Änderung benötigen.",
+    "answerLockedSigned": "Ihre Antwort kann nicht mehr geändert werden, weil Ihr Standort den Vertrag unterschrieben hat. Bitte wenden Sie sich an die FDPG, wenn Sie eine Änderung benötigen."
   },
   "roles": {
     "FdpgMember": "FDPG Mitarbeiter",
