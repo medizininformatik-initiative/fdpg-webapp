@@ -1,3 +1,4 @@
+import type { IWaveSelection } from './data-dictionary.types'
 import type { CardType } from '@/types/component.types'
 import type { Countries } from '@/types/location.enum'
 import type { Department } from './department.enum'
@@ -588,6 +589,8 @@ export interface IConfiguredDataSourcePart {
   formVersion: number
   /** Answers by field id (`IFormElement.fieldId`). */
   answers?: Record<string, unknown>
+  /** Method B only: the variables chosen per wave (FDPG-32). Absent on other data sources and on old applications. */
+  waveSelections?: IWaveSelection[]
 }
 
 /** The final-check statements confirmed at one hand-in (FDPG-6). Written by the API, never sent. */

@@ -148,4 +148,150 @@ describe('DataSourceSelection (page 1, FDPG-26)', () => {
     expect(screen.queryByTestId('configured-data-sources')).toBeNull()
     expect(screen.queryByTestId('data-source-mix-hint')).toBeNull()
   })
+
+  describe('search, data-holder filter and "titles only" (FDPG-27)', () => {
+    const DELAY_MS = 350
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, DELAY_MS))
+      await flushPromises()
+    }
+    const searchInput = (container: Element) =>
+      container.querySelector<HTMLInputElement>(
+        'input[data-testid="data-source-search-input"], [data-testid="data-source-search-input"] input',
+      ) as HTMLInputElement
+    const type = async (container: Element, text: string) => {
+      await fireEvent.update(searchInput(container), text)
+      await settle()
+    }
+    const searchCalls = () => getOffered.mock.calls.filter(([filters]) => filters !== undefined)
+    const miiShown = () => !!screen.queryByText('proposal.mii_title')
+
+    it('shows the search for every applicant, MII applicants included, with the number of entries shown', async () => {
+      await renderPage({ modelValue: [PlatformIdentifier.Mii] })
+
+      expect(screen.getByTestId('data-source-search')).toBeTruthy()
+      expect(screen.getByTestId('data-source-search-count').textContent).toContain(
+        'proposal.dataSourceSearch_shown {"n":3}',
+      )
+      expect(miiShown()).toBe(true)
+    })
+
+    it('searches the configured data sources on the server and hides MII when it does not match', async () => {
+      const { container } = await renderPage()
+      getOffered.mockResolvedValue([offered('DIFE')])
+
+      await type(container, 'nutrition')
+
+      expect(searchCalls()).toEqual([[{ search: 'nutrition', titlesOnly: false }]])
+      expect(screen.getByTestId('configured-row-DIFE')).toBeTruthy()
+      expect(screen.queryByTestId('configured-row-GEMTEX')).toBeNull()
+      expect(miiShown()).toBe(false)
+      expect(screen.getByTestId('data-source-search-count').textContent).toContain('{"n":1}')
+    })
+
+    it('matches MII\'s card by its identifier, title and description, and "titles only" leaves the description out', async () => {
+      const { container } = await renderPage()
+      getOffered.mockResolvedValue([])
+
+      await type(container, 'MII')
+      expect(miiShown()).toBe(true)
+
+      await type(container, 'mii_description')
+      expect(miiShown()).toBe(true)
+
+      await fireEvent.click(container.querySelector('.el-switch') as Element)
+      await settle()
+      expect(miiShown()).toBe(false)
+      expect(searchCalls().at(-1)).toEqual([{ search: 'mii_description', titlesOnly: true }])
+
+      await type(container, 'mii_title')
+      expect(miiShown()).toBe(true)
+    })
+
+    const holderOptionTexts = async (container: Element) => {
+      await fireEvent.click(container.querySelector('.data-source-search-holder .el-select__wrapper') as Element)
+      await flushPromises()
+      return [...document.querySelectorAll('.el-select-dropdown__item')].map((option) => option.textContent)
+    }
+
+    it('filters by data holder on the page, without asking the API; choosing one hides MII', async () => {
+      const { container } = await renderPage()
+
+      expect(await holderOptionTexts(container)).toEqual(['DIfE Potsdam (2)', 'Three (1)', 'Two (1)'])
+      await fireEvent.click(screen.getByText('Two (1)'))
+      await settle()
+
+      expect(searchCalls()).toEqual([])
+      expect(miiShown()).toBe(false)
+      expect(screen.getByTestId('configured-row-GEMTEX')).toBeTruthy()
+      expect(screen.queryByTestId('configured-row-DIFE')).toBeNull()
+      expect(screen.getByTestId('data-source-search-count').textContent).toContain('{"n":1}')
+    })
+
+    it("counts the data holders over the search's answer, not narrowed by the chosen data holder", async () => {
+      const { container } = await renderPage()
+      await holderOptionTexts(container)
+      await fireEvent.click(screen.getByText('Two (1)'))
+      await settle()
+      getOffered.mockResolvedValue([offered('DIFE')])
+
+      await type(container, 'nutrition')
+
+      expect(searchCalls()).toEqual([[{ search: 'nutrition', titlesOnly: false }]])
+      expect(await holderOptionTexts(container)).toEqual(['DIfE Potsdam (1)', 'Two (0)'])
+      expect(screen.queryByTestId('configured-row-DIFE')).toBeNull()
+      expect(screen.getByTestId('data-source-search-empty')).toBeTruthy()
+    })
+
+    it('gives the "Titles only" switch an accessible name', async () => {
+      const { container } = await renderPage()
+
+      expect(container.querySelector('.el-switch input')?.getAttribute('aria-label')).toBe(
+        'proposal.dataSourceSearch_titlesOnly',
+      )
+    })
+
+    it('says when nothing matches and clears the search on request', async () => {
+      const { container } = await renderPage()
+      getOffered.mockResolvedValue([])
+
+      await type(container, '.*[a-z]+(')
+
+      expect(screen.getByTestId('data-source-search-empty').textContent).toContain('proposal.dataSourceSearch_noMatch')
+      expect(miiShown()).toBe(false)
+      expect(screen.queryByTestId('configured-row-DIFE')).toBeNull()
+
+      await fireEvent.click(screen.getByTestId('data-source-search-clear'))
+      await settle()
+
+      expect(screen.queryByTestId('data-source-search-empty')).toBeNull()
+      expect(searchInput(container).value).toBe('')
+      expect(document.activeElement).toBe(searchInput(container))
+      expect(miiShown()).toBe(true)
+      expect(screen.getByTestId('configured-row-DIFE')).toBeTruthy()
+      expect(screen.getByTestId('configured-row-GEMTEX')).toBeTruthy()
+    })
+
+    it('claims no empty result while the search failed', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const { container } = await renderPage()
+      getOffered.mockRejectedValue(new Error('down'))
+
+      await type(container, 'zebrafish')
+
+      expect(screen.queryByTestId('data-source-search-empty')).toBeNull()
+    })
+
+    it('starts no search for white space alone, nor for "titles only" without words', async () => {
+      const { container } = await renderPage()
+
+      await type(container, '   ')
+      await fireEvent.click(container.querySelector('.el-switch') as Element)
+      await settle()
+
+      expect(searchCalls()).toEqual([])
+      expect(miiShown()).toBe(true)
+      expect(screen.getByTestId('configured-row-GEMTEX')).toBeTruthy()
+    })
+  })
 })

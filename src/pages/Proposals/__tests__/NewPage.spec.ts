@@ -23,6 +23,7 @@ import { useLayoutStore } from '@/stores/layout.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { useMockLocationStore } from '@/stores/locations/__mocks__/location.store'
+import { VariableMethod } from '@/types/data-source-config.types'
 
 vi.mock('@/validations', () => ({
   checkValueShouldBeTrue: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
@@ -1184,6 +1185,81 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
       ['shared', 'proposal.finalCheck_sharedPart'],
       ['GEMTEX', 'GeMTeX-Kohorte'],
     ])
+  })
+
+  it('names each chosen wave without a variable on page 9, with a link to its list on page 3 (FDPG-32)', async () => {
+    const wrapper = mountWith({
+      ...configured,
+      configuredDataSources: [
+        {
+          key: 'GEMTEX',
+          formVersion: 1,
+          waveSelections: [
+            { fileId: 'f24', wave: '2024', version: '1.0', variables: ['age'] },
+            { fileId: 'f25', wave: '2025', version: '1.0', variables: [] },
+          ],
+        },
+      ],
+    })
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.B },
+    } as never
+
+    const [, part] = wrapper.vm.buildFinalCheckParts()
+
+    expect(part.missing).toEqual([
+      {
+        step: CreatPrposalSteps.Variables,
+        prop: 'waveSelections.GEMTEX',
+        anchorId: 'wave-variables-2025',
+        label: 'proposal.variableSelection_missingInWave',
+      },
+    ])
+  })
+
+  it('links the line for no wave chosen to the part as a whole (FDPG-32)', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.B },
+    } as never
+
+    const [, part] = wrapper.vm.buildFinalCheckParts()
+
+    expect(part.missing).toEqual([
+      expect.objectContaining({ anchorId: 'wave-variables', label: 'proposal.variableSelection_missing' }),
+    ])
+  })
+
+  it('tells the researcher to reload when a newer dictionary release refuses the save, once per autosave run (FDPG-32)', async () => {
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    const replaced = () =>
+      new AxiosError('Bad Request', '400', undefined, undefined, {
+        status: 400,
+        statusText: '',
+        data: { code: 'WAVE_FILE_NOT_RELEASED' },
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      })
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    vi.mocked(useNotifications().showErrorMessage).mockClear()
+    // Autosave runs only for an application the signed-in researcher may edit.
+    ;(useAuthStore() as { singleKnownRole?: Role }).singleKnownRole = Role.Researcher
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(replaced()).mockRejectedValueOnce(replaced())
+
+    // The stabilisation after mounting is over.
+    wrapper.vm.isBiosampleToggleInProgress = false
+    wrapper.vm.hasFormChanged = true
+    await wrapper.vm.autoSaveDraft()
+    wrapper.vm.hasFormChanged = true
+    await wrapper.vm.autoSaveDraft()
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledTimes(1)
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.variableSelection_fileReplaced')
+
+    wrapper.vm.handleSaveError(replaced())
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledTimes(2)
   })
 
   it('refuses the hand-in and says why while a statement is not ticked', async () => {

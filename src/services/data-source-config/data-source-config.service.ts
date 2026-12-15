@@ -5,6 +5,7 @@ import type {
   IDataSourceConfigUpdate,
   IDataSourceKeyAccount,
   IOfferedDataSource,
+  IOfferedDataSourceSearch,
 } from '@/types/data-source-config.types'
 
 export class DataSourceConfigService {
@@ -56,9 +57,17 @@ export class DataSourceConfigService {
     return response.data
   }
 
-  /** Page 1 (FDPG-26): the configured data sources researchers can choose now. */
-  async getOffered(): Promise<IOfferedDataSource[]> {
-    const response = await this.apiClient.get('/offered-data-sources')
+  /**
+   * The configured data sources researchers can choose on page 1 (FDPG-26), narrowed by the search and "titles only"
+   * (FDPG-27). Only the filters that are set go into the query.
+   */
+  async getOffered(filters: IOfferedDataSourceSearch = {}): Promise<IOfferedDataSource[]> {
+    const search = filters.search?.trim()
+    const params = {
+      ...(search ? { search } : {}),
+      ...(search && filters.titlesOnly ? { titlesOnly: true } : {}),
+    }
+    const response = await this.apiClient.get('/offered-data-sources', { params })
     return response.data
   }
 

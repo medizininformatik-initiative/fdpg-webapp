@@ -223,4 +223,21 @@ describe('AdminRegistryDetail.vue', () => {
       description: { en: undefined, de: undefined },
     })
   })
+
+  it('hides the questionnaire everyone answered for a Method A data source (FDPG-31)', async () => {
+    await renderPage()
+    expect(screen.queryByTestId('detail-questionnaire-answered-by-all')).not.toBeInTheDocument()
+  })
+
+  it('saves the questionnaire everyone answered of a Method B data source (FDPG-31)', async () => {
+    getOne.mockResolvedValue(dataSource({ variableMethod: VariableMethod.B }))
+    update.mockImplementation(async (_key, changes) => dataSource({ variableMethod: VariableMethod.B, ...changes }))
+    await renderPage()
+
+    await fireEvent.update(screen.getByTestId('detail-questionnaire-answered-by-all'), ' SD ')
+    await fireEvent.click(screen.getByTestId('detail-save'))
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith('GEMTEX', expect.objectContaining({ questionnaireAnsweredByAll: 'SD' }))
+  })
 })

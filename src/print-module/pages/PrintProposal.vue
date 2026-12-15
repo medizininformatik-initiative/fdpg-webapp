@@ -82,6 +82,24 @@
       </ul>
     </section>
   </template>
+
+  <!-- FDPG-32: the variables chosen from a Method B data dictionary: wave, file version and names, as stored. -->
+  <template v-if="waveSelections.length">
+    <h2>
+      {{ getVisibleSections(sections).length + (lastConfirmation ? 4 : 3) }}.
+      {{ t('proposal.variableSelection_title') }}
+    </h2>
+    <section
+      v-for="selection in waveSelections"
+      :key="selection.fileId"
+      role="region"
+      class="print-region"
+      data-testid="print-wave-selection"
+    >
+      <h3>{{ selectionTitle(selection) }}</h3>
+      <p>{{ selection.variables.join(', ') }}</p>
+    </section>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -104,6 +122,7 @@ import type { ILocationKeyLabel } from '@/types/location.types'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { ProposalTypeOfUse } from '@/types/proposal.types'
 import type { IProposal } from '@/types/proposal.types'
+import type { IWaveSelection } from '@/types/data-dictionary.types'
 import { transformForm } from '@/utils/form-transform'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
@@ -148,6 +167,15 @@ const { t, locale } = useI18n()
 
 /** FDPG-6: what the researcher confirmed at the latest hand-in of a configured application. */
 const lastConfirmation = computed(() => proposalData.value?.finalCheckConfirmations?.at(-1))
+/** FDPG-32: every wave selection of the application's configured data source. */
+const waveSelections = computed(() =>
+  (proposalData.value?.configuredDataSources ?? []).flatMap((part) => part.waveSelections ?? []),
+)
+/** FDPG-32: "Wave … · File version …", or only the file version for a data source without waves. */
+const selectionTitle = (selection: IWaveSelection) => {
+  const version = t('proposal.variableSelection_fileVersion', { version: selection.version })
+  return selection.wave ? `${t('proposal.variableSelection_wave', { wave: selection.wave })} · ${version}` : version
+}
 
 const overview = computed(() => {
   return {
