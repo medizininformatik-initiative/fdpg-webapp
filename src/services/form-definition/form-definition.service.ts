@@ -1,4 +1,5 @@
 import { ApiClient } from '@/httpClients/api/api.client'
+import type { ILocalizedText } from '@/types/data-source-config.types'
 import type { IBasicField, IFormDefinition, IFormDraftSave, IFormValidationResult } from '@/types/form-definition.types'
 
 /** The application forms of configured data sources. */
@@ -31,6 +32,17 @@ export class FormDefinitionService {
   /** "Check for problems". */
   async validateDraft(key: string): Promise<IFormValidationResult> {
     const response = await this.apiClient.post(`${this.basePath}/${encodeURIComponent(key)}/draft/validate`)
+    return response.data
+  }
+
+  /**
+   * "Request release" (FDPG-13): the draft waits for Admin's release (FDPG-60). 409 when the check finds an
+   * error; 404 when there is no draft.
+   */
+  async requestRelease(key: string, changeNote: ILocalizedText): Promise<IFormDefinition> {
+    const response = await this.apiClient.post(`${this.basePath}/${encodeURIComponent(key)}/draft/release-request`, {
+      changeNote,
+    })
     return response.data
   }
 }

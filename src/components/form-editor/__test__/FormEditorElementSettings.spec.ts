@@ -1,0 +1,228 @@
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { reactive, ref } from 'vue'
+import FormEditorElementSettings from '@/components/form-editor/FormEditorElementSettings.vue'
+import FormEditorBasicFields from '@/components/form-editor/FormEditorBasicFields.vue'
+import {
+  BasicFieldRequired,
+  BasicFieldSwitch,
+  FormElementType,
+  type IBasicField,
+  type IFormElement,
+} from '@/types/form-definition.types'
+
+vi.mock('vue-i18n', () => ({
+  useI18n: vi.fn(() => ({
+    t: (key: string, values?: Record<string, unknown>) => key + (values ? JSON.stringify(values) : ''),
+    locale: ref('en'),
+  })),
+}))
+
+const choice = (fieldId: string, page: number): IFormElement => ({
+  fieldId,
+  page,
+  order: 0,
+  type: FormElementType.SingleChoice,
+  label: { de: `Frage ${fieldId}`, en: `Question ${fieldId}` },
+  options: [
+    { optionId: `${fieldId}-a`, label: { de: 'A', en: 'A' } },
+    { optionId: `${fieldId}-b`, label: { de: 'B', en: 'B' } },
+  ],
+})
+
+const mountSettings = (element: IFormElement, elements: IFormElement[], released = false) =>
+  mount(FormEditorElementSettings, {
+    props: { element, elements, released },
+    global: { plugins: [ElementPlus] },
+    attachTo: document.body,
+  })
+
+describe('FormEditorElementSettings.vue (FDPG-13)', () => {
+  it('offers the fields of each type: help and example for text, the text of an information text, options for choices', () => {
+    const text = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.LongText, label: {} })
+    let wrapper = mountSettings(text, [text])
+    expect(wrapper.find('[data-testid="form-editor-help-de"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="form-editor-example-en"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="form-editor-required"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="form-editor-option-add"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    const info = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.Info, label: {}, text: {} })
+    wrapper = mountSettings(info, [info])
+    expect(wrapper.find('[data-testid="form-editor-text-de"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="form-editor-help-de"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-required"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    const heading = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.Heading, label: {} })
+    wrapper = mountSettings(heading, [heading])
+    expect(wrapper.find('[data-testid="form-editor-followup"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('changes nothing in the element when it only shows its settings', () => {
+    const element = reactive<IFormElement>({
+      fieldId: 'f',
+      page: 5,
+      order: 0,
+      type: FormElementType.ShortText,
+      label: { de: 'Wozu?', en: 'Why?' },
+    })
+    const before = JSON.stringify(element)
+    const wrapper = mountSettings(element, [element], true)
+    expect(JSON.stringify(element)).toBe(before)
+    expect('help' in element).toBe(false)
+    expect('example' in element).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('writes the texts into the element', async () => {
+    const element = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.ShortText, label: {} })
+    const wrapper = mountSettings(element, [element])
+    await wrapper.find('[data-testid="form-editor-label-de"]').setValue('Wozu?')
+    await wrapper.find('[data-testid="form-editor-help-en"]').setValue('Explain')
+    expect(element.label.de).toBe('Wozu?')
+    expect(element.help).toEqual({ en: 'Explain' })
+    wrapper.unmount()
+  })
+
+  it('keeps "+ text" on one option per question and adds and removes options', async () => {
+    const element = reactive(choice('q', 5))
+    const wrapper = mountSettings(element, [element])
+    await wrapper.find('[data-testid="form-editor-option-specify-0"] input').setValue(true)
+    await wrapper.find('[data-testid="form-editor-option-specify-1"] input').setValue(true)
+    expect(element.options?.map((option) => !!option.specify)).toEqual([false, true])
+    expect(element.options?.map((option) => option.optionId)).toEqual(['q-a', 'q-b'])
+
+    await wrapper.find('[data-testid="form-editor-option-add"]').trigger('click')
+    expect(element.options).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('removes a removed option from the follow-up rules that name it', async () => {
+    const trigger = reactive(choice('t', 5))
+    const follower = reactive<IFormElement>({
+      fieldId: 'f',
+      page: 6,
+      order: 0,
+      type: FormElementType.ShortText,
+      label: { en: 'Follow' },
+      condition: { fieldId: 't', optionIds: ['t-a', 't-b'] },
+    })
+    const wrapper = mountSettings(trigger, [trigger, follower])
+    expect(wrapper.find('[data-testid="form-editor-followup-trigger"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="form-editor-option-0"] button').trigger('click')
+    expect(trigger.options?.map((option) => option.optionId)).toEqual(['t-b'])
+    expect(follower.condition?.optionIds).toEqual(['t-b'])
+    wrapper.unmount()
+  })
+
+  it('sets a follow-up rule on a question after a choice question, and clears it', async () => {
+    const trigger = reactive(choice('t', 5))
+    const element = reactive<IFormElement>({
+      fieldId: 'x',
+      page: 6,
+      order: 0,
+      type: FormElementType.ShortText,
+      label: { en: 'Later' },
+    })
+    const wrapper = mountSettings(element, [trigger, element])
+    const followUp = () =>
+      wrapper
+        .findAllComponents({ name: 'ElSelect' })
+        .find((select) => select.attributes('data-testid') === 'form-editor-followup')!
+    const offered = followUp()
+      .findAllComponents({ name: 'ElOption' })
+      .map((option) => option.props('value'))
+    expect(offered).toEqual(['t'])
+    followUp().vm.$emit('update:modelValue', 't')
+    await wrapper.vm.$nextTick()
+    expect(element.condition).toEqual({ fieldId: 't', optionIds: [] })
+    expect(wrapper.find('[data-testid="form-editor-followup-options"]').exists()).toBe(true)
+    followUp().vm.$emit('update:modelValue', '')
+    expect(element.condition).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('names the removal by whether a released version holds the question, and passes the actions on', async () => {
+    const element = reactive(choice('q', 5))
+    const wrapper = mountSettings(element, [element], true)
+    expect(wrapper.find('[data-testid="form-editor-remove"]').text()).toBe('admin.formEditor_retire')
+    await wrapper.find('[data-testid="form-editor-remove"]').trigger('click')
+    await wrapper.find('[data-testid="form-editor-move-up"]').trigger('click')
+    await wrapper.find('[data-testid="form-editor-move-down"]').trigger('click')
+    expect(wrapper.emitted('remove')).toHaveLength(1)
+    expect(wrapper.emitted('move')).toEqual([[-1], [1]])
+    wrapper.unmount()
+  })
+})
+
+describe('FormEditorBasicFields.vue (FDPG-13)', () => {
+  const catalogue: IBasicField[] = [
+    { key: 'projectTitle', d2: '1.2', page: 6, switch: BasicFieldSwitch.AlwaysOn, required: BasicFieldRequired.Always },
+    { key: 'desiredStartTime', d2: '1.2', page: 6, switch: BasicFieldSwitch.OnOff, required: BasicFieldRequired.Never },
+    {
+      key: 'projectFunding',
+      d2: '1.2',
+      page: 6,
+      switch: BasicFieldSwitch.OnOff,
+      required: BasicFieldRequired.DataSourceChooses,
+    },
+    {
+      key: 'fundingReferenceNumber',
+      d2: '1.2',
+      page: 6,
+      switch: BasicFieldSwitch.WithParent,
+      required: BasicFieldRequired.DataSourceChooses,
+      parent: 'projectFunding',
+    },
+    {
+      key: 'personalDetails',
+      d2: '1.3',
+      page: 7,
+      switch: BasicFieldSwitch.AlwaysOn,
+      required: BasicFieldRequired.Always,
+    },
+  ]
+  const rows = [
+    { key: 'projectTitle', enabled: true, required: true },
+    { key: 'desiredStartTime', enabled: true, required: false },
+    { key: 'projectFunding', enabled: true, required: true },
+    { key: 'fundingReferenceNumber', enabled: true, required: true },
+    { key: 'personalDetails', enabled: true, required: true },
+  ]
+  const mountRows = (readOnly = false) =>
+    mount(FormEditorBasicFields, {
+      props: { catalogue, rows, page: 6, readOnly },
+      global: { plugins: [ElementPlus] },
+    })
+
+  it("shows the page's basic fields with what the catalogue allows", () => {
+    const wrapper = mountRows()
+    expect(wrapper.findAll('li')).toHaveLength(4)
+    expect(wrapper.find('[data-testid="form-editor-basic-switch-projectTitle"]').classes()).toContain('is-disabled')
+    expect(wrapper.find('[data-testid="form-editor-basic-required-desiredStartTime"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-basic-desiredStartTime"]').text()).toContain(
+      'admin.formEditor_neverRequired',
+    )
+    expect(wrapper.find('[data-testid="form-editor-basic-fundingReferenceNumber"]').text()).toContain(
+      'admin.formEditor_withParent',
+    )
+    expect(wrapper.text()).toContain('admin.releases_basicField_projectFunding')
+  })
+
+  it('switching the funding question off takes "Required" off it and switches the reference number off', async () => {
+    const wrapper = mountRows()
+    await wrapper.find('[data-testid="form-editor-basic-switch-projectFunding"]').trigger('click')
+    const [[emitted]] = wrapper.emitted('update:rows') as [[typeof rows]]
+    expect(emitted).toContainEqual({ key: 'projectFunding', enabled: false, required: false })
+    expect(emitted).toContainEqual({ key: 'fundingReferenceNumber', enabled: false, required: false })
+  })
+
+  it('changes nothing when read only', async () => {
+    const wrapper = mountRows(true)
+    await wrapper.find('[data-testid="form-editor-basic-switch-projectFunding"]').trigger('click')
+    expect(wrapper.emitted('update:rows')).toBeUndefined()
+  })
+})
