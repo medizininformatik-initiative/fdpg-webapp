@@ -22,6 +22,11 @@ export interface IConfiguredPrintPart {
   }
   /** Method A: the name of the marked file, when one is uploaded. */
   variableFileName?: string
+  /**
+   * FDPG-26: "All data holders" (`all`), or the names of the chosen data holders. Absent for a data source with one
+   * data holder.
+   */
+  dataHolderChoice?: { all: boolean; names: ILocalizedText[] }
 }
 
 /** A part as the read-only summary shows it: the print data with the researcher's answers and free text. */

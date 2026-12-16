@@ -4,6 +4,7 @@ import { VariableSelectionService } from '@/services/config-template/variable-se
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { VariableMethod } from '@/types/data-source-config.types'
 import type { IConfiguredDataSourcePart } from '@/types/proposal.types'
+import { dataHolderChoiceOf } from '@/utils/data-holder-choice.util'
 
 /**
  * The review page's configured parts (review finding B4), in the shape the API sends the PDF's print page
@@ -38,6 +39,7 @@ export const loadConfiguredSummaryParts = async (
         variableMethod: dataSource?.variableMethod,
         form: form ? { basicFields: form.basicFields, elements: form.elements, variables: form.variables } : undefined,
         variableFileName,
+        dataHolderChoice: dataHolderChoiceOf(part.dataHolderIds, dataSource?.dataHolders ?? []),
         answers: part.answers,
         variableText: part.variableText,
       }
