@@ -5,10 +5,35 @@
     data-testid="variable-free-text"
     :data-method="method"
   >
-    <label class="variable-free-text__label" :for="inputId">
-      {{ label }}
-      <span v-if="required" class="variable-free-text__required" aria-hidden="true">*</span>
-    </label>
+    <div class="variable-free-text__head">
+      <label class="variable-free-text__label" :for="inputId">
+        {{ label }}
+        <span v-if="required" class="variable-free-text__required" aria-hidden="true">*</span>
+      </label>
+      <!-- FDPG-61: Method A and B's info text behind a "?", as the data source's own questions show theirs (FDPG-24). -->
+      <button
+        v-if="info"
+        type="button"
+        class="variable-free-text__info-toggle"
+        data-testid="variable-free-text-info-toggle"
+        :aria-expanded="infoOpen"
+        :aria-controls="infoId"
+        :aria-label="t('proposal.configuredForm_help', { label })"
+        @click="infoOpen = !infoOpen"
+      >
+        ?
+      </button>
+    </div>
+    <div
+      v-if="info"
+      v-show="infoOpen"
+      :id="infoId"
+      class="variable-free-text__info"
+      role="note"
+      data-testid="variable-free-text-info"
+    >
+      {{ info }}
+    </div>
 
     <!-- The description the data source wrote stands above the box, as a hint, not as a placeholder. -->
     <p v-if="description" class="variable-free-text__description" data-testid="variable-free-text-description">
@@ -43,14 +68,15 @@
  *
  * With Method C the data source's description is the field's hint and an answer is always required. With
  * Method A and B the field asks "Anything else about the data you need?" unless the data source gave it
- * another label, and the form version says whether it has to be answered.
+ * another label, may carry an info text behind a "?" (FDPG-61), and the form version says whether it has to be
+ * answered.
  */
 import { VariableMethod } from '@/types/data-source-config.types'
 import { FormElementType, type IVariablesSettings } from '@/types/form-definition.types'
 import { DEFAULT_TEXT_LIMITS } from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
 import { freeTextInputId, freeTextLabel, isFreeTextRequired } from '@/utils/variable-free-text'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
@@ -93,6 +119,10 @@ const description = computed(() =>
 )
 
 const label = computed(() => freeTextLabel(props.method, props.settings, locale.value, t))
+
+const infoId = computed(() => `${inputId.value}-info`)
+const infoOpen = ref(false)
+const info = computed(() => (isMethodC.value ? '' : localizedText(props.settings?.freeTextInfo, locale.value)))
 </script>
 
 <style lang="scss" scoped>
@@ -101,10 +131,46 @@ const label = computed(() => freeTextLabel(props.method, props.settings, locale.
 .variable-free-text {
   margin-top: 24px;
 
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
   &__label {
     display: block;
     font-weight: 600;
-    margin-bottom: 4px;
+  }
+
+  &__info-toggle {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--el-color-primary);
+    background: var(--el-bg-color);
+    color: var(--el-color-primary);
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+
+    &[aria-expanded='true'] {
+      background: var(--el-color-primary);
+      color: var(--el-color-white);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &__info {
+    background: var(--el-fill-color-light);
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    white-space: pre-wrap;
   }
 
   &__required {

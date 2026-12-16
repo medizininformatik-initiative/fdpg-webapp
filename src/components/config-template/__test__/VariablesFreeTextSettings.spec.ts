@@ -107,10 +107,33 @@ describe('VariablesFreeTextSettings.vue', () => {
     expect(save).toHaveBeenCalledWith('GEMTEX', {
       methodCDescription: { de: undefined, en: undefined },
       freeTextLabel: { de: undefined, en: 'Anything we should know?' },
+      freeTextInfo: { de: undefined, en: undefined },
       freeTextRequired: false,
     })
     expect(showSuccessMessage).toHaveBeenCalled()
     expect(screen.getByTestId('free-text-save')).toBeDisabled()
+  })
+
+  it('offers an info text in both languages for Method A and B, saves it and shows it in the pane (FDPG-61)', async () => {
+    await renderPart(settings({ freeTextInfo: { de: 'Auch die Wellen' } }))
+    save.mockResolvedValue(settings({ freeTextInfo: { de: 'Auch die Wellen', en: 'Name the waves too' } }))
+
+    expect((screen.getByTestId('free-text-info-de') as HTMLTextAreaElement).value).toBe('Auch die Wellen')
+    await fireEvent.update(screen.getByTestId('free-text-info-en'), 'Name the waves too')
+    expect(screen.getByTestId('free-text-pane')).toHaveTextContent('Name the waves too')
+    await fireEvent.click(screen.getByTestId('free-text-save'))
+    await flushPromises()
+
+    expect(save).toHaveBeenCalledWith(
+      'GEMTEX',
+      expect.objectContaining({ freeTextInfo: { de: 'Auch die Wellen', en: 'Name the waves too' } }),
+    )
+  })
+
+  it('offers no info text for Method C, whose description stands above the field', async () => {
+    await renderPart(settings({ variableMethod: VariableMethod.C }))
+
+    expect(screen.queryByTestId('free-text-info-en')).not.toBeInTheDocument()
   })
 
   it('puts the stored settings back when the changes are undone', async () => {

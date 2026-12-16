@@ -17,6 +17,8 @@ export enum VariablesSettingsSource {
 export interface IVariablesFreeTextSettingsSave {
   methodCDescription?: ILocalizedText
   freeTextLabel?: ILocalizedText
+  /** Method A and B: the info text behind the field's "?" (FDPG-61). */
+  freeTextInfo?: ILocalizedText
   freeTextRequired?: boolean
 }
 

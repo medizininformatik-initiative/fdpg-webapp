@@ -1,7 +1,8 @@
 <template>
   <!--
     The free-text part of /ds/variables. The DataSourceAdmin writes the Method C description, or renames the
-    "Anything else about the data you need?" field of Method A and B and says whether it has to be answered.
+    "Anything else about the data you need?" field of Method A and B, gives it an optional info text (FDPG-61) and
+    says whether it has to be answered.
     Beside it stands the field as researchers see it on page 3.
   -->
   <section
@@ -72,6 +73,29 @@
             />
           </el-form-item>
           <p class="muted small">{{ t('admin.freeText_labelHint') }}</p>
+          <el-form-item :label="t('admin.freeText_infoDe')">
+            <el-input
+              v-model="draft.infoDe"
+              type="textarea"
+              :rows="3"
+              :maxlength="DESCRIPTION_MAX_LENGTH"
+              :disabled="!settings.editable"
+              show-word-limit
+              data-testid="free-text-info-de"
+            />
+          </el-form-item>
+          <el-form-item :label="t('admin.freeText_infoEn')">
+            <el-input
+              v-model="draft.infoEn"
+              type="textarea"
+              :rows="3"
+              :maxlength="DESCRIPTION_MAX_LENGTH"
+              :disabled="!settings.editable"
+              show-word-limit
+              data-testid="free-text-info-en"
+            />
+          </el-form-item>
+          <p class="muted small">{{ t('admin.freeText_infoHint') }}</p>
           <el-form-item>
             <el-checkbox
               v-model="draft.required"
@@ -119,7 +143,7 @@ import axios from 'axios'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/** The API refuses a longer description per language. */
+/** The API refuses a longer description or info text per language. */
 const DESCRIPTION_MAX_LENGTH = 5000
 
 /** A field label is one line; the limit keeps it one. */
@@ -135,7 +159,15 @@ const isLoading = ref(false)
 const isSaving = ref(false)
 
 /** What the form shows; "Undo changes" puts the stored settings back into it. */
-const draft = reactive({ descriptionDe: '', descriptionEn: '', labelDe: '', labelEn: '', required: false })
+const draft = reactive({
+  descriptionDe: '',
+  descriptionEn: '',
+  labelDe: '',
+  labelEn: '',
+  infoDe: '',
+  infoEn: '',
+  required: false,
+})
 
 const isMethodC = computed(() => settings.value?.variableMethod === VariableMethod.C)
 
@@ -144,6 +176,8 @@ const stored = computed(() => ({
   descriptionEn: settings.value?.methodCDescription?.en ?? '',
   labelDe: settings.value?.freeTextLabel?.de ?? '',
   labelEn: settings.value?.freeTextLabel?.en ?? '',
+  infoDe: settings.value?.freeTextInfo?.de ?? '',
+  infoEn: settings.value?.freeTextInfo?.en ?? '',
   required: Boolean(settings.value?.freeTextRequired),
 }))
 
@@ -154,6 +188,8 @@ const changed = computed(() => {
     draft.descriptionEn !== current.descriptionEn ||
     draft.labelDe !== current.labelDe ||
     draft.labelEn !== current.labelEn ||
+    draft.infoDe !== current.infoDe ||
+    draft.infoEn !== current.infoEn ||
     draft.required !== current.required
   )
 })
@@ -162,6 +198,7 @@ const changed = computed(() => {
 const paneSettings = computed<IVariablesSettings>(() => ({
   methodCDescription: { de: draft.descriptionDe, en: draft.descriptionEn },
   freeTextLabel: { de: draft.labelDe, en: draft.labelEn },
+  freeTextInfo: { de: draft.infoDe, en: draft.infoEn },
   freeTextRequired: draft.required,
 }))
 
@@ -190,6 +227,7 @@ const save = async () => {
     settings.value = await service.save(settings.value.key, {
       methodCDescription: { de: draft.descriptionDe || undefined, en: draft.descriptionEn || undefined },
       freeTextLabel: { de: draft.labelDe || undefined, en: draft.labelEn || undefined },
+      freeTextInfo: { de: draft.infoDe || undefined, en: draft.infoEn || undefined },
       freeTextRequired: draft.required,
     })
     undo()
