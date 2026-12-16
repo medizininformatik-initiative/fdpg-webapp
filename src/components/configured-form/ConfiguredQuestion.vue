@@ -1,5 +1,11 @@
 <template>
-  <div class="configured-question" :data-testid="`configured-question-${element.fieldId}`" :data-type="element.type">
+  <div
+    :id="questionAnchorId(element.fieldId ?? '')"
+    class="configured-question"
+    :class="{ 'is-missing': missing }"
+    :data-testid="`configured-question-${element.fieldId}`"
+    :data-type="element.type"
+  >
     <div class="configured-question__head">
       <label class="configured-question__label" :for="inputId">
         {{ label }}
@@ -39,6 +45,7 @@
       :model-value="textValue"
       :maxlength="textLimit"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-required="element.required"
       show-word-limit
       @update:model-value="setValue"
@@ -52,6 +59,7 @@
       :autosize="{ minRows: 4, maxRows: 16 }"
       :maxlength="textLimit"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-required="element.required"
       show-word-limit
       @update:model-value="setValue"
@@ -63,6 +71,7 @@
       class="configured-question__choices"
       :model-value="textValue"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-label="label"
       @update:model-value="setValue"
     >
@@ -77,6 +86,7 @@
       class="configured-question__choices"
       :model-value="listValue"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-label="label"
       @update:model-value="setValue"
     >
@@ -90,6 +100,7 @@
       :id="inputId"
       :model-value="textValue || undefined"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-label="label"
       :placeholder="t('proposal.configuredForm_choose')"
       clearable
@@ -113,6 +124,7 @@
       value-format="YYYY-MM-DD"
       :placeholder="datePlaceholder"
       :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
       :aria-label="label"
       @update:model-value="setValue"
     />
@@ -130,6 +142,11 @@
       @update:model-value="(value: string) => emit('update:specify', value)"
     />
 
+    <!-- FDPG-7: the required question is still empty after "Next Step", page 9's check, or clearing its answer. -->
+    <p v-if="missing" :id="errorId" class="configured-question__error" data-testid="configured-question-error">
+      {{ t('proposal.answerProblem_ANSWER_REQUIRED') }}
+    </p>
+
     <!-- FDPG-23: under the field; the example text stays visible while the researcher types; it is not an HTML placeholder. -->
     <div v-if="example" class="configured-question__example" data-testid="configured-question-example">
       <span class="configured-question__example-title">{{ t('proposal.configuredForm_example') }}</span>
@@ -145,7 +162,7 @@
  * again (NF-A18), so the limits here only help the researcher.
  */
 import { FormElementType, type IFormElement, type IFormElementOption } from '@/types/form-definition.types'
-import { isSpecifyChosen, SPECIFY_MAX_LENGTH, textLimitOf } from '@/utils/configured-form'
+import { isSpecifyChosen, questionAnchorId, SPECIFY_MAX_LENGTH, textLimitOf } from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -157,6 +174,8 @@ const props = defineProps<{
   /** The text of the "Other, please specify" option. */
   specify?: unknown
   readOnly?: boolean
+  /** The question is required and has no answer, and the researcher should see it now (FDPG-7). */
+  missing?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -172,6 +191,7 @@ const label = computed(() => localizedText(props.element.label, locale.value))
 const help = computed(() => localizedText(props.element.help, locale.value))
 const helpId = computed(() => `configured-question-help-${props.element.fieldId}`)
 const helpOpen = ref(false)
+const errorId = computed(() => `configured-question-error-${props.element.fieldId}`)
 const example = computed(() => localizedText(props.element.example, locale.value))
 const options = computed(() => props.element.options ?? [])
 /** The typing format (DD.MM.YYYY) in the letters of the screen language. */
@@ -239,6 +259,16 @@ const setValue = (value: unknown) => emit('update:modelValue', value)
     margin-left: 4px;
   }
 
+  &__error {
+    margin: 0;
+    font-size: 14px;
+    color: $error;
+  }
+
+  &.is-missing &__label {
+    color: $error;
+  }
+
   &__example {
     border-left: 4px solid var(--el-color-info-light-5);
     background: var(--el-fill-color-light);
@@ -264,6 +294,12 @@ const setValue = (value: unknown) => emit('update:modelValue', value)
 
   :deep(.el-input__wrapper.is-focus) {
     box-shadow: 0 0 0 1px var(--el-color-primary) inset !important;
+  }
+
+  &.is-missing :deep(.el-input__wrapper),
+  &.is-missing :deep(.el-textarea__inner),
+  &.is-missing :deep(.el-select__wrapper) {
+    box-shadow: 0 0 0 1px $error inset !important;
   }
 
   &__choices {

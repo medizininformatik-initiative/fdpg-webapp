@@ -24,6 +24,23 @@ export const NOT_ANSWERABLE_TYPES: readonly FormElementType[] = [FormElementType
 
 export const isAnswerable = (element: IFormElement): boolean => !NOT_ANSWERABLE_TYPES.includes(element.type)
 
+/** The basic fields' names, from the existing proposal texts where today's wizard has them. */
+export const BASIC_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
+  typeOfUse: 'proposal.typeOfUse',
+  projectTitle: 'proposal.projectTitle',
+  desiredStartTime: 'proposal.desiredStartTime',
+  keywords: 'proposal.keywords',
+  projectFunding: 'proposal.projectFunding',
+  fundingReferenceNumber: 'proposal.fundingReferenceNumber',
+  personalDetails: 'proposal.personalDetails',
+  institution: 'proposal.configuredForm_institution',
+  participants: 'proposal.participatingScientists',
+  projectDetails: 'proposal.projectDetails',
+}
+
+/** The id of a question's block on its page, which page 9's link to a missing answer scrolls to (FDPG-7). */
+export const questionAnchorId = (fieldId: string): string => `configured-question-${fieldId}`
+
 /** The answer key of the "please specify" text that belongs to a choice question. */
 export const specifyKey = (fieldId: string): string => `${fieldId}.specify`
 

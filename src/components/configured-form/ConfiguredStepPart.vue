@@ -74,6 +74,7 @@
           :page="page"
           :model-value="tab.part.answers ?? {}"
           :read-only="reviewMode"
+          :show-missing="showMissing"
           @update:model-value="(answers: ConfiguredAnswers) => setAnswers(tab.index, answers)"
         />
         <el-skeleton v-else :rows="3" animated />
@@ -110,6 +111,8 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps<{
   step: CreatPrposalSteps
   reviewMode?: boolean
+  /** Marks the required questions without an answer in red: after "Next Step" or page 9's check (FDPG-7). */
+  showMissing?: boolean
 }>()
 
 /** The application the part belongs to; the part writes its answers into `configuredDataSources`. */
@@ -186,6 +189,16 @@ const activeTab = computed(
     tabs.value.find((tab) => tab.key === activeKey.value) ??
     tabs.value.find((tab) => tab.missing > 0) ??
     tabs.value[0],
+)
+
+// "Next Step" opens the first tab with missing fields (PHASE1-RULES decision 9).
+watch(
+  () => props.showMissing,
+  (showMissing) => {
+    if (showMissing && !activeTab.value?.missing) {
+      activeKey.value = undefined
+    }
+  },
 )
 
 const tabId = (key: string) => `configured-tab-${props.step}-${key}`
