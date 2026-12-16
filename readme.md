@@ -74,6 +74,33 @@ access.**
 run before `yarn build:print`, because npm and Yarn match pre-hooks by exact script name and there
 is no `prebuild:print`. Run it by hand if a print build needs refreshed translations.
 
+## Upload refusals
+
+The API checks every uploaded file: the declared type against the accepted list, the file's own
+bytes against that declaration, and the content against a malware scanner. A refusal comes back as
+a coded error, and the **code**, not the HTTP status, decides what the user is told.
+
+`src/utils/upload-error.util.ts` holds that mapping:
+
+- `400-009` - the declared type is not one the path accepts.
+- `400-021` - the file's content contradicts its declared type.
+- `422-001` - the malware scan found a threat.
+- `503-001` - the malware scanner could not be reached.
+- `413-001` - the file is over the size limit.
+- `500-001` - storing the file failed for another reason.
+
+A key whose text has not been published to the locale files yet falls back to
+`general.genericError`, checked with `te` from `useI18n`, so a refusal is always readable rather
+than showing the raw key. The Method A upload on page 3 adds titles of its own for the
+`400-022` to `400-024` refusals.
+
+The two scanner outcomes are treated differently: a detected threat will never be accepted, so the
+file is dropped from any pending list, while a scanner outage is temporary and the file is kept so
+it can be retried.
+
+The `accept` prop on `FdpgUpload` only filters the file picker. It is a convenience, not a control
+- the API applies its own checks regardless of what the browser sends.
+
 ## Build
 
 ```bash
