@@ -8,6 +8,7 @@
         :model-value="modelValue[element.fieldId!]"
         :specify="modelValue[specifyKey(element.fieldId!)]"
         :read-only="readOnly"
+        :missing="isShownAsMissing(element)"
         @update:model-value="(value: unknown) => setValue(element, value)"
         @update:specify="(value?: string) => setAnswer(specifyKey(element.fieldId!), value)"
       />
@@ -30,10 +31,11 @@ import {
   type ConfiguredAnswers,
   isAnswerable,
   isSpecifyChosen,
+  missingAnswersOfPage,
   specifyKey,
   visibleQuestionsOfPage,
 } from '@/utils/configured-form'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -41,13 +43,25 @@ const props = withDefaults(
     page: number
     modelValue?: ConfiguredAnswers
     readOnly?: boolean
+    /** Marks every required question without an answer in red (FDPG-7). */
+    showMissing?: boolean
   }>(),
-  { modelValue: () => ({}), readOnly: false },
+  { modelValue: () => ({}), readOnly: false, showMissing: false },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [answers: ConfiguredAnswers] }>()
 
 const questions = computed(() => visibleQuestionsOfPage(props.elements, props.page, props.modelValue))
+
+const missingIds = computed(
+  () => new Set(missingAnswersOfPage(props.elements, props.page, props.modelValue).map((element) => element.fieldId)),
+)
+/** Questions the researcher changed here: one that is emptied again turns red at once, as the basic fields do. */
+const changedIds = ref(new Set<string>())
+const isShownAsMissing = (element: IFormElement): boolean =>
+  !props.readOnly &&
+  missingIds.value.has(element.fieldId) &&
+  (props.showMissing || changedIds.value.has(element.fieldId!))
 
 const withAnswer = (key: string, value: unknown): ConfiguredAnswers => {
   const answers = { ...props.modelValue }
@@ -66,6 +80,7 @@ const setAnswer = (key: string, value: unknown) => emit('update:modelValue', wit
  * a second one would start from the old answers and bring the old choice back.
  */
 const setValue = (element: IFormElement, value: unknown) => {
+  changedIds.value.add(element.fieldId!)
   const answers = withAnswer(element.fieldId!, value)
   if (!isSpecifyChosen(element, value)) {
     delete answers[specifyKey(element.fieldId!)]

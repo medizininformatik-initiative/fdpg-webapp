@@ -113,6 +113,38 @@ describe('ConfiguredStepPart', () => {
     })
   })
 
+  it('marks a missing required question in red only once the page was checked (FDPG-7)', async () => {
+    const wrapper = mountPart(CreatPrposalSteps.Casesohort)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="configured-question-error"]').exists()).toBe(false)
+
+    await wrapper.setProps({ showMissing: true })
+    const errors = wrapper.findAll('[data-testid="configured-question-error"]')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].text()).toBe('proposal.answerProblem_ANSWER_REQUIRED')
+    const question = wrapper.get(`[data-testid="configured-question-${AIM}"]`)
+    expect(question.classes()).toContain('is-missing')
+    expect(question.get('input').attributes('aria-describedby')).toContain(errors[0].attributes('id'))
+
+    await wrapper.setProps({ modelValue: application({ [AIM]: 'Find cohorts' }) })
+    expect(wrapper.find('[data-testid="configured-question-error"]').exists()).toBe(false)
+  })
+
+  it('marks a required question in red when its answer is cleared', async () => {
+    const wrapper = mountPart(CreatPrposalSteps.Casesohort, application({ [AIM]: 'Find cohorts' }))
+    await flushPromises()
+    await wrapper.get(`[data-testid="configured-question-${AIM}"] input`).setValue('')
+    await wrapper.setProps({ modelValue: application({ [AIM]: '' }) })
+    expect(wrapper.find('[data-testid="configured-question-error"]').exists()).toBe(true)
+  })
+
+  it('marks nothing in red in review mode', async () => {
+    const wrapper = mountPart(CreatPrposalSteps.Casesohort, application(), true)
+    await wrapper.setProps({ showMissing: true })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="configured-question-error"]').exists()).toBe(false)
+  })
+
   it('loads the released version once for all pages', async () => {
     mountPart(CreatPrposalSteps.Casesohort)
     mountPart(CreatPrposalSteps.DataUsage)

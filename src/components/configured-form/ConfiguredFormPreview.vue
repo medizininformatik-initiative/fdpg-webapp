@@ -58,7 +58,7 @@ import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuest
 import VariableFreeTextField from '@/components/configured-variables/VariableFreeTextField.vue'
 import type { VariableMethod } from '@/types/data-source-config.types'
 import { type IBasicField, type IFormDraftSave, WizardPage } from '@/types/form-definition.types'
-import { type ConfiguredAnswers, questionsOfPage } from '@/utils/configured-form'
+import { BASIC_FIELD_LABEL_KEYS, type ConfiguredAnswers, questionsOfPage } from '@/utils/configured-form'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -86,20 +86,6 @@ const PAGE_TITLE_KEYS: Record<number, string> = {
   6: 'sidebar.ProjectDetails',
   7: 'sidebar.ProjectParticipants',
   8: 'sidebar.ResearchProject',
-}
-
-/** The basic fields' names, from the existing proposal texts where today's wizard has them. */
-const BASIC_FIELD_LABEL_KEYS: Record<string, string> = {
-  typeOfUse: 'proposal.typeOfUse',
-  projectTitle: 'proposal.projectTitle',
-  desiredStartTime: 'proposal.desiredStartTime',
-  keywords: 'proposal.keywords',
-  projectFunding: 'proposal.projectFunding',
-  fundingReferenceNumber: 'proposal.fundingReferenceNumber',
-  personalDetails: 'proposal.personalDetails',
-  institution: 'proposal.configuredForm_institution',
-  participants: 'proposal.participatingScientists',
-  projectDetails: 'proposal.projectDetails',
 }
 
 const page = ref<number>(FORM_PAGES[0])
