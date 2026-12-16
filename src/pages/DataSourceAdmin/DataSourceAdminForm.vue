@@ -203,6 +203,7 @@
               :rows="editor.shownBasicRows.value"
               :page="page"
               :read-only="editor.readOnly.value"
+              :as-questions="asQuestions"
               @update:rows="(rows) => (editor.basicRows.value = rows)"
             />
 
@@ -227,6 +228,9 @@
                 <template v-if="element.required && isAnswerable(element)">
                   · <strong>{{ t('admin.formEditor_required') }}</strong>
                 </template>
+                <el-tag v-if="isTypeOfUse(element)" size="small" type="info" data-testid="form-editor-basic-question">
+                  {{ t('admin.formEditor_basicFieldQuestion') }}
+                </el-tag>
                 <el-tag
                   v-if="changeOf(element)"
                   size="small"
@@ -315,7 +319,7 @@
       :next-version="editor.nextVersion.value"
       :live-version="editor.live.value?.version"
       :changes="changes"
-      :basic-fields-on="editor.basicRows.value.filter((row) => row.enabled).length"
+      :basic-fields-on="editor.basicRows.value.filter((row) => row.enabled && !asQuestions.has(row.key)).length"
       :errors="editor.problems.value?.errors ?? []"
       :sending="isSending"
       :describe="describe"
@@ -341,6 +345,7 @@ import { RouteName } from '@/types/route-name.enum'
 import { isAnswerable } from '@/utils/configured-form'
 import { httpStatus } from '@/utils/data-source-key.util'
 import {
+  basicFieldsAsQuestions,
   draftChanges,
   EDITOR_ELEMENT_TYPES,
   EDITOR_PAGE_TITLE_KEYS,
@@ -348,6 +353,7 @@ import {
   fieldsPerPage,
   FIELDS_PER_PAGE_WARNING,
   hasBrokenCondition,
+  isTypeOfUse,
   moveToPage,
   moveWithinPage,
   newElement,
@@ -382,6 +388,8 @@ const pageElements = computed(() =>
 const retiredElements = computed(() =>
   editor.shownElements.value.filter((element) => element.page === page.value && element.retired),
 )
+/** Basic fields asked as questions ("Type of use"): listed with the questions, not among the basic fields. */
+const asQuestions = computed(() => basicFieldsAsQuestions(editor.shownElements.value))
 const changes = computed(() =>
   draftChanges({ basicFields: editor.basicRows.value, elements: editor.elements.value }, editor.live.value),
 )
@@ -503,10 +511,13 @@ const changePage = (target: number) => {
   page.value = target
 }
 
-/** A released question is retired ("Remove from the next version"); a new one leaves the draft (FDPG-9). */
+/**
+ * A released question is retired ("Remove from the next version"); a new one leaves the draft (FDPG-9). "Type of
+ * use" is always asked, so it is neither.
+ */
 const removeSelected = () => {
   const element = selected.value
-  if (!element) {
+  if (!element || isTypeOfUse(element)) {
     return
   }
   if (isReleased(element)) {

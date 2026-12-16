@@ -77,6 +77,32 @@ describe('FormEditorElementSettings.vue (FDPG-13)', () => {
     wrapper.unmount()
   })
 
+  it('shows the fixed parts of "Type of use" and offers only its options and help text', async () => {
+    const element = reactive<IFormElement>({
+      ...choice('tou', 5),
+      type: FormElementType.MultipleChoice,
+      basicField: 'typeOfUse',
+      label: { de: 'Art der Nutzung', en: 'Type of use' },
+      required: true,
+    })
+    const later = reactive<IFormElement>({ page: 6, order: 0, type: FormElementType.ShortText, label: {} })
+    const wrapper = mountSettings(element, [element, later], true)
+    expect(wrapper.find('[data-testid="form-editor-fixed"]').text()).toContain('Type of use')
+    expect(wrapper.find('[data-testid="form-editor-fixed"]').text()).toContain('admin.formEditor_typeOfUseFixed')
+    expect(wrapper.find('[data-testid="form-editor-label-de"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-page"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-required"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-followup"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-move-up"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-remove"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="form-editor-help-en"]').setValue('What the data will be used for')
+    await wrapper.find('[data-testid="form-editor-option-add"]').trigger('click')
+    expect(element.help).toEqual({ en: 'What the data will be used for' })
+    expect(element.options).toHaveLength(3)
+    wrapper.unmount()
+  })
+
   it('writes the texts into the element', async () => {
     const element = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.ShortText, label: {} })
     const wrapper = mountSettings(element, [element])
@@ -218,6 +244,15 @@ describe('FormEditorBasicFields.vue (FDPG-13)', () => {
     const [[emitted]] = wrapper.emitted('update:rows') as [[typeof rows]]
     expect(emitted).toContainEqual({ key: 'projectFunding', enabled: false, required: false })
     expect(emitted).toContainEqual({ key: 'fundingReferenceNumber', enabled: false, required: false })
+  })
+
+  it('leaves out a basic field the form asks as a question', () => {
+    const wrapper = mount(FormEditorBasicFields, {
+      props: { catalogue, rows, page: 6, asQuestions: new Set(['desiredStartTime']) },
+      global: { plugins: [ElementPlus] },
+    })
+    expect(wrapper.findAll('li')).toHaveLength(3)
+    expect(wrapper.find('[data-testid="form-editor-basic-desiredStartTime"]').exists()).toBe(false)
   })
 
   it('changes nothing when read only', async () => {

@@ -10,6 +10,7 @@ import {
   type IFormElementOption,
 } from '@/types/form-definition.types'
 import { CHOICE_TYPES, isAnswerable } from '@/utils/configured-form'
+import { cloneDeep } from 'lodash-es'
 
 /**
  * The form editor's rules that do not need the screen (FDPG-13). The API applies the same rules on save and in
@@ -28,6 +29,21 @@ export const EDITOR_PAGE_TITLE_KEYS: Readonly<Record<number, string>> = {
   7: 'sidebar.ProjectParticipants',
   8: 'sidebar.ResearchProject',
 }
+
+/**
+ * The basic field the API asks as one of the data source's questions: "Type of use" (FDPG-7). The API adds it to
+ * every form, first on page 5, and fixes its page, type, label and "Required"; the data source sets its options and
+ * help text.
+ */
+export const TYPE_OF_USE_KEY = 'typeOfUse'
+
+/** Whether the element is the "Type of use" question, whose fixed parts the editor does not offer to change. */
+export const isTypeOfUse = (element: Pick<IFormElement, 'basicField'>): boolean =>
+  element.basicField === TYPE_OF_USE_KEY
+
+/** The keys of the basic fields the form asks as questions, which are not listed among the basic fields again. */
+export const basicFieldsAsQuestions = (elements: IFormElement[]): Set<string> =>
+  new Set(elements.flatMap((element) => (element.basicField ? [element.basicField] : [])))
 
 /** Above this many fields to fill in, a page gets a warning, never a limit (FDPG-9, `FIELDS_PER_PAGE_WARNING`). */
 export const FIELDS_PER_PAGE_WARNING = 15
@@ -113,6 +129,7 @@ export const draftBody = (
       nextOrder.set(element.page, order + 1)
       return {
         ...(element.fieldId ? { fieldId: element.fieldId } : {}),
+        ...(element.basicField ? { basicField: element.basicField } : {}),
         page: element.page,
         order,
         type: element.type,
@@ -167,6 +184,21 @@ export const snapshotForSave = (elements: IFormElement[]): ISentElement[] =>
   }))
 
 /**
+ * Adds the "Type of use" question the API answered with when the editor's list has none: a draft saved before the
+ * API added the question gets it on its next save. It goes first, as the API keeps it first on page 5.
+ *
+ * @returns whether the question was added
+ */
+export const adoptTypeOfUse = (elements: IFormElement[], saved: IFormElement[]): boolean => {
+  const question = saved.find(isTypeOfUse)
+  if (!question || elements.some((element) => isTypeOfUse(element) || element.fieldId === question.fieldId)) {
+    return false
+  }
+  elements.unshift(cloneDeep(question))
+  return true
+}
+
+/**
  * Gives the elements and options that were new in a save the ids the API answered with. `sent` is the snapshot
  * taken when the save started (`snapshotForSave`); `saved` the API's answer. Objects removed while the save ran
  * keep their id unseen, which is harmless.
@@ -196,8 +228,9 @@ export const fieldsPerPage = (
 ): Map<number, number> => {
   const counts = new Map<number, number>(EDITOR_PAGES.map((page) => [page, 0]))
   const enabled = new Set(basicFields.filter((row) => row.enabled).map((row) => row.key))
+  const asQuestions = basicFieldsAsQuestions(elements)
   catalogue
-    .filter((field) => enabled.has(field.key))
+    .filter((field) => enabled.has(field.key) && !asQuestions.has(field.key))
     .forEach((field) => counts.set(field.page, (counts.get(field.page) ?? 0) + 1))
   elements
     .filter((element) => !element.retired && isAnswerable(element))
@@ -205,8 +238,12 @@ export const fieldsPerPage = (
   return counts
 }
 
-/** Whether a follow-up rule can be set on this element (FDPG-11): questions and information texts. */
-export const canBeFollowUp = (element: IFormElement): boolean => element.type !== FormElementType.Heading
+/**
+ * Whether a follow-up rule can be set on this element (FDPG-11): questions and information texts. "Type of use" is
+ * always asked, so it is never a follow-up; it can open follow-ups like any choice question.
+ */
+export const canBeFollowUp = (element: IFormElement): boolean =>
+  element.type !== FormElementType.Heading && !isTypeOfUse(element)
 
 /**
  * The questions that may open `element` as a follow-up (FDPG-11): saved choice questions with options, not retired,
@@ -240,27 +277,30 @@ export const hasBrokenCondition = (elements: IFormElement[], element: IFormEleme
   return !trigger || !!trigger.retired
 }
 
-/** Moves the element one place up or down among the elements of its page; the list keeps everything else. */
+/**
+ * Moves the element one place up or down among the elements of its page; the list keeps everything else.
+ * "Type of use" stays first on its page: it does not move, and nothing moves above it.
+ */
 export const moveWithinPage = (elements: IFormElement[], element: IFormElement, direction: -1 | 1): void => {
   const index = elements.indexOf(element)
-  if (index < 0) {
+  if (index < 0 || isTypeOfUse(element)) {
     return
   }
   let target = index + direction
   while (target >= 0 && target < elements.length && elements[target].page !== element.page) {
     target += direction
   }
-  if (target < 0 || target >= elements.length) {
+  if (target < 0 || target >= elements.length || isTypeOfUse(elements[target])) {
     return
   }
   elements[index] = elements[target]
   elements[target] = element
 }
 
-/** Moves the element to the end of another page. */
+/** Moves the element to the end of another page. "Type of use" keeps its page. */
 export const moveToPage = (elements: IFormElement[], element: IFormElement, page: number): void => {
   const index = elements.indexOf(element)
-  if (index < 0 || element.page === page) {
+  if (index < 0 || element.page === page || isTypeOfUse(element)) {
     return
   }
   elements.splice(index, 1)

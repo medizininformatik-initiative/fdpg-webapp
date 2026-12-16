@@ -49,7 +49,8 @@
 <script setup lang="ts">
 /**
  * "Basic fields on this page" (FDPG-13, FDPG-7): one row per basic field of the page, with its switch and
- * "Required" as the catalogue allows. The texts are the shared D2 names; the data source only switches.
+ * "Required" as the catalogue allows. The texts are the shared D2 names; the data source only switches. A basic
+ * field the form asks as a question ("Type of use", FDPG-7) is shown with the questions, not here.
  */
 import {
   BasicFieldRequired,
@@ -67,14 +68,18 @@ const props = withDefaults(
     rows: IBasicFieldSetting[]
     page: number
     readOnly?: boolean
+    /** Keys of the basic fields the form asks as questions (`basicFieldsAsQuestions`). */
+    asQuestions?: Set<string>
   }>(),
-  { readOnly: false },
+  { readOnly: false, asQuestions: () => new Set<string>() },
 )
 const emit = defineEmits<{ 'update:rows': [rows: IBasicFieldSetting[]] }>()
 
 const { t } = useI18n()
 
-const fields = computed(() => props.catalogue.filter((field) => field.page === props.page))
+const fields = computed(() =>
+  props.catalogue.filter((field) => field.page === props.page && !props.asQuestions.has(field.key)),
+)
 const rowsByKey = computed(() => new Map(props.rows.map((row) => [row.key, row])))
 const rowOf = (key: string): IBasicFieldSetting => rowsByKey.value.get(key) ?? { key, enabled: false, required: false }
 const parentOff = (field: IBasicField) => !!field.parent && !rowOf(field.parent).enabled

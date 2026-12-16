@@ -7,6 +7,9 @@ import {
   type IFormElement,
 } from '@/types/form-definition.types'
 import {
+  adoptTypeOfUse,
+  basicFieldsAsQuestions,
+  canBeFollowUp,
   draftBody,
   draftChanges,
   fieldsPerPage,
@@ -242,6 +245,53 @@ describe('form-editor.util (FDPG-13)', () => {
       moveToPage(list, a, 6)
       expect(list).toEqual([b, a])
       expect(a.page).toBe(6)
+    })
+  })
+
+  describe('"Type of use", the basic field asked as a question (FDPG-7)', () => {
+    const typeOfUse = () =>
+      choice('tou', 5, { type: FormElementType.MultipleChoice, basicField: 'typeOfUse', required: true })
+
+    it('sends the marker with the question', () => {
+      const body = draftBody([], [typeOfUse(), question('own', 5)], undefined)
+      expect(body.elements[0].basicField).toBe('typeOfUse')
+      expect('basicField' in body.elements[1]).toBe(false)
+    })
+
+    it('keeps the question first on its page: it does not move, and nothing moves above it', () => {
+      const tou = typeOfUse()
+      const own = question('own', 5)
+      const list = [tou, own]
+      moveWithinPage(list, tou, 1)
+      moveWithinPage(list, own, -1)
+      moveToPage(list, tou, 6)
+      expect(list).toEqual([tou, own])
+      expect(tou.page).toBe(5)
+    })
+
+    it('is never a follow-up, but can open follow-ups', () => {
+      const tou = typeOfUse()
+      const later = question('later', 6)
+      expect(canBeFollowUp(tou)).toBe(false)
+      expect(triggerCandidates([tou, later], later)).toEqual([tou])
+    })
+
+    it('counts once on its page, as a question and not again as a basic field', () => {
+      const elements = [typeOfUse()]
+      expect(basicFieldsAsQuestions(elements)).toEqual(new Set(['typeOfUse']))
+      expect(fieldsPerPage(catalogue, normalizeBasicRows(catalogue, []), elements).get(5)).toBe(1)
+    })
+
+    it('adds the question the API answered with when the list has none, first, and only once', () => {
+      const own = question('own', 5)
+      const list = [own]
+      const answered = [{ ...own }, typeOfUse()]
+      expect(adoptTypeOfUse(list, answered)).toBe(true)
+      expect(list.map((element) => element.fieldId)).toEqual(['tou', 'own'])
+      expect(list[0]).not.toBe(answered[1])
+      expect(adoptTypeOfUse(list, answered)).toBe(false)
+      expect(list).toHaveLength(2)
+      expect(adoptTypeOfUse([own], [own])).toBe(false)
     })
   })
 

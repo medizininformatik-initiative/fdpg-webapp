@@ -2,7 +2,11 @@
   <div class="form-editor-settings" data-testid="form-editor-settings">
     <el-form label-position="top" @submit.prevent>
       <el-form-item :label="t(labelTitleKey)">
-        <div class="form-editor-settings__pair">
+        <div v-if="fixed" class="form-editor-settings__stack" data-testid="form-editor-fixed">
+          <strong>{{ localizedText(element.label, locale) }}</strong>
+          <p class="form-editor-settings__hint">{{ t('admin.formEditor_typeOfUseFixed') }}</p>
+        </div>
+        <div v-else class="form-editor-settings__pair">
           <el-input
             v-for="language in LANGUAGES"
             :key="language"
@@ -105,7 +109,7 @@
         </div>
       </el-form-item>
 
-      <el-form-item :label="t('admin.formEditor_page')">
+      <el-form-item v-if="!fixed" :label="t('admin.formEditor_page')">
         <el-select
           :model-value="element.page"
           :aria-label="t('admin.formEditor_page')"
@@ -121,7 +125,7 @@
         </el-select>
       </el-form-item>
 
-      <div v-if="answerable" class="form-editor-settings__flag">
+      <div v-if="answerable && !fixed" class="form-editor-settings__flag">
         <span>{{ t('admin.formEditor_required') }}</span>
         <el-switch
           v-model="element.required"
@@ -172,7 +176,7 @@
       </el-form-item>
     </el-form>
 
-    <div class="form-editor-settings__actions">
+    <div v-if="!fixed" class="form-editor-settings__actions">
       <el-button
         size="small"
         :icon="ArrowUp"
@@ -192,7 +196,7 @@
         {{ released ? t('admin.formEditor_retire') : t('admin.formEditor_remove') }}
       </el-button>
     </div>
-    <p v-if="released" class="form-editor-settings__hint form-editor-settings__hint--right">
+    <p v-if="released && !fixed" class="form-editor-settings__hint form-editor-settings__hint--right">
       {{ t('admin.formEditor_retireHint') }}
     </p>
   </div>
@@ -202,7 +206,9 @@
 /**
  * "Field settings" of the element chosen on the canvas (FDPG-13): its texts in German and English, its type's
  * parameters (FDPG-10, FDPG-12, FDPG-23, FDPG-24), its page, "Required" and its follow-up rule (FDPG-11).
- * Changes go straight into the draft, which the editor saves.
+ * Changes go straight into the draft, which the editor saves. Of "Type of use" (FDPG-7) only the options and the
+ * help text are the data source's: its label, page and "Required" are shown, never offered, and it is neither
+ * moved nor removed.
  */
 import { FormElementType, type IFormElement, type IFormElementOption } from '@/types/form-definition.types'
 import { CHOICE_TYPES, isAnswerable } from '@/utils/configured-form'
@@ -212,6 +218,7 @@ import {
   EDITOR_PAGES,
   EXAMPLE_MAX_LENGTH,
   hasFollowUps,
+  isTypeOfUse,
   TEXT_TYPES,
   triggerCandidates,
 } from '@/utils/form-editor.util'
@@ -235,6 +242,8 @@ const emit = defineEmits<{ move: [direction: -1 | 1]; page: [page: number]; remo
 const { t, locale } = useI18n()
 
 const answerable = computed(() => isAnswerable(element.value))
+/** "Type of use": the API fixes everything but its options and help text. */
+const fixed = computed(() => isTypeOfUse(element.value))
 const isChoice = computed(() => CHOICE_TYPES.includes(element.value.type))
 const labelTitleKey = computed(() => {
   if (element.value.type === FormElementType.Heading) {

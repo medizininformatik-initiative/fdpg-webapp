@@ -345,6 +345,35 @@ describe('DataSourceAdminForm.vue (FDPG-13)', () => {
     expect(afterUnmount.defaultPrevented).toBe(false)
   })
 
+  it('shows "Type of use" as a question first on page 5, not again as a basic field, and keeps its marker', async () => {
+    const typeOfUse = {
+      fieldId: 'f-tou',
+      basicField: 'typeOfUse' as const,
+      page: 5,
+      order: -1,
+      type: FormElementType.MultipleChoice,
+      label: { de: 'Art der Nutzung', en: 'Type of use' },
+      required: true,
+      retired: false,
+      options: [{ optionId: 'o-1', label: { de: 'Forschung', en: 'Research' } }],
+    }
+    getDraft.mockResolvedValue(form(FormDefinitionState.Draft, { elements: [typeOfUse] }))
+    await renderPage()
+    expect(screen.queryByTestId('form-editor-basic-typeOfUse')).toBeNull()
+    expect(within(screen.getByTestId('form-editor-element-0')).getByTestId('form-editor-basic-question')).toBeTruthy()
+    await fireEvent.click(screen.getByTestId('form-editor-element-0'))
+    expect(screen.getByTestId('form-editor-fixed')).toBeTruthy()
+    expect(screen.queryByTestId('form-editor-remove')).toBeNull()
+
+    await fireEvent.click(screen.getByTestId(`form-editor-add-${FormElementType.ShortText}`))
+    await fireEvent.click(screen.getByTestId('form-editor-check'))
+    await flushPromises()
+    const [, body] = saveDraft.mock.calls[0]
+    expect(body.elements[0]).toEqual(expect.objectContaining({ fieldId: 'f-tou', basicField: 'typeOfUse' }))
+    expect(body.elements[1]).toEqual(expect.objectContaining({ type: FormElementType.ShortText }))
+    expect('basicField' in body.elements[1]).toBe(false)
+  })
+
   it('switches a basic field off on its page and saves the switch', async () => {
     getDraft.mockResolvedValue(form(FormDefinitionState.Draft))
     await renderPage()

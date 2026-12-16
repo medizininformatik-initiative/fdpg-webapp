@@ -12,7 +12,7 @@ import type {
 } from '@/types/form-definition.types'
 import { pickDataSourceKey } from '@/utils/data-source-admin-key.util'
 import { httpStatus } from '@/utils/data-source-key.util'
-import { draftBody, normalizeBasicRows, snapshotForSave, takeOverIds } from '@/utils/form-editor.util'
+import { adoptTypeOfUse, draftBody, normalizeBasicRows, snapshotForSave, takeOverIds } from '@/utils/form-editor.util'
 import { cloneDeep, debounce } from 'lodash-es'
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -183,6 +183,8 @@ export const useFormEditor = () => {
       isTakingOverIds = true
       try {
         takeOverIds(sent, saved.elements)
+        // A draft saved before the API asked "Type of use" as a question gets the question with this save.
+        adoptTypeOfUse(elements.value, saved.elements)
         draft.value = saved
         saveFailed.value = false
       } finally {

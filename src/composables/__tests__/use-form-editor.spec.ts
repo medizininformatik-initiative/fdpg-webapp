@@ -171,6 +171,37 @@ describe('useFormEditor: the save queue (FDPG-13)', () => {
     expect(editor.saveFailed.value).toBe(false)
   })
 
+  it('takes in the "Type of use" question the API adds to an older draft, without another save', async () => {
+    saveDraft.mockImplementationOnce(async (_key: string, body: IFormDraftSave) => {
+      const saved = answer(body, 1)
+      return {
+        ...saved,
+        elements: [
+          ...saved.elements,
+          {
+            fieldId: 'f-tou',
+            basicField: 'typeOfUse',
+            page: 5,
+            order: -1,
+            type: FormElementType.MultipleChoice,
+            label: { de: 'Art der Nutzung', en: 'Type of use' },
+            required: true,
+            retired: false,
+            options: [],
+          },
+        ],
+      }
+    })
+    const editor = await loadedEditor()
+    editor.elements.value.push(newElement(FormElementType.ShortText, 6))
+    await nextTick()
+    await editor.flush()
+    await nextTick()
+    expect(editor.elements.value.map((element) => element.fieldId)).toEqual(['f-tou', 'new-1-0'])
+    expect(editor.isDirty.value).toBe(false)
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+  })
+
   it('does not count the ids of a save as a change', async () => {
     const editor = await loadedEditor()
     editor.elements.value.push(newElement(FormElementType.SingleChoice, 5))
