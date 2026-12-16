@@ -9,7 +9,7 @@
   >
     <div class="header" :class="{ warn: dueDate !== undefined && dueDate < 0 }">
       <h5 class="title">
-        {{ proposal.projectAbbreviation }}
+        {{ projectDisplayName(proposal) }}
       </h5>
       <span
         v-if="type === CardType.Draft"
@@ -51,7 +51,8 @@
       </span>
     </div>
     <div class="content">
-      <p v-if="proposal.projectTitle && !showLocationVoting" class="description">
+      <!-- FDPG-7: without an abbreviation the title is already the heading. -->
+      <p v-if="proposal.projectTitle && proposal.projectAbbreviation && !showLocationVoting" class="description">
         {{ proposal.projectTitle }}
       </p>
       <p class="applicant">
@@ -91,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import useCardPanelAccessibility from '@/composables/use-card-panel-accessibility'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { type DecisionType, useMessageBoxStore } from '@/stores/messageBox.store'

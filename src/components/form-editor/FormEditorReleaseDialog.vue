@@ -99,6 +99,7 @@
  */
 import type { IBasicFieldSetting, IFormElement, IFormProblem } from '@/types/form-definition.types'
 import { hasNoChanges, type IDraftChanges } from '@/utils/form-editor.util'
+import { basicFieldNameKey } from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -137,7 +138,7 @@ const basicFieldState = (row: IBasicFieldSetting) => {
     : row.required
       ? t('admin.formEditor_basicStateRequired')
       : t('admin.formEditor_basicStateOn')
-  return `${t(`admin.releases_basicField_${row.key}`)}: ${state}`
+  return `${t(basicFieldNameKey(row.key))}: ${state}`
 }
 </script>
 

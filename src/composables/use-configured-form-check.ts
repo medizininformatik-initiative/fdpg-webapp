@@ -72,8 +72,9 @@ export const useConfiguredFormCheck = (proposal: Ref<IProposal | undefined>) => 
 
   /**
    * Whether the application asks a basic field: not when every configured data source switched it off. True while
-   * the forms load, so a field does not vanish because of a slow or failed request, and for fields outside the
-   * catalogue, such as the project duration, which no data source can switch off.
+   * the forms load, so a field does not vanish because of a slow or failed request; for fields outside the
+   * catalogue; and for a field a form version stored before the field joined the catalogue has no row for (FDPG-7:
+   * project abbreviation, project duration, project responsible), which that version asks and does not require.
    */
   const isBasicFieldAsked = (key: string): boolean => {
     const settings = settingsOf(key)
@@ -83,8 +84,9 @@ export const useConfiguredFormCheck = (proposal: Ref<IProposal | undefined>) => 
 
   /**
    * Whether a basic field is required: one configured data source that asks and requires it is enough (W-4
-   * decision 3). Fields outside the catalogue, such as the project duration, are never required. Only for an
-   * application to a configured data source; MII and DIfE keep today's rules.
+   * decision 3). Fields outside the catalogue, and the fields that are never required (FDPG-7: project abbreviation,
+   * project duration, project responsible), are not. Only for an application to a configured data source; MII and
+   * DIfE keep today's rules.
    */
   const isBasicFieldRequired = (key: string): boolean =>
     settingsOf(key).some((setting) => setting?.enabled && setting.required)

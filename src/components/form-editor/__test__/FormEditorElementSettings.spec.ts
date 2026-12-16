@@ -103,6 +103,53 @@ describe('FormEditorElementSettings.vue (FDPG-13)', () => {
     wrapper.unmount()
   })
 
+  it('offers an info text in both languages for each "Type of use" option and writes it into the option (FDPG-7)', async () => {
+    const element = reactive<IFormElement>({
+      ...choice('tou', 5),
+      type: FormElementType.MultipleChoice,
+      basicField: 'typeOfUse',
+      required: true,
+    })
+    const wrapper = mountSettings(element, [element], true)
+    expect(wrapper.find('[data-testid="form-editor-option-help-hint"]').text()).toBe('admin.formEditor_optionHelpHint')
+    const help = wrapper.find('[data-testid="form-editor-option-help-1-de"]')
+    expect(help.attributes('aria-label')).toContain('admin.formEditor_optionHelp')
+    expect(help.attributes('placeholder')).toContain('admin.formEditor_optionHelpPlaceholder')
+    expect(element.options?.some((option) => 'help' in option)).toBe(false)
+
+    await help.setValue('Hilfe zu B')
+    await wrapper.find('[data-testid="form-editor-option-help-1-en"]').setValue('Help for B')
+    expect(element.options?.[1].help).toEqual({ de: 'Hilfe zu B', en: 'Help for B' })
+    expect('help' in element.options![0]).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows a stored option info text and keeps it when "+ text" moves to another option (FDPG-7)', async () => {
+    const element = reactive<IFormElement>({
+      ...choice('tou', 5),
+      type: FormElementType.MultipleChoice,
+      basicField: 'typeOfUse',
+    })
+    element.options![0].help = { de: 'Alt', en: 'Old' }
+    element.options![0].specify = true
+    const wrapper = mountSettings(element, [element])
+    expect((wrapper.find('[data-testid="form-editor-option-help-0-en"]').element as HTMLTextAreaElement).value).toBe(
+      'Old',
+    )
+    await wrapper.find('[data-testid="form-editor-option-specify-1"] input').setValue(true)
+    expect(element.options?.map((option) => !!option.specify)).toEqual([false, true])
+    expect(element.options?.[0]).toEqual({ optionId: 'tou-a', label: { de: 'A', en: 'A' }, help: { de: 'Alt', en: 'Old' } })
+    wrapper.unmount()
+  })
+
+  it('offers no option info text for another choice question (FDPG-7)', () => {
+    const element = reactive(choice('q', 5))
+    const wrapper = mountSettings(element, [element])
+    expect(wrapper.find('[data-testid="form-editor-option-help-0-de"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-editor-option-help-hint"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('writes the texts into the element', async () => {
     const element = reactive<IFormElement>({ page: 5, order: 0, type: FormElementType.ShortText, label: {} })
     const wrapper = mountSettings(element, [element])
@@ -253,6 +300,33 @@ describe('FormEditorBasicFields.vue (FDPG-13)', () => {
     })
     expect(wrapper.findAll('li')).toHaveLength(3)
     expect(wrapper.find('[data-testid="form-editor-basic-desiredStartTime"]').exists()).toBe(false)
+  })
+
+  it('names the fields added later as researchers see them; they can be switched off and are never required (FDPG-7)', async () => {
+    const added: IBasicField[] = [
+      { key: 'projectAbbreviation', d2: '1.2', page: 6, switch: BasicFieldSwitch.OnOff, required: BasicFieldRequired.Never },
+      { key: 'projectDuration', d2: '1.2', page: 6, switch: BasicFieldSwitch.OnOff, required: BasicFieldRequired.Never },
+    ]
+    const wrapper = mount(FormEditorBasicFields, {
+      props: {
+        catalogue: added,
+        rows: [
+          { key: 'projectAbbreviation', enabled: true, required: false },
+          { key: 'projectDuration', enabled: true, required: false },
+        ],
+        page: 6,
+      },
+      global: { plugins: [ElementPlus] },
+    })
+    expect(wrapper.find('[data-testid="form-editor-basic-projectAbbreviation"]').text()).toContain(
+      'proposal.projectAbbreviation',
+    )
+    expect(wrapper.find('[data-testid="form-editor-basic-projectDuration"]').text()).toContain('proposal.projectDuration')
+    expect(wrapper.text()).not.toContain('admin.releases_basicField_projectAbbreviation')
+    expect(wrapper.find('[data-testid="form-editor-basic-required-projectAbbreviation"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="form-editor-basic-switch-projectAbbreviation"]').trigger('click')
+    const [[emitted]] = wrapper.emitted('update:rows') as [[unknown[]]]
+    expect(emitted).toContainEqual({ key: 'projectAbbreviation', enabled: false, required: false })
   })
 
   it('changes nothing when read only', async () => {

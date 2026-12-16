@@ -63,7 +63,7 @@
           :key="item.key"
           :data-source="item"
           :is-selected="isConfiguredSelected(item.key)"
-          :can-add="!!proposalId && !hasBuiltIn && !hasConfigured"
+          :can-add="!hasBuiltIn && !hasConfigured"
           @add="addConfigured"
         />
       </div>
@@ -252,7 +252,9 @@ const handleDataSourceChange = (dataSource: PlatformIdentifier) => {
 
 /** The API sets the form version the application starts with; the one sent here is the version page 1 showed. */
 const addConfigured = (dataSource: IOfferedDataSource) => {
-  if (!props.proposalId || hasBuiltIn.value || hasConfigured.value) {
+  // FDPG-7: an application to a configured data source needs no abbreviation, so adding one to an application not
+  // saved yet is allowed; the wizard then saves it. MII is added to a saved application, as today.
+  if (hasBuiltIn.value || hasConfigured.value) {
     return
   }
   configuredParts.value = [{ key: dataSource.key, formVersion: dataSource.formVersion, answers: {} }]

@@ -120,11 +120,17 @@ describe('DataSourceSelection (page 1, FDPG-26)', () => {
     expect(screen.getByTestId('data-source-mix-hint')).toBeTruthy()
   })
 
-  it('lets the researcher add only once the draft is saved', async () => {
-    await renderPage({ proposalId: undefined })
+  it('lets the researcher add a configured data source before the draft is saved; MII still waits for the save (FDPG-7)', async () => {
+    const { emitted, container } = await renderPage({ proposalId: undefined })
 
+    // An application to a configured data source needs no abbreviation, so adding one is what saves it.
     const add = within(screen.getByTestId('configured-row-DIFE')).getByTestId('configured-row-add') as HTMLButtonElement
-    expect(add.disabled).toBe(true)
+    expect(add.disabled).toBe(false)
+    await fireEvent.click(add)
+    expect(emitted()['update:configured']).toEqual([[[{ key: 'DIFE', formVersion: 2, answers: {} }]]])
+
+    // MII keeps today's rule: its card is added once the draft is saved with its abbreviation.
+    expect(container.querySelector<HTMLButtonElement>('.data-source-item button')?.disabled).toBe(true)
   })
 
   it('shows the Hub record, every data holder and the variable method under "More info"', async () => {

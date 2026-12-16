@@ -123,4 +123,38 @@ describe('GeneralProjectInformation.vue', () => {
       expect(registeringFormTexts.de.registerForm_projectCategory11).toBe('Schlaganfall')
     })
   })
+
+  describe('project duration in an application to a configured data source (FDPG-7)', () => {
+    const mountConfigured = (asked: boolean) =>
+      mount(GeneralProjectInformation, {
+        global: { plugins: [createTestingPinia()], stubs: [] },
+        props: {
+          reviewMode: false,
+          modelValue: cloneGeneralProjectInformation(),
+          basicFields: { isAsked: (key: string) => key !== 'projectDuration' || asked, isRequired: () => false },
+        },
+      })
+
+    it('leaves the field out when the data source switched it off', () => {
+      const configured = mountConfigured(false)
+      expect(configured.find('[data-testId="generalProjectInformationForm.projectDuration"]').exists()).toBe(false)
+    })
+
+    it('asks it without the required mark when the data source keeps it', () => {
+      const configured = mountConfigured(true)
+      expect(configured.find('[data-testId="generalProjectInformationForm.projectDuration"]').exists()).toBe(true)
+      const label = configured
+        .findAllComponents(FdpgLabel)
+        .find((candidate) => candidate.props('htmlFor') === 'proposal.projectDuration')
+      expect(label?.props('required')).toBe(false)
+    })
+
+    it('asks it as today without data source settings', () => {
+      expect(wrapper.find('[data-testId="generalProjectInformationForm.projectDuration"]').exists()).toBe(true)
+      const label = wrapper
+        .findAllComponents(FdpgLabel)
+        .find((candidate) => candidate.props('htmlFor') === 'proposal.projectDuration')
+      expect(label?.props('required')).toBe(true)
+    })
+  })
 })

@@ -92,6 +92,43 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
     expect(wrapper.text()).toContain('Start')
   })
 
+  it('lists the three fields added later: asked in an older version, "not asked" when switched off (FDPG-7)', async () => {
+    const added: IBasicField[] = [
+      ...catalogue,
+      {
+        key: 'projectAbbreviation',
+        d2: '1.2',
+        page: WizardPage.ProjectDetails,
+        switch: BasicFieldSwitch.OnOff,
+        required: BasicFieldRequired.Never,
+      },
+      {
+        key: 'projectDuration',
+        d2: '1.2',
+        page: WizardPage.ProjectDetails,
+        switch: BasicFieldSwitch.OnOff,
+        required: BasicFieldRequired.Never,
+      },
+    ]
+    const wrapper = mount(ConfiguredFormPreview, {
+      props: {
+        // An older version without a row for the abbreviation, and the duration switched off.
+        form: { ...form, basicFields: [...form.basicFields, { key: 'projectDuration', enabled: false, required: false }] },
+        catalogue: added,
+      },
+      global: { plugins: [ElementPlus] },
+    })
+    await wrapper.findAll('.el-radio-button input')[4].setValue(true)
+    const abbreviation = wrapper.find('[data-testid="configured-form-preview-basic-projectAbbreviation"]')
+    const duration = wrapper.find('[data-testid="configured-form-preview-basic-projectDuration"]')
+    expect(abbreviation.text()).toContain('proposal.projectAbbreviation')
+    expect(abbreviation.classes()).not.toContain('is-off')
+    expect(abbreviation.text()).not.toContain('*')
+    expect(duration.text()).toContain('proposal.projectDuration')
+    expect(duration.classes()).toContain('is-off')
+    expect(duration.text()).toContain('proposal.configuredForm_notAsked')
+  })
+
   it('asks "Type of use" once, as a question with the data source\'s own options (FDPG-7)', async () => {
     const typeOfUse: IBasicField = {
       key: 'typeOfUse',

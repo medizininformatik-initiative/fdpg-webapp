@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeBasicRows } from '@/utils/form-editor.util'
 /**
  * The read-only renderer of a form definition, a draft or a version, page by page as researchers see it
  * (FDPG-17, INTERFACES section 7): pages 2 to 9. `/ds/preview` and Admin's release review embed it. Answers
@@ -177,7 +178,8 @@ const page = defineModel<number>('page', { default: 3 })
 const answers = ref<ConfiguredAnswers>({})
 
 const basicFieldsOfPage = computed(() => {
-  const settings = new Map((props.form.basicFields ?? []).map((row) => [row.key, row]))
+  // A version stored before a field joined the catalogue asks it and does not require it (FDPG-7), as researchers see.
+  const settings = new Map(normalizeBasicRows(props.catalogue, props.form.basicFields ?? []).map((row) => [row.key, row]))
   // "Type of use" is asked as a question with the data source's own options, so it is not listed a second time.
   const asQuestions = new Set<string | undefined>(props.form.elements.map((element) => element.basicField))
   return props.catalogue

@@ -36,9 +36,14 @@
         <div v-show="activeStep === CreatPrposalSteps.DataSources" :data-step="CreatPrposalSteps.DataSources">
           <div class="form-group">
             <el-row>
-              <el-col :sm="18" :md="12" :lg="6">
+              <!-- FDPG-7: a configured data source may switch the abbreviation off; for it, it is never required. -->
+              <el-col v-if="isBasicFieldAsked('projectAbbreviation')" :sm="18" :md="12" :lg="6">
                 <FdpgFormItem prop="projectAbbreviation">
-                  <FdpgLabel required info="proposal.projectAbbreviationInfo" html-for="proposal.projectAbbreviation" />
+                  <FdpgLabel
+                    :required="!isConfiguredApplication"
+                    info="proposal.projectAbbreviationInfo"
+                    html-for="proposal.projectAbbreviation"
+                  />
                   <FdpgInput
                     v-model="proposalForm.projectAbbreviation"
                     data-test-id="proposalForm.projectAbbreviation"
@@ -226,19 +231,23 @@
             v-if="!isRegisteringForm"
           />
 
-          <FdpgLabel
-            required
-            size="large"
-            html-for="proposal.projectResponsible"
-            info="proposal.projectResponsibleInfo"
-          />
-          <ProjectResponsibility
-            v-model="proposalForm.projectResponsible"
-            :form-ref="formRef"
-            :review-mode="isReviewMode"
-            :is-registering-form="isRegisteringForm"
-            :locations="allLocations"
-          />
+          <!-- FDPG-7: a configured data source may switch the responsible person off; for it, it is never required. -->
+          <template v-if="isBasicFieldAsked('projectResponsible')">
+            <FdpgLabel
+              :required="!isConfiguredApplication"
+              size="large"
+              html-for="proposal.projectResponsible"
+              info="proposal.projectResponsibleInfo"
+            />
+            <ProjectResponsibility
+              v-model="proposalForm.projectResponsible"
+              :form-ref="formRef"
+              :review-mode="isReviewMode"
+              :is-registering-form="isRegisteringForm"
+              :locations="allLocations"
+              :optional="isConfiguredApplication"
+            />
+          </template>
           <ProjectUser
             v-model="proposalForm.projectUser"
             :form-ref="formRef"
@@ -432,6 +441,7 @@ import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { DirectUpload } from '@/types/upload.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import { transformForm } from '@/utils/form-transform'
+import { projectDisplayName } from '@/utils/project-name.util'
 import * as ProposalPermissions from '@/utils/proposal-permissions.util'
 import {
   maxLengthValidationFunc,
@@ -584,6 +594,8 @@ const configuredBasicFields = computed(() =>
     ? { isAsked: configuredCheck.isBasicFieldAsked, isRequired: configuredCheck.isBasicFieldRequired }
     : undefined,
 )
+/** Whether the application asks a basic field: always for MII and DIfE, as the configured data source set it otherwise. */
+const isBasicFieldAsked = (key: string) => configuredBasicFields.value?.isAsked(key) ?? true
 /** Today's "Required", or the configured data source's choice (W-4 decision 3). */
 const isBasicFieldRequired = (key: string, today: boolean) =>
   configuredBasicFields.value ? configuredBasicFields.value.isRequired(key) : today
@@ -652,7 +664,8 @@ const { uploadsForType, handleUploadFile, handleRemoveFile, isAppendixLoading } 
 )
 const rules = computed(() => ({
   projectAbbreviation: [
-    requiredValidationFunc('string'),
+    // FDPG-7: never required for a configured data source; when typed in, it is checked as today.
+    ...requiredIf(!isConfiguredApplication.value, 'string'),
     specialCharactersValidationFunc(),
     projectAbbreviationValidationFunc(proposalId, bypassDebounce, projectAbbreviationValidationStatus, (message) =>
       showErrorMessage(message),
@@ -1154,7 +1167,7 @@ const handInConfiguredApplication = async () => {
     await ElMessageBox.confirm(
       t('proposal.finalCheck_confirmHandIn', {
         version: (proposalForm.value?.version?.mayor ?? 0) + 1,
-        abbreviation: proposalForm.value?.projectAbbreviation ?? '',
+        abbreviation: projectDisplayName(proposalForm.value),
       }),
       t('proposal.submitApplication'),
       { confirmButtonText: t('general.confirm'), cancelButtonText: t('general.cancel') },
@@ -1433,8 +1446,9 @@ const shouldSkipAutoSave = () => {
     return true
   }
 
-  // Skip for new proposals without project abbreviation
-  if (!proposalId.value && !proposalForm.value?.projectAbbreviation?.trim()) {
+  // Skip for new proposals without project abbreviation. A configured data source needs none (FDPG-7): adding one
+  // creates the application.
+  if (!proposalId.value && !proposalForm.value?.projectAbbreviation?.trim() && !isConfiguredApplication.value) {
     return true
   }
 
@@ -1473,7 +1487,7 @@ const saveExistingProposal = async () => {
 
 // Helper function to create new proposal
 const createNewProposal = async () => {
-  if (!proposalForm.value?.projectAbbreviation?.trim()) {
+  if (!proposalForm.value?.projectAbbreviation?.trim() && !isConfiguredApplication.value) {
     return
   }
 
@@ -1691,9 +1705,7 @@ const setupBreadcrumbs = () => {
     {
       name: RouteName.ProposalDetails,
       params: proposalForm.value?._id ? { id: proposalForm.value._id } : undefined,
-      displayName: proposalForm.value?.projectAbbreviation
-        ? proposalForm.value.projectAbbreviation
-        : 'proposal.mIIUsageApplicationForm',
+      displayName: projectDisplayName(proposalForm.value) || 'proposal.mIIUsageApplicationForm',
     },
   ])
 }

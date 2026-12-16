@@ -151,6 +151,8 @@ export const draftBody = (
                 ...(option.optionId ? { optionId: option.optionId } : {}),
                 label: copyText(option.label),
                 ...(option.specify ? { specify: true } : {}),
+                // Only the options of "Type of use" carry an info text (FDPG-7); the API drops it elsewhere.
+                ...(isTypeOfUse(element) && hasText(option.help) ? { help: copyText(option.help) } : {}),
               })),
             }
           : {}),
@@ -356,8 +358,9 @@ export const draftChanges = (
   if (live) {
     const liveRows = new Map(live.basicFields.map((row) => [row.key, row]))
     changes.basicFields = draft.basicFields.filter((row) => {
-      const before = liveRows.get(row.key)
-      return !before || before.enabled !== row.enabled || before.required !== row.required
+      // A live version stored before a basic field joined the catalogue asks it and does not require it (FDPG-7).
+      const before = liveRows.get(row.key) ?? { enabled: true, required: false }
+      return before.enabled !== row.enabled || before.required !== row.required
     })
   }
   return changes

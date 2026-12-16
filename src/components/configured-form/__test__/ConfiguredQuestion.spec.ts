@@ -327,3 +327,92 @@ describe('headings and information texts (FDPG-12)', () => {
     expect(wrapper.findAll('input')).toHaveLength(1)
   })
 })
+
+describe('info texts of the "Type of use" options (FDPG-7)', () => {
+  const typeOfUse = (helpOfFirst?: { de?: string; en?: string }) =>
+    element(FormElementType.MultipleChoice, {
+      basicField: 'typeOfUse',
+      page: 5,
+      options: [
+        { optionId: 'platform', label: { de: 'Plattform', en: 'Platform' }, help: helpOfFirst },
+        { optionId: 'extract', label: { de: 'Auszug', en: 'Extract' } },
+      ],
+    })
+  const toggleOf = (optionId: string) => `[data-testid="configured-question-option-help-toggle-${optionId}"]`
+  const helpOf = (optionId: string) => `[data-testid="configured-question-option-help-${optionId}"]`
+
+  beforeEach(() => {
+    locale.value = 'en'
+    document.body.innerHTML = ''
+  })
+
+  it('shows a "?" only next to an option with an info text', () => {
+    const wrapper = mountQuestion({ element: typeOfUse({ en: 'Analyse on the server.' }), modelValue: [] })
+    expect(wrapper.find(toggleOf('platform')).exists()).toBe(true)
+    expect(wrapper.find(toggleOf('extract')).exists()).toBe(false)
+  })
+
+  it('shows no "?" for an info text blank in both languages, or for an option stored before info texts existed', () => {
+    expect(mountQuestion({ element: typeOfUse({ de: ' ', en: '' }), modelValue: [] }).find(toggleOf('platform')).exists()).toBe(
+      false,
+    )
+    expect(mountQuestion({ element: typeOfUse(undefined), modelValue: [] }).find(toggleOf('platform')).exists()).toBe(
+      false,
+    )
+  })
+
+  it('shows the screen language, or the other one when the screen language has none', () => {
+    locale.value = 'de'
+    const german = mountQuestion({ element: typeOfUse({ de: 'Auf dem Server', en: 'On the server' }), modelValue: [] })
+    expect(german.find(helpOf('platform')).text()).toBe('Auf dem Server')
+
+    locale.value = 'en'
+    const onlyGerman = mountQuestion({ element: typeOfUse({ de: 'Nur Deutsch' }), modelValue: [] })
+    expect(onlyGerman.find(helpOf('platform')).text()).toBe('Nur Deutsch')
+  })
+
+  it('opens and closes with a native button that tells screen readers its state, without ticking the option', async () => {
+    const wrapper = mountQuestion({ element: typeOfUse({ en: 'On the server' }), modelValue: [] })
+    const button = wrapper.find(toggleOf('platform'))
+    const help = wrapper.find(helpOf('platform'))
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('type')).toBe('button')
+    expect(button.attributes('aria-controls')).toBe(help.attributes('id'))
+    expect(button.attributes('aria-label')).toBe('proposal.configuredForm_help')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(help.isVisible()).toBe(false)
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(help.isVisible()).toBe(true)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    await button.trigger('click')
+    expect(help.isVisible()).toBe(false)
+  })
+
+  it('keeps the checkboxes working next to the "?"', async () => {
+    const wrapper = mountQuestion({ element: typeOfUse({ en: 'On the server' }), modelValue: [] })
+    const boxes = wrapper.findAll('input[type="checkbox"]')
+    expect(boxes).toHaveLength(2)
+    await boxes[0].setValue(true)
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([['platform']])
+  })
+
+  it('offers the "?" in the read-only preview too', async () => {
+    const wrapper = mountQuestion({ element: typeOfUse({ en: 'On the server' }), modelValue: [], readOnly: true })
+    const button = wrapper.find(toggleOf('platform'))
+    expect(button.attributes('disabled')).toBeUndefined()
+    await button.trigger('click')
+    expect(wrapper.find(helpOf('platform')).isVisible()).toBe(true)
+  })
+
+  it('shows the "?" next to radio buttons as well', () => {
+    const single = element(FormElementType.SingleChoice, {
+      options: [{ optionId: 'a', label: { en: 'A' }, help: { en: 'About A' } }, { optionId: 'b', label: { en: 'B' } }],
+    })
+    const wrapper = mountQuestion({ element: single })
+    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(2)
+    expect(wrapper.find(toggleOf('a')).exists()).toBe(true)
+  })
+})

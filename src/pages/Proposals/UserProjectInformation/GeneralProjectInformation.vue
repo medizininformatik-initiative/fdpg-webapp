@@ -77,7 +77,7 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24" :md="12">
+      <el-col :sm="24" :md="12" v-if="isAsked('projectDuration')">
         <FdpgFormItem prop="userProject.generalProjectInformation.projectDuration">
           <FdpgLabel
             :required="isRequired('projectDuration', true)"

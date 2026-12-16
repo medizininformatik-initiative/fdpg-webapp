@@ -6,6 +6,8 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import NewPage from '../NewPage.vue'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
+import { useI18n } from 'vue-i18n'
+import { requiredValidationFunc } from '@/validations'
 import { useCommentStore } from '@/stores/comment/comment.store'
 import type { MockedObject } from 'vitest'
 import { mockProposal } from '@/mocks/proposal.mock'
@@ -1075,10 +1077,22 @@ describe('Newpage.vue with an old DIfE application (FDPG-26)', () => {
 })
 
 const getCurrentGuide = vi.hoisted(() => vi.fn())
-// FDPG-7: the released form of a configured data source, without own questions
+// FDPG-7: the released form of a configured data source, without own questions. The data source FDPG7_OFF switches
+// the project abbreviation and the project responsible off.
 vi.mock('@/services/form-definition/form-definition.service', () => ({
   FormDefinitionService: vi.fn().mockImplementation(() => ({
-    getVersion: vi.fn().mockResolvedValue({ basicFields: [], elements: [] }),
+    getVersion: vi.fn().mockImplementation((key: string) =>
+      Promise.resolve({
+        basicFields:
+          key === 'FDPG7_OFF'
+            ? [
+                { key: 'projectAbbreviation', enabled: false, required: false },
+                { key: 'projectResponsible', enabled: false, required: false },
+              ]
+            : [],
+        elements: [],
+      }),
+    ),
   })),
 }))
 vi.mock('@/services/guide/guide.service', () => ({
@@ -1401,5 +1415,70 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
 
     expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
     expect(wrapper.vm.canHandInConfigured).toBe(false)
+  })
+
+  describe('project abbreviation and project responsible (FDPG-7)', () => {
+    it('asks both and requires neither for a configured data source that keeps them', async () => {
+      const wrapper = mountWith(configured)
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(true)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(true)
+      // The other checks stay; the "required" rule goes.
+      expect(wrapper.vm.rules.projectAbbreviation).not.toContain(requiredValidationFunc('string'))
+    })
+
+    it('leaves out both when the configured data source switched them off', async () => {
+      const wrapper = mountWith({ ...configured, configuredDataSources: [{ key: 'FDPG7_OFF', formVersion: 1 }] })
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(false)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(false)
+    })
+
+    it('keeps both asked and the abbreviation required for an MII application', async () => {
+      const wrapper = mountWith({ status: ProposalStatus.Draft })
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(true)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(true)
+      expect(wrapper.vm.rules.projectAbbreviation).toContain(requiredValidationFunc('string'))
+    })
+
+    it('creates a configured application without an abbreviation, but not an MII one', async () => {
+      let wrapper = mountWith({ ...configured, _id: undefined, projectAbbreviation: '' })
+      await flushPromises()
+      const store = vi.mocked(useProposalStore())
+      vi.mocked(store.createProposal).mockResolvedValueOnce({ ...mockProposal, ...configured, projectAbbreviation: '' })
+      wrapper.vm.hasFormChanged = true
+      // The page holds autosave back for a moment after it opens.
+      wrapper.vm.isBiosampleToggleInProgress = false
+      expect(wrapper.vm.shouldSkipAutoSave()).toBe(false)
+      await wrapper.vm.createNewProposal()
+      expect(store.createProposal).toHaveBeenCalledTimes(1)
+
+      wrapper = mountWith({ status: ProposalStatus.Draft, _id: undefined, projectAbbreviation: '' })
+      await flushPromises()
+      wrapper.vm.hasFormChanged = true
+      wrapper.vm.isBiosampleToggleInProgress = false
+      expect(wrapper.vm.shouldSkipAutoSave()).toBe(true)
+      await wrapper.vm.createNewProposal()
+      expect(useProposalStore().createProposal).not.toHaveBeenCalled()
+    })
+
+    it('names an application without an abbreviation by its title in the hand-in question', async () => {
+      const { ElMessageBox } = await import('element-plus')
+      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel' as never)
+      const wrapper = mountWith({ ...configured, projectAbbreviation: '' })
+      await flushPromises()
+      wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+      wrapper.vm.confirmedStatementIds = ['s1', 's2']
+      await wrapper.vm.handInConfiguredApplication()
+      expect(confirm).toHaveBeenCalled()
+      const handInTexts = vi
+        .mocked(useI18n)
+        .mock.results.flatMap((result) => (result.value as { t: Mock }).t.mock.calls)
+        .filter(([key]) => key === 'proposal.finalCheck_confirmHandIn')
+      expect(handInTexts.at(-1)?.[1]).toEqual(
+        expect.objectContaining({ abbreviation: mockProposal.userProject.generalProjectInformation.projectTitle }),
+      )
+    })
   })
 })

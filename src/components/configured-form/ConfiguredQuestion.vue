@@ -75,9 +75,35 @@
       :aria-label="label"
       @update:model-value="setValue"
     >
-      <el-radio v-for="option in options" :key="option.optionId" :value="option.optionId">
-        {{ optionLabel(option) }}
-      </el-radio>
+      <template v-for="option in options" :key="option.optionId">
+        <span class="configured-question__option">
+          <el-radio :value="option.optionId">
+            {{ optionLabel(option) }}
+          </el-radio>
+          <button
+            v-if="optionHelp(option)"
+            type="button"
+            class="configured-question__help-toggle"
+            :data-testid="`configured-question-option-help-toggle-${option.optionId}`"
+            :aria-expanded="isOptionHelpOpen(option)"
+            :aria-controls="optionHelpId(option)"
+            :aria-label="t('proposal.configuredForm_help', { label: optionLabel(option) })"
+            @click="toggleOptionHelp(option)"
+          >
+            ?
+          </button>
+        </span>
+        <div
+          v-if="optionHelp(option)"
+          v-show="isOptionHelpOpen(option)"
+          :id="optionHelpId(option)"
+          class="configured-question__help"
+          role="note"
+          :data-testid="`configured-question-option-help-${option.optionId}`"
+        >
+          {{ optionHelp(option) }}
+        </div>
+      </template>
     </el-radio-group>
 
     <el-checkbox-group
@@ -90,9 +116,36 @@
       :aria-label="label"
       @update:model-value="setValue"
     >
-      <el-checkbox v-for="option in options" :key="option.optionId" :value="option.optionId">
-        {{ optionLabel(option) }}
-      </el-checkbox>
+      <!-- FDPG-7: an option of "Type of use" may carry an info text, behind the same "?" as the question's own. -->
+      <template v-for="option in options" :key="option.optionId">
+        <span class="configured-question__option">
+          <el-checkbox :value="option.optionId">
+            {{ optionLabel(option) }}
+          </el-checkbox>
+          <button
+            v-if="optionHelp(option)"
+            type="button"
+            class="configured-question__help-toggle"
+            :data-testid="`configured-question-option-help-toggle-${option.optionId}`"
+            :aria-expanded="isOptionHelpOpen(option)"
+            :aria-controls="optionHelpId(option)"
+            :aria-label="t('proposal.configuredForm_help', { label: optionLabel(option) })"
+            @click="toggleOptionHelp(option)"
+          >
+            ?
+          </button>
+        </span>
+        <div
+          v-if="optionHelp(option)"
+          v-show="isOptionHelpOpen(option)"
+          :id="optionHelpId(option)"
+          class="configured-question__help"
+          role="note"
+          :data-testid="`configured-question-option-help-${option.optionId}`"
+        >
+          {{ optionHelp(option) }}
+        </div>
+      </template>
     </el-checkbox-group>
 
     <el-select
@@ -209,6 +262,23 @@ const showSpecify = computed(() => isSpecifyChosen(props.element, props.modelVal
 const specifyMissing = computed(() => Boolean(props.missing) && showSpecify.value)
 
 const optionLabel = (option: IFormElementOption) => localizedText(option.label, locale.value)
+/** FDPG-7: the info text of an option; one language only shows in both, none in either: no "?". */
+const optionHelp = (option: IFormElementOption) => localizedText(option.help, locale.value)
+const optionHelpId = (option: IFormElementOption) =>
+  `configured-question-option-help-${props.element.fieldId}-${option.optionId}`
+/** The options whose info text is open. Opening one leaves the others as they are. */
+const openOptionHelp = ref(new Set<string>())
+const isOptionHelpOpen = (option: IFormElementOption) => openOptionHelp.value.has(option.optionId ?? '')
+const toggleOptionHelp = (option: IFormElementOption) => {
+  const open = new Set(openOptionHelp.value)
+  const id = option.optionId ?? ''
+  if (open.has(id)) {
+    open.delete(id)
+  } else {
+    open.add(id)
+  }
+  openOptionHelp.value = open
+}
 
 const setValue = (value: unknown) => emit('update:modelValue', value)
 </script>
@@ -253,6 +323,12 @@ const setValue = (value: unknown) => emit('update:modelValue', value)
       outline: 2px solid var(--el-color-primary);
       outline-offset: 2px;
     }
+  }
+
+  &__option {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
 
   &__help {

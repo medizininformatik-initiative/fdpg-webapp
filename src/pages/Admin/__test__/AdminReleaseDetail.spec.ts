@@ -204,6 +204,25 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('release-not-asked')).toHaveTextContent('admin.releases_notAsked')
   })
 
+  it('lists a field added to the catalogue after the version was stored as asked and optional (FDPG-7)', async () => {
+    getBasicFields.mockResolvedValue([
+      ...basicFields,
+      {
+        key: 'projectAbbreviation',
+        d2: '1.2',
+        page: WizardPage.ProjectDetails,
+        switch: BasicFieldSwitch.OnOff,
+        required: BasicFieldRequired.Never,
+      },
+    ])
+    await renderPage()
+
+    const abbreviation = screen.getByTestId('release-field-list').querySelector('[data-basic="projectAbbreviation"]')
+    expect(abbreviation).toHaveTextContent('D2 1.2 proposal.projectAbbreviation')
+    expect(abbreviation).toHaveTextContent('admin.releases_optional')
+    expect(abbreviation).not.toHaveClass('not-asked')
+  })
+
   it('opens on the field list and previews the version under review in a tab of its own', async () => {
     await renderPage()
 

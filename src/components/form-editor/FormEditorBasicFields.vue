@@ -58,6 +58,7 @@ import {
   type IBasicField,
   type IBasicFieldSetting,
 } from '@/types/form-definition.types'
+import { basicFieldNameKey } from '@/utils/configured-form'
 import { normalizeBasicRows } from '@/utils/form-editor.util'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -85,7 +86,7 @@ const rowOf = (key: string): IBasicFieldSetting => rowsByKey.value.get(key) ?? {
 const parentOff = (field: IBasicField) => !!field.parent && !rowOf(field.parent).enabled
 
 /** The D2 names, shared with Admin's field list (FDPG-60). */
-const nameOf = (key: string) => t(`admin.releases_basicField_${key}`)
+const nameOf = (key: string) => t(basicFieldNameKey(key))
 
 const setRow = (key: string, change: Partial<IBasicFieldSetting>) => {
   const changed = props.rows.map((row) => (row.key === key ? { ...row, ...change } : row))

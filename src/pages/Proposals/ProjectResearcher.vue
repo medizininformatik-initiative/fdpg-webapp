@@ -1,5 +1,5 @@
 <template>
-  <FdpgLabel required size="medium" class="form-label-mt-4 scrollAnker" html-for="proposal.personalDetails" />
+  <FdpgLabel :required="!optional" size="medium" class="form-label-mt-4 scrollAnker" html-for="proposal.personalDetails" />
   <el-card class="form-group">
     <el-row :gutter="20">
       <el-col :sm="24" :md="12" v-if="readonly">
@@ -143,6 +143,12 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+
+  /** No field is required; what is typed in is still checked (FDPG-7, an unanswered responsible person). */
+  optional: {
+    type: Boolean,
+    default: false,
+  },
 })
 const userStore = useUserStore()
 const proposalStore = useProposalStore()
@@ -151,13 +157,14 @@ const { showErrorMessage } = useNotifications()
 
 const researcher = useVModel(props, 'modelValue', emit)
 
-const formRules = {
+const required = () => (props.optional ? [] : [requiredValidationFunc('string')])
+const formRules = computed(() => ({
   title: [maxLengthValidationFunc(100)],
-  firstName: [requiredValidationFunc('string'), maxLengthValidationFunc(250)],
-  lastName: [requiredValidationFunc('string'), maxLengthValidationFunc(250)],
+  firstName: [...required(), maxLengthValidationFunc(250)],
+  lastName: [...required(), maxLengthValidationFunc(250)],
   affiliation: [maxLengthValidationFunc(1000)],
-  email: [requiredValidationFunc('string'), emailValidationFunc(), maxLengthValidationFunc(500)],
-}
+  email: [...required(), emailValidationFunc(), maxLengthValidationFunc(500)],
+}))
 const emailOptions = ref<{ label: string; value: string }[]>([])
 const isSearching = ref(false)
 

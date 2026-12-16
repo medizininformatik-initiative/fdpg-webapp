@@ -300,6 +300,22 @@ describe('form-editor.util (FDPG-13)', () => {
       expect(list).toHaveLength(2)
       expect(adoptTypeOfUse([own], [own])).toBe(false)
     })
+
+    it('sends the info text of a Type of use option, and leaves out one blank in both languages', () => {
+      const tou = typeOfUse()
+      tou.options![0].help = { de: 'Hilfe', en: 'Help' }
+      tou.options![1].help = { de: ' ', en: '' }
+      const body = draftBody([], [tou], undefined)
+      expect(body.elements[0].options![0].help).toEqual({ de: 'Hilfe', en: 'Help' })
+      expect('help' in body.elements[0].options![1]).toBe(false)
+    })
+
+    it('never sends an option info text for another choice question', () => {
+      const own = choice('own', 5)
+      own.options![0].help = { de: 'Hilfe', en: 'Help' }
+      const body = draftBody([], [own], undefined)
+      expect('help' in body.elements[0].options![0]).toBe(false)
+    })
   })
 
   describe('draftChanges', () => {
@@ -356,6 +372,20 @@ describe('form-editor.util (FDPG-13)', () => {
       const changes = draftChanges({ basicFields: live.basicFields, elements: [question(undefined, 5)] })
       expect(changes.added).toHaveLength(1)
       expect(changes.basicFields).toEqual([])
+    })
+
+    it('reads a basic field missing from an older live version as asked and not required (FDPG-7)', () => {
+      const older = { basicFields: [], elements: [] }
+      const asked = draftChanges(
+        { basicFields: [{ key: 'projectAbbreviation', enabled: true, required: false }], elements: [] },
+        older,
+      )
+      expect(asked.basicFields).toEqual([])
+      const switchedOff = draftChanges(
+        { basicFields: [{ key: 'projectAbbreviation', enabled: false, required: false }], elements: [] },
+        older,
+      )
+      expect(switchedOff.basicFields.map((row) => row.key)).toEqual(['projectAbbreviation'])
     })
   })
 })

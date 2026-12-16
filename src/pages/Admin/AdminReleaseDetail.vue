@@ -107,7 +107,7 @@
                       :class="{ 'not-asked': !field.enabled }"
                       :data-basic="field.key"
                     >
-                      D2 {{ field.d2 }} {{ t(`admin.releases_basicField_${field.key}`) }}
+                      D2 {{ field.d2 }} {{ t(basicFieldNameKey(field.key)) }}
                       <template v-if="field.enabled && !field.required">
                         ({{ t('admin.releases_optional') }})
                       </template>
@@ -297,6 +297,8 @@
 </template>
 
 <script setup lang="ts">
+import { basicFieldNameKey } from '@/utils/configured-form'
+import { normalizeBasicRows } from '@/utils/form-editor.util'
 import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPreview.vue'
 import useNotifications from '@/composables/use-notifications'
 import { ConfigReleaseService } from '@/services/config-release/config-release.service'
@@ -427,7 +429,8 @@ const fieldList = computed(() => {
   if (!form) {
     return []
   }
-  const settings = new Map(form.basicFields.map((row) => [row.key, row]))
+  // A version stored before a field joined the catalogue asks it and does not require it (FDPG-7), as researchers see.
+  const settings = new Map(normalizeBasicRows(basicFields.value, form.basicFields).map((row) => [row.key, row]))
   return FORM_PAGES.map((page) => ({
     page,
     titleKey: PAGE_TITLE_KEYS[page],

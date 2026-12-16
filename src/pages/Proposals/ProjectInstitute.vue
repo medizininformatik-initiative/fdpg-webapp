@@ -1,5 +1,5 @@
 <template>
-  <FdpgLabel required size="medium" html-for="proposal.detailsOfTheInstitutionFacility" />
+  <FdpgLabel :required="!optional" size="medium" html-for="proposal.detailsOfTheInstitutionFacility" />
   <el-card class="form-group form-group-mb-40">
     <FdpgFormItem :prop="`${identifier}.institute.miiLocation`">
       <FdpgLabel html-for="proposal.selectionOfMiiLocation" />
@@ -123,7 +123,7 @@ import type { IInstitute } from '@/types/proposal.types'
 import { emailValidationFunc, maxLengthValidationFunc, requiredValidationFunc } from '@/validations'
 import { useVModel } from '@vueuse/core'
 import type { FormInstance } from 'element-plus'
-import type { PropType } from 'vue'
+import { computed, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -157,6 +157,12 @@ const props = defineProps({
     required: true,
     default: [],
   },
+
+  /** No field is required; what is typed in is still checked (FDPG-7, an unanswered responsible person). */
+  optional: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -172,13 +178,14 @@ const locationOptions = [
 
 const institute = useVModel(props, 'modelValue', emit)
 
-const formRules = {
-  name: [requiredValidationFunc('string'), maxLengthValidationFunc(1000)],
-  streetAddress: [requiredValidationFunc('string'), maxLengthValidationFunc(500)],
-  houseNumber: [requiredValidationFunc('string'), maxLengthValidationFunc(25)],
-  postalCode: requiredValidationFunc(),
-  city: [requiredValidationFunc('string'), maxLengthValidationFunc(250)],
-  country: requiredValidationFunc(),
-  email: [requiredValidationFunc('string'), emailValidationFunc(), maxLengthValidationFunc(500)],
-}
+const required = (type?: 'string') => (props.optional ? [] : [requiredValidationFunc(type)])
+const formRules = computed(() => ({
+  name: [...required('string'), maxLengthValidationFunc(1000)],
+  streetAddress: [...required('string'), maxLengthValidationFunc(500)],
+  houseNumber: [...required('string'), maxLengthValidationFunc(25)],
+  postalCode: required(),
+  city: [...required('string'), maxLengthValidationFunc(250)],
+  country: required(),
+  email: [...required('string'), emailValidationFunc(), maxLengthValidationFunc(500)],
+}))
 </script>

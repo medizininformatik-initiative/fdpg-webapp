@@ -74,6 +74,11 @@ export interface IFormElementOption {
   label: ILocalizedText
   /** "Other, please specify": choosing it opens a short text of up to 500 characters (FDPG-10). */
   specify?: boolean
+  /**
+   * Info text behind the "?" next to an option of "Type of use" (FDPG-7). Missing in drafts and versions stored
+   * before it existed; then the option shows no "?".
+   */
+  help?: ILocalizedText
 }
 
 export interface IFormElement {

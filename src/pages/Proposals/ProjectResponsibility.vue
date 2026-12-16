@@ -28,6 +28,7 @@
         :review-mode="reviewMode"
         :form-ref="formRef"
         identifier="projectResponsible"
+        :optional="isOptional"
       ></ProjectResearcher>
       <TaskViewer :object-id="projectResponsible.researcher._id" />
 
@@ -37,6 +38,7 @@
         :form-ref="formRef"
         identifier="projectResponsible"
         :locations="locations"
+        :optional="isOptional"
       ></ProjectInstitute>
 
       <TaskViewer :object-id="projectResponsible.institute._id" />
@@ -45,7 +47,7 @@
         v-model="projectResponsible.participantCategory"
         :review-mode="reviewMode"
         :form-ref="formRef"
-        required
+        :required="!isOptional"
         identifier="projectResponsible"
         v-if="!isRegisteringForm"
       ></ProjectParticipantCategory>
@@ -63,11 +65,12 @@ import { FdpgInputSize } from '@/types/component.types'
 import type { IProjectResponsible } from '@/types/proposal.types'
 import { useVModel } from '@vueuse/core'
 import type { FormInstance } from 'element-plus'
-import type { PropType } from 'vue'
+import { computed, watch, type PropType } from 'vue'
 import ProjectInstitute from './ProjectInstitute.vue'
 import ProjectParticipantCategory from './ProjectParticipantCategory.vue'
 import ProjectResearcher from './ProjectResearcher.vue'
 import type { ILocation } from '@/types/location.types'
+import { hasResponsibleAnswer, RESPONSIBLE_FIELD_PROPS } from '@/utils/optional-basic-fields.util'
 
 const props = defineProps({
   modelValue: {
@@ -94,9 +97,26 @@ const props = defineProps({
     required: true,
     default: [],
   },
+  /**
+   * FDPG-7: an application to a configured data source need not name a responsible person. Once the researcher types
+   * one in, it is checked as today, so it is complete or absent; the API follows the same rule.
+   */
+  optional: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['update:modelValue'])
 
 const projectResponsible = useVModel(props, 'modelValue', emit)
+
+const isOptional = computed(() => props.optional && !hasResponsibleAnswer(projectResponsible.value))
+
+// Fields marked red while the block was answered are cleared once it is empty again and no longer required.
+watch(isOptional, (optional) => {
+  if (optional) {
+    props.formRef?.clearValidate(RESPONSIBLE_FIELD_PROPS)
+  }
+})
 </script>

@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import AppendixInfo from '@/components/AppendixInfo.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
 import MessageCenter from '@/components/MessageCenter.vue'
@@ -196,7 +197,7 @@ const fetchProposal = async () => {
       {
         name: RouteName.ProposalDetails,
         params: data._id ? { id: data._id } : undefined,
-        displayName: data.projectAbbreviation,
+        displayName: projectDisplayName(data),
       },
     ])
   } catch (error) {

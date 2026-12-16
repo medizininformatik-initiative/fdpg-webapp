@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FormElementType, type IFormElement } from '@/types/form-definition.types'
 import {
+  basicFieldNameKey,
   chosenOptionIds,
   isSpecifyChosen,
   questionsOfPage,
@@ -52,5 +53,13 @@ describe('configured-form utils (FDPG-10)', () => {
       element({ fieldId: 'gone', order: 2, retired: true }),
     ]
     expect(questionsOfPage(elements, 4).map((question) => question.fieldId)).toEqual(['a', 'b'])
+  })
+
+  it('names the three basic fields added later as researchers see them, the others by their D2 name (FDPG-7)', () => {
+    expect(basicFieldNameKey('projectAbbreviation')).toBe('proposal.projectAbbreviation')
+    expect(basicFieldNameKey('projectDuration')).toBe('proposal.projectDuration')
+    expect(basicFieldNameKey('projectResponsible')).toBe('proposal.projectResponsible')
+    expect(basicFieldNameKey('projectTitle')).toBe('admin.releases_basicField_projectTitle')
+    expect(basicFieldNameKey('typeOfUse')).toBe('admin.releases_basicField_typeOfUse')
   })
 })

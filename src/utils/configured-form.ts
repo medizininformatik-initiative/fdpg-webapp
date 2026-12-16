@@ -36,7 +36,25 @@ export const BASIC_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   institution: 'proposal.configuredForm_institution',
   participants: 'proposal.participatingScientists',
   projectDetails: 'proposal.projectDetails',
+  projectAbbreviation: 'proposal.projectAbbreviation',
+  projectDuration: 'proposal.projectDuration',
+  projectResponsible: 'proposal.projectResponsible',
 }
+
+/** The basic fields added to the catalogue later (FDPG-7). They have no D2 name of their own. */
+const FIELDS_NAMED_AS_RESEARCHERS_SEE_THEM: ReadonlySet<string> = new Set([
+  'projectAbbreviation',
+  'projectDuration',
+  'projectResponsible',
+])
+
+/**
+ * The text key of a basic field's name in the form editor, the release dialog and Admin's field list: the D2 name
+ * (`admin.releases_basicField_<key>`, FDPG-60), or, for the three fields added later (FDPG-7), the label researchers
+ * see, so they read the same everywhere.
+ */
+export const basicFieldNameKey = (key: string): string =>
+  FIELDS_NAMED_AS_RESEARCHERS_SEE_THEM.has(key) ? BASIC_FIELD_LABEL_KEYS[key]! : `admin.releases_basicField_${key}`
 
 /** The id of a question's block on its page, which page 9's link to a missing answer scrolls to (FDPG-7). */
 export const questionAnchorId = (fieldId: string): string => `configured-question-${fieldId}`

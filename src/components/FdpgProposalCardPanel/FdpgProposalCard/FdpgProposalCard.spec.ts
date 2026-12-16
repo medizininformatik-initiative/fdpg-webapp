@@ -120,4 +120,29 @@ describe('FdpgProposalCard.vue', () => {
       expect(card.find('[data-testid="card__delete"]').exists()).toBe(true)
     })
   })
+
+  describe('the project name (FDPG-7)', () => {
+    const mountCard = (proposal: Record<string, unknown>) =>
+      shallowMount(FdpgProposalCard, {
+        props: { proposal: { ...mockProposalDetail, status: ProposalStatus.Draft, ...proposal } as any, type: CardType.Pending },
+        global: { plugins: [createTestingPinia()], stubs: ['el-col', 'el-row', 'el-progress'] },
+      })
+
+    it('heads the card with the abbreviation and shows the title below it', () => {
+      const card = mountCard({ projectAbbreviation: 'ShortCut', projectTitle: 'A long title' })
+      expect(card.find('.title').text()).toBe('ShortCut')
+      expect(card.find('.description').text()).toBe('A long title')
+    })
+
+    it('heads the card with the title once, when a configured application has no abbreviation', () => {
+      const card = mountCard({ projectAbbreviation: undefined, projectTitle: 'A long title' })
+      expect(card.find('.title').text()).toBe('A long title')
+      expect(card.find('.description').exists()).toBe(false)
+    })
+
+    it('heads the card with the id before the title is typed in', () => {
+      const card = mountCard({ projectAbbreviation: '', projectTitle: '' })
+      expect(card.find('.title').text()).toBe('proposalId')
+    })
+  })
 })

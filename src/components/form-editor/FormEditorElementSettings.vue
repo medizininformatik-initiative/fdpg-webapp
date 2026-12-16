@@ -101,7 +101,24 @@
               :aria-label="t('admin.formEditor_optionRemove', { n: index + 1 })"
               @click="removeOption(index)"
             />
+            <div v-if="fixed" class="form-editor-settings__option-help">
+              <el-input
+                v-for="language in LANGUAGES"
+                :key="language"
+                :model-value="option.help?.[language] ?? ''"
+                @update:model-value="setOptionHelp(option, language, $event)"
+                type="textarea"
+                :rows="2"
+                size="small"
+                :aria-label="t('admin.formEditor_optionHelp', { n: index + 1, language: languageName(language) })"
+                :placeholder="`${t('admin.formEditor_optionHelpPlaceholder')} (${languageName(language)})`"
+                :data-testid="`form-editor-option-help-${index}-${language}`"
+              />
+            </div>
           </div>
+          <p v-if="fixed" class="form-editor-settings__hint" data-testid="form-editor-option-help-hint">
+            {{ t('admin.formEditor_optionHelpHint') }}
+          </p>
           <p class="form-editor-settings__hint">{{ t('admin.formEditor_optionSpecifyHint') }}</p>
           <el-button size="small" text type="primary" data-testid="form-editor-option-add" @click="addOption">
             {{ t('admin.formEditor_optionAdd') }}
@@ -299,8 +316,16 @@ const removeOption = (index: number) => {
 const setSpecify = (index: number, on: boolean) => {
   element.value.options = (element.value.options ?? []).map((option, position) => {
     const specify = position === index ? on : on ? false : !!option.specify
-    return specify ? { ...option, specify: true } : { optionId: option.optionId, label: option.label }
+    // Keeps the option's other settings, such as the info text of a "Type of use" option (FDPG-7).
+    const changed: IFormElementOption = { ...option }
+    delete changed.specify
+    return specify ? { ...changed, specify: true } : changed
   })
+}
+
+/** The info text of a "Type of use" option (FDPG-7), created only when the DataSourceAdmin types, like `setText`. */
+const setOptionHelp = (option: IFormElementOption, language: Language, value: string) => {
+  option.help = { ...option.help, [language]: value }
 }
 
 const setTrigger = (fieldId: string | undefined) => {
@@ -329,6 +354,15 @@ const setTrigger = (fieldId: string | undefined) => {
     grid-template-columns: 1fr 1fr auto auto;
     gap: 8px;
     align-items: center;
+  }
+
+  &__option-help {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
   &__stack {

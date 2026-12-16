@@ -342,7 +342,7 @@ import useNotifications from '@/composables/use-notifications'
 import { FormEditorSaveError, useFormEditor } from '@/composables/use-form-editor'
 import { FormElementType, type IFormElement, type IFormProblem } from '@/types/form-definition.types'
 import { RouteName } from '@/types/route-name.enum'
-import { isAnswerable } from '@/utils/configured-form'
+import { basicFieldNameKey, isAnswerable } from '@/utils/configured-form'
 import { httpStatus } from '@/utils/data-source-key.util'
 import {
   basicFieldsAsQuestions,
@@ -468,7 +468,7 @@ const describe = (problem: IFormProblem): string => {
   const text = t(`admin.formProblem_${problem.code}`, {
     ...params,
     language: languageName(params.language),
-    field: params.key ? t(`admin.releases_basicField_${params.key}`) : '',
+    field: params.key ? t(basicFieldNameKey(String(params.key))) : '',
     option: option ? localizedText(option.label, locale.value) : '',
   })
   const where = [
