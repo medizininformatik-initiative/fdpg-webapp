@@ -76,6 +76,16 @@ const routes: RouteRecordRaw[] = [
           roles: [Role.DataSourceAdmin],
         },
       },
+      {
+        // FDPG-57: the data holders of the data source and the people of each.
+        path: '/ds/holders',
+        name: RouteName.DataSourceAdminHolders,
+        component: () => import('@/pages/DataSourceAdmin/DataSourceAdminHolders.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin],
+        },
+      },
       // Phase 1 (delivery A): Admin
       {
         path: '/admin/hub',
@@ -108,6 +118,15 @@ const routes: RouteRecordRaw[] = [
         path: '/admin/registry/new',
         name: RouteName.AdminRegistryNew,
         component: () => import('@/pages/Admin/AdminRegistryNew.vue'),
+        meta: {
+          roles: [Role.Admin],
+        },
+      },
+      {
+        // FDPG-57: "Change data holders and people" of one data source.
+        path: '/admin/registry/:key/holders',
+        name: RouteName.AdminRegistryHolders,
+        component: () => import('@/pages/Admin/AdminRegistryHolders.vue'),
         meta: {
           roles: [Role.Admin],
         },

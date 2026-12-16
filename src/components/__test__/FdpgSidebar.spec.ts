@@ -37,6 +37,8 @@ describe('FdpgSidebar.vue', () => {
       RouteName.DataSourceAdminHome,
       RouteName.DataSourceAdminForm,
       RouteName.DataSourceAdminVariables,
+      // FDPG-57: the page "Data holders".
+      RouteName.DataSourceAdminHolders,
       RouteName.DataSourceAdminPreview,
     ])
   })

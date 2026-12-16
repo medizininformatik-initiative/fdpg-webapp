@@ -86,6 +86,10 @@
           />
         </el-select>
         <div class="hint">{{ t('admin.registryNew_firstDataHolderHint') }}</div>
+        <!-- S1: every other data holder chosen at approval is kept as a further data holder. -->
+        <div v-if="furtherApprovedHolders.length" class="hint" data-testid="new-further-holders">
+          {{ t('admin.registryNew_furtherHolders', { names: furtherApprovedHolders.join('; ') }) }}
+        </div>
       </el-form-item>
 
       <div class="actions">
@@ -166,6 +170,21 @@ const availableRecords = computed(() =>
       !linkedRecords.value.has(record.externalIdentifier),
   ),
 )
+
+/** The other data holders chosen when the record was approved; the API keeps them after the first one (S1). */
+const furtherApprovedHolders = computed(() => {
+  if (way.value !== Way.Hub) {
+    return []
+  }
+  const record = approvedRecords.value.find(
+    (candidate) => candidate.externalIdentifier === hubExternalIdentifier.value,
+  )
+  return [...new Set(record?.dataHolderIds ?? [])]
+    .filter((id) => id !== form.firstDataHolderId)
+    .map((id) => dataHolders.value.find((holder) => holder._id === id))
+    .filter((holder): holder is IDataHolder => !!holder)
+    .map((holder) => localizedText(holder.name, locale.value))
+})
 
 const keyError = computed(() => {
   if (!form.key) {

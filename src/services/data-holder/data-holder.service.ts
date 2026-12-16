@@ -1,5 +1,5 @@
 import { ApiClient } from '@/httpClients/api/api.client'
-import type { IDataHolder, IDataHolderCreate } from '@/types/data-holder.types'
+import type { IDataHolder, IDataHolderCreate, IDataHolderImport } from '@/types/data-holder.types'
 
 /** Admin's shared list of data holders. */
 export class DataHolderService {
@@ -23,5 +23,19 @@ export class DataHolderService {
   /** Removes a data holder nothing uses; one in use answers 409. */
   async remove(id: string): Promise<void> {
     await this.apiClient.delete(`${this.basePath}/${encodeURIComponent(id)}`)
+  }
+
+  /**
+   * Imports data holders from a spreadsheet (.xlsx or .csv, FDPG-26). With `preview` the API reads the file and
+   * stores nothing.
+   */
+  async import(file: File, preview: boolean): Promise<IDataHolderImport> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await this.apiClient.post(`${this.basePath}/import`, formData, {
+      params: { preview },
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return response.data
   }
 }

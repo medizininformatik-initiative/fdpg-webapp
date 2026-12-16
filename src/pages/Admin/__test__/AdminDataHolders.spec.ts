@@ -5,21 +5,27 @@ import ElementPlus, { ElMessageBox } from 'element-plus'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { ref } from 'vue'
 import AdminDataHolders from '@/pages/Admin/AdminDataHolders.vue'
-import { DataHolderSource, type IDataHolder } from '@/types/data-holder.types'
+import { DataHolderImportResult, DataHolderSource, type IDataHolder } from '@/types/data-holder.types'
 
 const getAll = vi.fn()
 const create = vi.fn()
 const remove = vi.fn()
+const importHolders = vi.fn()
+const showSuccessMessage = vi.fn()
 const showErrorMessage = vi.fn()
 
 vi.mock('@/services/data-holder/data-holder.service', () => ({
-  DataHolderService: vi.fn().mockImplementation(() => ({ getAll, create, remove })),
+  DataHolderService: vi.fn().mockImplementation(() => ({ getAll, create, remove, import: importHolders })),
 }))
 vi.mock('vue-i18n', () => ({
-  useI18n: vi.fn(() => ({ t: (key: string) => key, locale: ref('en') })),
+  useI18n: vi.fn(() => ({
+    t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    te: () => true,
+    locale: ref('en'),
+  })),
 }))
 vi.mock('@/composables/use-notifications', () => ({
-  default: vi.fn(() => ({ showErrorMessage, showSuccessMessage: vi.fn() })),
+  default: vi.fn(() => ({ showErrorMessage, showSuccessMessage })),
 }))
 
 const httpError = (status: number) =>
@@ -124,5 +130,83 @@ describe('AdminDataHolders.vue', () => {
     await flushPromises()
 
     expect(showErrorMessage).toHaveBeenCalledWith('admin.holders_alreadyInList')
+  })
+
+  describe('import from a spreadsheet (FDPG-26)', () => {
+    const file = new File(['Name (English)\nJena'], 'holders.csv', { type: 'text/csv' })
+    const preview = (extra = {}) => ({
+      fileName: 'holders.csv',
+      preview: true,
+      rows: [
+        { line: 2, name: { en: 'Jena' }, result: DataHolderImportResult.New },
+        { line: 3, name: { en: 'Charité' }, result: DataHolderImportResult.InList },
+      ],
+      added: 1,
+      skipped: 1,
+      truncated: false,
+      scanned: false,
+      ...extra,
+    })
+
+    const chooseFile = async () => {
+      await fireEvent.click(screen.getByTestId('holders-import'))
+      const input = screen.getByTestId('holders-import-dialog').querySelector('input[type=file]') as HTMLInputElement
+      Object.defineProperty(input, 'files', { value: [file], configurable: true })
+      await fireEvent.change(input)
+      await flushPromises()
+    }
+
+    it('reads the file into a preview, then imports the new rows', async () => {
+      importHolders.mockResolvedValueOnce(preview()).mockResolvedValueOnce(preview({ preview: false }))
+      await renderPage()
+      await chooseFile()
+
+      expect(importHolders).toHaveBeenCalledWith(expect.any(File), true)
+      expect(screen.getByTestId('holders-import-preview')).toHaveTextContent('Jena')
+      expect(screen.getByTestId('holders-import-preview')).toHaveTextContent(
+        `admin.holders_importResult_${DataHolderImportResult.InList}`,
+      )
+
+      await fireEvent.click(screen.getByTestId('holders-import-confirm'))
+      await flushPromises()
+
+      expect(importHolders).toHaveBeenLastCalledWith(expect.any(File), false)
+      expect(showSuccessMessage).toHaveBeenCalled()
+      expect(getAll).toHaveBeenCalledTimes(2)
+    })
+
+    it('offers no import when every row is already in the list', async () => {
+      importHolders.mockResolvedValue(preview({ added: 0 }))
+      await renderPage()
+      await chooseFile()
+      expect(screen.getByTestId('holders-import-confirm')).toBeDisabled()
+    })
+
+    it('names the columns of a file without name columns', async () => {
+      const refusal = httpError(400)
+      refusal.response!.data = { problem: 'NO_NAME_COLUMNS', columns: ['Organisation', 'Role'] }
+      importHolders.mockRejectedValue(refusal)
+      await renderPage()
+      await chooseFile()
+
+      expect(screen.getByTestId('holders-import-error')).toHaveTextContent('admin.holders_importNoNameColumns')
+      expect(screen.getByTestId('holders-import-error')).toHaveTextContent('Organisation, Role')
+    })
+
+    it('marks an imported data holder whose file was not scanned', async () => {
+      getAll.mockResolvedValue([
+        {
+          _id: 'h9',
+          name: { en: 'Jena' },
+          source: DataHolderSource.Import,
+          importFileName: 'holders.csv',
+          importScanned: false,
+          usedBy: { dataSourceKeys: [], hubRecords: [] },
+        },
+      ])
+      await renderPage()
+      expect(screen.getByText(/holders\.csv/)).toBeInTheDocument()
+      expect(screen.getByTestId('not-scanned-h9')).toBeInTheDocument()
+    })
   })
 })

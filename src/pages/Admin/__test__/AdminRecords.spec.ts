@@ -129,6 +129,19 @@ describe('AdminRecords.vue', () => {
     expect(screen.getAllByText('Charité').length).toBeGreaterThan(0)
   })
 
+  it('offers no "Approve" for the pending record of MII (N2)', async () => {
+    searchOverview.mockResolvedValue(
+      page([
+        record('nfdi4health-29863', { status: DataSourceStatus.PENDING, dataHolderIds: undefined }),
+        record('nfdi4health-100', { status: DataSourceStatus.PENDING, dataHolderIds: undefined }),
+      ]),
+    )
+    await renderPage()
+
+    expect(screen.queryByTestId('approve-nfdi4health-29863')).not.toBeInTheDocument()
+    expect(screen.getByTestId('approve-nfdi4health-100')).toBeInTheDocument()
+  })
+
   it('opens "New data source" with the record chosen', async () => {
     await renderPage()
 

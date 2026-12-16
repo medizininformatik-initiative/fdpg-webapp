@@ -132,6 +132,30 @@ describe('AdminRegistryNew.vue', () => {
     expect(push).toHaveBeenCalledWith({ name: RouteName.AdminRegistryDetail, params: { key: 'DIFE' } })
   })
 
+  it('says the other data holders chosen at approval are kept (S1)', async () => {
+    searchOverview.mockResolvedValue({
+      data: [record('nfdi4health-9', { dataHolderIds: ['h1', 'h2'] })],
+      total: 1,
+      page: 1,
+      pageSize: 100,
+      totalPages: 1,
+    })
+    getAll.mockResolvedValue([
+      { _id: 'h1', name: { en: 'DIfE' }, source: DataHolderSource.Manual, usedBy: { dataSourceKeys: [], hubRecords: [] } },
+      { _id: 'h2', name: { en: 'Leipzig' }, source: DataHolderSource.Manual, usedBy: { dataSourceKeys: [], hubRecords: [] } },
+    ])
+    route.query = { hub: 'nfdi4health-9' }
+    await renderPage()
+
+    expect(screen.getByTestId('new-further-holders')).toBeInTheDocument()
+  })
+
+  it('shows no further data holders when the approval chose one', async () => {
+    route.query = { hub: 'nfdi4health-9' }
+    await renderPage()
+    expect(screen.queryByTestId('new-further-holders')).not.toBeInTheDocument()
+  })
+
   test.each(['nfdi4health-29863', 'nfdi4health-200', 'nfdi4health-400'])(
     'does not offer the record %s (MII, already a data source, or withdrawn)',
     async (hub) => {

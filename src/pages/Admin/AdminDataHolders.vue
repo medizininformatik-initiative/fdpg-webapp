@@ -3,9 +3,15 @@
   <div class="admin-data-holders" data-testid="admin-data-holders">
     <div class="header">
       <h2 class="title">{{ t('sidebar.dataHolders') }}</h2>
-      <el-button type="primary" data-testid="holders-add" @click="openAdd">
-        {{ t('admin.holders_add') }}
-      </el-button>
+      <div class="header-actions">
+        <!-- FDPG-26: import from a spreadsheet (prototype #/admin/holders, "Import from a spreadsheet"). -->
+        <el-button data-testid="holders-import" @click="openImport">
+          {{ t('admin.holders_import') }}
+        </el-button>
+        <el-button type="primary" data-testid="holders-add" @click="openAdd">
+          {{ t('admin.holders_add') }}
+        </el-button>
+      </div>
     </div>
     <p class="lead">{{ t('admin.holders_lead') }}</p>
 
@@ -32,7 +38,15 @@
             {{ t('admin.holders_sourceHub') }}
             <div class="muted small">{{ row.hubExternalIdentifier }} · {{ getLocaleDateString(row.createdAt) }}</div>
           </span>
-          <span v-else-if="row.source === DataHolderSource.Import">{{ t('admin.holders_sourceImport') }}</span>
+          <span v-else-if="row.source === DataHolderSource.Import">
+            {{ t('admin.holders_sourceImport') }}
+            <div class="muted small">
+              {{ [row.importFileName, getLocaleDateString(row.createdAt)].filter(Boolean).join(' · ') }}
+            </div>
+            <div v-if="row.importScanned === false" class="muted small" :data-testid="`not-scanned-${row._id}`">
+              {{ t('admin.holders_importNotScanned') }}
+            </div>
+          </span>
           <span v-else>{{ t('admin.holders_sourceManual') }}</span>
         </template>
       </el-table-column>
@@ -93,23 +107,106 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="importState.open"
+      :title="t('admin.holders_importTitle')"
+      width="760px"
+      append-to-body
+      data-testid="holders-import-dialog"
+    >
+      <p class="muted">{{ t('admin.holders_importFormat') }}</p>
+      <el-upload
+        action=""
+        accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+        :auto-upload="false"
+        :show-file-list="false"
+        :disabled="importState.reading || isSaving"
+        :on-change="onImportFileChosen"
+      >
+        <el-button :loading="importState.reading" data-testid="holders-import-choose">
+          {{ t('admin.holders_importChoose') }}
+        </el-button>
+      </el-upload>
+      <p v-if="importState.file" class="small" data-testid="holders-import-file">{{ importState.file.name }}</p>
+
+      <el-alert
+        v-if="importState.error"
+        type="error"
+        :closable="false"
+        class="import-error"
+        :title="t('admin.holders_importRefused')"
+        data-testid="holders-import-error"
+      >
+        {{ importState.error }}
+      </el-alert>
+
+      <template v-if="importState.preview">
+        <h4 class="preview-title" data-testid="holders-import-summary">
+          {{
+            t('admin.holders_importPreview', {
+              rows: importState.preview.rows.length,
+              added: importState.preview.added,
+            })
+          }}
+        </h4>
+        <p v-if="importState.preview.truncated" class="muted small">{{ t('admin.holders_importTruncated') }}</p>
+        <el-table :data="importState.preview.rows" max-height="320" data-testid="holders-import-preview">
+          <el-table-column :label="t('admin.holders_nameEn')" min-width="180">
+            <template #default="{ row }">{{ row.name.en || '–' }}</template>
+          </el-table-column>
+          <el-table-column :label="t('admin.holders_nameDe')" min-width="180">
+            <template #default="{ row }">{{ row.name.de || '–' }}</template>
+          </el-table-column>
+          <el-table-column :label="t('admin.holders_note')" min-width="140">
+            <template #default="{ row }">{{ row.note || '' }}</template>
+          </el-table-column>
+          <el-table-column :label="t('admin.holders_importResult')" width="200">
+            <template #default="{ row }">
+              <el-tag :type="row.result === DataHolderImportResult.New ? 'success' : 'info'" size="small">
+                {{ t(`admin.holders_importResult_${row.result}`) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
+      <template #footer>
+        <el-button @click="importState.open = false">{{ t('general.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :disabled="!importState.preview || !importState.preview.added"
+          :loading="isSaving"
+          data-testid="holders-import-confirm"
+          @click="doImport"
+        >
+          {{ t('admin.holders_importConfirm', { count: importState.preview?.added ?? 0 }) }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import useNotifications from '@/composables/use-notifications'
 import { DataHolderService } from '@/services/data-holder/data-holder.service'
-import { DataHolderSource, type IDataHolder } from '@/types/data-holder.types'
+import {
+  DataHolderImportResult,
+  DataHolderSource,
+  type IDataHolder,
+  type IDataHolderImport,
+} from '@/types/data-holder.types'
 import { RouteName } from '@/types/route-name.enum'
 import { httpStatus } from '@/utils/data-source-key.util'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { Delete } from '@element-plus/icons-vue'
-import { ElMessageBox } from 'element-plus'
+import { getUploadErrorCode, resolveUploadErrorMessageKey } from '@/utils/upload-error.util'
+import axios from 'axios'
+import { ElMessageBox, type UploadFile } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 const service = new DataHolderService()
 
@@ -118,6 +215,14 @@ const isLoading = ref(false)
 const isAddOpen = ref(false)
 const isSaving = ref(false)
 const newHolder = reactive({ en: '', de: '', note: '' })
+
+const importState = reactive({
+  open: false,
+  reading: false,
+  file: null as File | null,
+  preview: null as IDataHolderImport | null,
+  error: '',
+})
 
 const canAdd = computed(() => !!newHolder.en.trim() || !!newHolder.de.trim())
 
@@ -182,6 +287,66 @@ const remove = async (holder: IDataHolder) => {
   await load()
 }
 
+const openImport = () => {
+  Object.assign(importState, { open: true, reading: false, file: null, preview: null, error: '' })
+}
+
+/**
+ * Why the API refused the file, in words: the upload check's coded refusal (type, size, scan), or the reader's own
+ * reason with the columns the file has.
+ */
+const importErrorText = (error: unknown): string => {
+  const uploadKey = resolveUploadErrorMessageKey(getUploadErrorCode(error), (key) => te(key))
+  if (uploadKey) {
+    return t(uploadKey)
+  }
+  const data = axios.isAxiosError(error) ? error.response?.data : undefined
+  if (data?.problem === 'NO_NAME_COLUMNS') {
+    return t('admin.holders_importNoNameColumns', { columns: (data.columns ?? []).join(', ') || '–' })
+  }
+  if (data?.problem === 'NO_ROWS') {
+    return t('admin.holders_importNoRows')
+  }
+  if (data?.problem === 'UNREADABLE') {
+    return t('admin.holders_importUnreadable')
+  }
+  return t('admin.holders_importFailed')
+}
+
+/** Reads the chosen file at once: the preview stores nothing. */
+const onImportFileChosen = async (uploadFile: UploadFile) => {
+  if (!uploadFile.raw) {
+    return
+  }
+  Object.assign(importState, { file: uploadFile.raw, preview: null, error: '', reading: true })
+  try {
+    importState.preview = await service.import(uploadFile.raw, true)
+  } catch (error) {
+    console.warn(error)
+    importState.error = importErrorText(error)
+  } finally {
+    importState.reading = false
+  }
+}
+
+const doImport = async () => {
+  if (!importState.file || !importState.preview?.added) {
+    return
+  }
+  isSaving.value = true
+  try {
+    const result = await service.import(importState.file, false)
+    importState.open = false
+    showSuccessMessage(t('admin.holders_imported', { added: result.added, skipped: result.skipped }))
+    await load()
+  } catch (error) {
+    console.warn(error)
+    importState.error = importErrorText(error)
+  } finally {
+    isSaving.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -198,6 +363,11 @@ onMounted(load)
   .title {
     font-size: 32px;
     margin: 0;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
   }
 
   .lead {
@@ -217,5 +387,22 @@ onMounted(load)
     display: inline-block;
     margin-right: 8px;
   }
+}
+
+/* The import dialog is appended to the body, outside the page's root. */
+.import-error {
+  margin-top: 12px;
+}
+
+.preview-title {
+  margin: 16px 0 8px;
+}
+
+.muted {
+  color: $gray-900;
+}
+
+.small {
+  font-size: 13px;
 }
 </style>

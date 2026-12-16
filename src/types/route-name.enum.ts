@@ -22,6 +22,7 @@ export enum RouteName {
   AdminRegistry = 'AdminRegistry',
   AdminRegistryNew = 'AdminRegistryNew',
   AdminRegistryDetail = 'AdminRegistryDetail',
+  AdminRegistryHolders = 'AdminRegistryHolders',
   AdminReleases = 'AdminReleases',
   AdminReleaseDetail = 'AdminReleaseDetail',
   AdminGuide = 'AdminGuide',
@@ -29,6 +30,7 @@ export enum RouteName {
   DataSourceAdminForm = 'DataSourceAdminForm',
   DataSourceAdminVariables = 'DataSourceAdminVariables',
   DataSourceAdminPreview = 'DataSourceAdminPreview',
+  DataSourceAdminHolders = 'DataSourceAdminHolders',
 }
 
 export type FdpgDashboardRoutes =

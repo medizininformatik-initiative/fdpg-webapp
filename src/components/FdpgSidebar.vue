@@ -135,6 +135,12 @@ const mainMenuMap: Menu = {
     },
     {
       kind: MenuType.Route,
+      to: RouteName.DataSourceAdminHolders,
+      title: 'sidebar.dataHolders',
+      icon: 'bi bi-building',
+    },
+    {
+      kind: MenuType.Route,
       to: RouteName.DataSourceAdminPreview,
       title: 'admin.formPreview_title',
       icon: 'bi bi-eye-fill',

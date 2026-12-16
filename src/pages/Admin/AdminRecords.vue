@@ -171,8 +171,9 @@
 
       <el-table-column fixed="right" :label="t('general.operations')" width="100">
         <template #default="{ row }">
+          <!-- N2: MII stays built into FDPG; its record is never approved (the API refuses it too). -->
           <el-button
-            v-if="row.status === DataSourceStatus.PENDING && !row.withdrawnAt"
+            v-if="row.status === DataSourceStatus.PENDING && !row.withdrawnAt && row.externalIdentifier !== MII_HUB_RECORD"
             type="success"
             link
             :icon="Check"
