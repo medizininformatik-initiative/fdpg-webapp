@@ -24,6 +24,7 @@ import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { useMockLocationStore } from '@/stores/locations/__mocks__/location.store'
 import { VariableMethod } from '@/types/data-source-config.types'
+import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
 
 vi.mock('@/validations', () => ({
   checkValueShouldBeTrue: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
@@ -1095,7 +1096,7 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
     ],
   }
 
-  const mountWith = (proposal: Partial<IProposal>) => {
+  const mountWith = (proposal: Partial<IProposal>, stubs: Record<string, boolean> = {}) => {
     const pinia = createTestingPinia({
       createSpy: vi.fn,
       initialState: {
@@ -1108,7 +1109,7 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
       email: 'lars.schaefer@appsfactory.de',
     } as any
     return shallowMount(NewPage, {
-      global: { plugins: [pinia], mocks: { params: MOCK_PARAMS } },
+      global: { plugins: [pinia], mocks: { params: MOCK_PARAMS }, stubs },
       props: { userRole: Role.Researcher },
     }) as any
   }
@@ -1223,6 +1224,29 @@ describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', ()
       },
     ])
   })
+
+  // Decision 16: the list of waves and variables lives in the data source's own part on page 3 (ConfiguredStepPart),
+  // which gets the same read-only rule the list had here.
+  it.each([
+    ['while the application is a draft', ProposalStatus.Draft, false],
+    ['once it is handed in', ProposalStatus.FdpgCheck, true],
+  ])(
+    "leaves Method B's list to the data source's part on page 3, read-only by the same rule, %s (FDPG-32)",
+    async (_case, status, reviewMode) => {
+      // The page and its form render their content, so the parts inside them can be found.
+      const wrapper = mountWith({ ...configured, status }, { 'el-container': false, 'el-form': false })
+      await flushPromises()
+
+      expect(wrapper.findComponent({ name: 'WaveVariableSelection' }).exists()).toBe(false)
+      const variablesPart = wrapper
+        .findAllComponents(ConfiguredStepPart)
+        .find((part: { props: (name: string) => unknown }) => part.props('step') === CreatPrposalSteps.Variables)
+      expect(variablesPart?.props('reviewMode')).toBe(reviewMode)
+      expect(variablesPart?.props('modelValue').configuredDataSources).toEqual([
+        expect.objectContaining({ key: 'GEMTEX' }),
+      ])
+    },
+  )
 
   it('links the line for no wave chosen to the part as a whole (FDPG-32)', async () => {
     const wrapper = mountWith(configured)

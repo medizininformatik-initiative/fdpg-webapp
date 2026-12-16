@@ -13,7 +13,7 @@
     data-testid="variable-selection"
     :aria-label="t('proposal.variables_title')"
   >
-    <h3 v-if="hasOwnBlock" class="title">{{ t('proposal.variables_title') }}</h3>
+    <h3 v-if="hasOwnBlock()" class="title">{{ t('proposal.variables_title') }}</h3>
 
     <template v-if="isMethodA">
       <div
@@ -70,8 +70,9 @@
             <span class="mono" data-testid="variable-refused-code">{{ refusal.reference }}</span>
           </el-alert>
 
+          <!-- Names no malware check: whether a scan runs is known only from the answer (`scanned`). -->
           <p v-if="isUploading" class="checking" role="status" data-testid="variable-checking">
-            {{ t('proposal.variables_checking') }}
+            {{ t('proposal.variables_uploading') }}
           </p>
 
           <div v-if="selection.file" class="file" data-testid="variable-file">
@@ -103,7 +104,10 @@
           >
             <li>{{ t('proposal.variables_checkType') }}</li>
             <li>{{ t('proposal.variables_checkSize', { size: fileSize(selection.file.fileSize) }) }}</li>
-            <li>{{ t('proposal.variables_checkScan') }}</li>
+            <!-- Said only after a scan really ran: scanning can be switched off, and the line is a security claim. -->
+            <li v-if="selection.file.scanned === true" data-testid="variable-check-scan">
+              {{ t('proposal.variables_checkScan') }}
+            </li>
             <li>{{ t('proposal.variables_checkVersion', { version: selection.file.templateVersion }) }}</li>
           </ul>
 
@@ -227,12 +231,13 @@ const isMethodA = computed(() => props.variableMethod === VariableMethod.A)
 
 /**
  * The heading belongs to a block of its own: Method A's template, Method C's described field, or Method B's
- * part once it is given in the slot. While Method B's part is rendered elsewhere on page 3, a heading here
- * would read as a second variables section holding nothing but the free text.
+ * part given in the slot. Without that block, a heading here would read as a second variables section holding
+ * nothing but the free text.
+ *
+ * A function, not a computed: slots are not reactive, so a cached value would miss a slot the parent gives or
+ * takes away on a later render.
  */
-const hasOwnBlock = computed(
-  () => isMethodA.value || props.variableMethod === VariableMethod.C || Boolean(slots.default),
-)
+const hasOwnBlock = () => isMethodA.value || props.variableMethod === VariableMethod.C || Boolean(slots.default)
 
 const guidanceText = computed(() => localizedText(selection.value?.template?.guidance?.text, locale.value))
 

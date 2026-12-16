@@ -29,6 +29,7 @@ const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
 const downloadTemplate = vi.fn()
 const downloadBlob = vi.fn()
+const getCurrentGuide = vi.fn()
 
 vi.mock('@/services/config-release/config-release.service', () => ({
   ConfigReleaseService: vi.fn().mockImplementation(() => ({ getOne, release, sendBack })),
@@ -42,14 +43,16 @@ vi.mock('@/services/form-definition/form-definition.service', () => ({
 vi.mock('@/services/config-template/config-template.service', () => ({
   ConfigTemplateService: vi.fn().mockImplementation(() => ({ download: downloadTemplate })),
 }))
+vi.mock('@/services/guide/guide.service', () => ({
+  GuideService: vi.fn().mockImplementation(() => ({ getCurrent: getCurrentGuide })),
+}))
 vi.mock('@/utils/download-blob.util', () => ({
   downloadBlob: (blob: Blob, fileName: string) => downloadBlob(blob, fileName),
 }))
 vi.mock('vue-router', () => ({ useRouter: vi.fn(() => ({ push })) }))
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn(() => ({
-    t: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key,
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${Object.values(params).join(' ')}` : key),
     locale: ref('en'),
   })),
 }))
@@ -219,6 +222,27 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('configured-form-preview-basic-keywords')).toHaveTextContent(
       'proposal.configuredForm_notAsked',
     )
+  })
+
+  it('previews pages 2 and 9 with the released guide, naming the data source on page 9 (FDPG-17)', async () => {
+    getCurrentGuide.mockResolvedValue({
+      version: 2,
+      blocks: [{ type: 'TEXT', text: { en: 'Read this first' } }],
+      statements: [{ statementId: 's1', text: { en: '<p>I agree</p>' } }],
+    })
+    await renderPage()
+    await fireEvent.click(screen.getByRole('tab', { name: 'admin.releases_previewSlot' }))
+    const preview = screen.getByTestId('release-preview')
+
+    await fireEvent.click(preview.querySelector('input[type="radio"][value="2"]') as HTMLInputElement)
+    await flushPromises()
+    expect(screen.getByTestId('guide-page')).toHaveTextContent('Read this first')
+
+    await fireEvent.click(preview.querySelector('input[type="radio"][value="9"]') as HTMLInputElement)
+    await flushPromises()
+    expect(screen.getByTestId('final-check-part-preview')).toHaveTextContent('GeMTeX')
+    expect(screen.getByTestId('final-check-statement-s1')).toHaveTextContent('I agree')
+    expect(getCurrentGuide).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the review tick while Admin moves between the tabs', async () => {

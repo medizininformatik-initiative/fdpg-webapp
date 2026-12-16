@@ -24,7 +24,7 @@
           {{
             t('admin.releases_askedOn', {
               date: getLocaleDateTimeString(request.requestedAt),
-              user: request.requestedBy,
+              user: requesterOf(request),
             })
           }}
         </span>
@@ -45,7 +45,7 @@
         class="banner"
         :title="t('admin.releases_releasedAs', { version: decidedVersion })"
         :description="
-          t('admin.releases_decidedBy', { date: getLocaleDateTimeString(request.decidedAt), user: request.decidedBy })
+          t('admin.releases_decidedBy', { date: getLocaleDateTimeString(request.decidedAt), user: deciderOf(request) })
         "
       />
       <el-alert
@@ -55,7 +55,7 @@
         show-icon
         class="banner"
         :title="t('admin.releases_sentBack')"
-        :description="`${getLocaleDateTimeString(request.decidedAt)} · ${request.decidedBy}: ${
+        :description="`${getLocaleDateTimeString(request.decidedAt)} · ${deciderOf(request)}: ${
           request.sendBackReason ?? ''
         }`"
       />
@@ -135,6 +135,7 @@
               :form="request.formVersion"
               :catalogue="basicFields"
               :variable-method="variableMethod"
+              :data-source-label="sourceName"
             />
           </el-tab-pane>
         </el-tabs>
@@ -266,7 +267,7 @@
       </div>
 
       <el-dialog v-model="sendBack.open" :title="t('admin.releases_sendBack')" width="560px" append-to-body>
-        <p>{{ t('admin.releases_sendBackLead', { request: requestTitle, user: request.requestedBy }) }}</p>
+        <p>{{ t('admin.releases_sendBackLead', { request: requestTitle, user: requesterOf(request) }) }}</p>
         <el-form label-position="top" @submit.prevent>
           <el-form-item :label="t('admin.releases_reason')">
             <el-input
@@ -307,6 +308,7 @@ import { ProblemLevel, type IWaveFileProblem } from '@/types/data-dictionary.typ
 import { VariableMethod } from '@/types/data-source-config.types'
 import { type IBasicField, type IFormElement } from '@/types/form-definition.types'
 import { RouteName } from '@/types/route-name.enum'
+import { deciderOf, requesterOf } from '@/utils/config-release.util'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
 import { downloadBlob } from '@/utils/download-blob.util'
 import { localizedText } from '@/utils/localized-text.util'
@@ -543,7 +545,7 @@ const confirmSendBack = async () => {
     return
   }
   isDeciding.value = true
-  const requestedBy = request.value.requestedBy
+  const requestedBy = requesterOf(request.value)
   try {
     request.value = await releaseService.sendBack(props.id, sendBack.reason.trim())
     sendBack.open = false

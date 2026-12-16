@@ -74,6 +74,11 @@ export interface IVariableFile {
   markedCount?: number
   /** The marked rows, capped by the API; fewer than `markedCount` when the file marks very many. */
   markedRows?: IMarkedRow[]
+  /**
+   * True only when a malware scan ran on the file and found nothing. False or absent while scanning is off,
+   * so page 3 then makes no claim about a scan.
+   */
+  scanned?: boolean
 }
 
 /** Page 3's Method A part: what to download, what was uploaded, and whether it is still current. */

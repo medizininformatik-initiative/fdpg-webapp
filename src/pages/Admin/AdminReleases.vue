@@ -27,7 +27,7 @@
       <el-table-column :label="t('admin.releases_asked')" width="200">
         <template #default="{ row }">
           {{ getLocaleDateString(row.requestedAt) }}
-          <small class="muted block">{{ row.requestedBy }}</small>
+          <small class="muted block">{{ requesterOf(row) }}</small>
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.releases_changes')" width="220">
@@ -85,7 +85,7 @@
             {{ t(`admin.releases_status_${row.status}`) }}
           </el-tag>
           <small class="muted block">
-            {{ t('admin.releases_decidedBy', { date: getLocaleDateTimeString(row.decidedAt), user: row.decidedBy }) }}
+            {{ t('admin.releases_decidedBy', { date: getLocaleDateTimeString(row.decidedAt), user: deciderOf(row) }) }}
           </small>
           <small v-if="row.sendBackReason" class="muted block">{{ row.sendBackReason }}</small>
         </template>
@@ -93,7 +93,7 @@
       <el-table-column :label="t('admin.releases_asked')" width="200">
         <template #default="{ row }">
           {{ getLocaleDateString(row.requestedAt) }}
-          <small class="muted block">{{ row.requestedBy }}</small>
+          <small class="muted block">{{ requesterOf(row) }}</small>
         </template>
       </el-table-column>
     </el-table>
@@ -106,6 +106,7 @@ import { ConfigReleaseService } from '@/services/config-release/config-release.s
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigRelease } from '@/types/config-release.types'
 import { RouteName } from '@/types/route-name.enum'
+import { deciderOf, requesterOf } from '@/utils/config-release.util'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { computed, onMounted, ref } from 'vue'

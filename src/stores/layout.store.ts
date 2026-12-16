@@ -25,6 +25,11 @@ export interface ICreateProposalStep {
   validation: boolean | null
 }
 
+/** How long `scrollToTop` waits for the new step to render before it scrolls. */
+export const SCROLL_TO_TOP_DELAY_MS = 100
+/** The scroll to the top that has not run yet; shared by every store instance, as there is one page. */
+let pendingScrollToTop: ReturnType<typeof setTimeout> | undefined
+
 export const useLayoutStore = defineStore('layout', {
   state: (): ILayoutStore => ({
     breadcrumbs: [],
@@ -129,13 +134,20 @@ export const useLayoutStore = defineStore('layout', {
     setValidatedFields(count: number) {
       this.validatedFields = count
     },
+    /**
+     * Scrolls the page to the top once the new step has rendered (100 ms). A newer call replaces a pending one,
+     * so only one timer is ever open. The timer may fire after the page, or a test's DOM, is gone: it then does
+     * nothing.
+     */
     scrollToTop() {
-      setTimeout(() => {
-        const mainWrapper = document.getElementById('main-scroll-top')
-        if (mainWrapper) {
-          mainWrapper.scrollTo(0, 0)
+      clearTimeout(pendingScrollToTop)
+      pendingScrollToTop = setTimeout(() => {
+        pendingScrollToTop = undefined
+        if (typeof document === 'undefined') {
+          return
         }
-      }, 100)
+        document.getElementById('main-scroll-top')?.scrollTo?.(0, 0)
+      }, SCROLL_TO_TOP_DELAY_MS)
     },
     setFormTouched(touched: boolean) {
       this.formTouched = touched

@@ -4,8 +4,9 @@ import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { VariableMethod } from '@/types/data-source-config.types'
 import { FormElementType, type IFormDefinition } from '@/types/form-definition.types'
 import type { IProposal } from '@/types/proposal.types'
+import type { IWaveSelection } from '@/types/data-dictionary.types'
 import { flushPromises } from '@vue/test-utils'
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -34,19 +35,36 @@ const variableSelectionStub = {
   props: ['proposalId', 'dataSourceKey', 'disabled', 'variableMethod', 'settings', 'text'],
   template:
     '<div :data-testid="`part-${dataSourceKey}`" :data-disabled="String(disabled)"' +
-    ' :data-method="variableMethod" :data-required="String(settings?.freeTextRequired)" />',
+    ' :data-method="variableMethod" :data-required="String(settings?.freeTextRequired)"' +
+    ' :data-has-slot="String(!!$slots.default)"><slot /></div>',
 }
 
-const proposal = (key = 'GEMTEX'): IProposal =>
+const CHOSEN: IWaveSelection[] = [{ fileId: 'f24', wave: '2024', version: '1.0', variables: ['age'] }]
+
+const waveSelectionStub = {
+  props: ['selections', 'dataSourceKey', 'reviewMode'],
+  emits: ['update:selections'],
+  setup: () => ({ CHOSEN }),
+  template:
+    '<button :data-testid="`waves-${dataSourceKey}`" :data-review="String(reviewMode)"' +
+    ' :data-chosen="JSON.stringify(selections ?? null)" @click="$emit(\'update:selections\', CHOSEN)" />',
+}
+
+const proposal = (key = 'GEMTEX', waveSelections?: IWaveSelection[]): IProposal =>
   ({
     _id: 'p1',
-    configuredDataSources: [{ key, formVersion: 1, answers: {} }],
+    configuredDataSources: [{ key, formVersion: 1, answers: {}, ...(waveSelections ? { waveSelections } : {}) }],
   }) as unknown as IProposal
 
-const renderPart = async (step: CreatPrposalSteps, reviewMode = false, key = 'GEMTEX') => {
+const renderPart = async (
+  step: CreatPrposalSteps,
+  reviewMode = false,
+  key = 'GEMTEX',
+  application: IProposal = proposal(key),
+) => {
   const result = render(ConfiguredStepPart, {
-    props: { step, reviewMode, modelValue: proposal(key) },
-    global: { stubs: { VariableSelectionPart: variableSelectionStub } },
+    props: { step, reviewMode, modelValue: application },
+    global: { stubs: { VariableSelectionPart: variableSelectionStub, WaveVariableSelection: waveSelectionStub } },
   })
   await flushPromises()
   return result
@@ -119,5 +137,66 @@ describe('ConfiguredStepPart.vue, the variables part', () => {
     await renderPart(CreatPrposalSteps.Variables, true)
 
     expect(screen.getByTestId('part-GEMTEX').dataset.disabled).toBe('true')
+  })
+
+  // FDPG-32, decision 16: Method B's list of waves and variables sits in its data source's part on page 3, in the
+  // slot of the variables part, and nowhere else.
+  describe("Method B's list of waves and variables", () => {
+    beforeEach(() => {
+      offered.configuredByKey = { DIETICU: { key: 'DIETICU', variableMethod: VariableMethod.B } }
+    })
+
+    it("is given in the slot of the data source's variables part", async () => {
+      await renderPart(CreatPrposalSteps.Variables, false, 'DIETICU')
+
+      const part = screen.getByTestId('part-DIETICU')
+      expect(part.dataset.hasSlot).toBe('true')
+      expect(part.querySelector('[data-testid="waves-DIETICU"]')).not.toBeNull()
+    })
+
+    it('shows the waves and variables the application holds', async () => {
+      await renderPart(CreatPrposalSteps.Variables, false, 'DIETICU', proposal('DIETICU', CHOSEN))
+
+      expect(JSON.parse(screen.getByTestId('waves-DIETICU').dataset.chosen ?? 'null')).toEqual(CHOSEN)
+    })
+
+    it("writes the researcher's choice into the application, which the wizard's autosave stores", async () => {
+      const application = proposal('DIETICU')
+      await renderPart(CreatPrposalSteps.Variables, false, 'DIETICU', application)
+
+      await fireEvent.click(screen.getByTestId('waves-DIETICU'))
+
+      expect(application.configuredDataSources?.[0]).toEqual(
+        expect.objectContaining({ key: 'DIETICU', formVersion: 1, answers: {}, waveSelections: CHOSEN }),
+      )
+    })
+
+    it.each([
+      ['in review mode, or once the application can no longer be changed', true],
+      ['while the researcher can change the application', false],
+    ])('hands the review mode down %s', async (_case, reviewMode) => {
+      await renderPart(CreatPrposalSteps.Variables, reviewMode, 'DIETICU')
+
+      expect(screen.getByTestId('waves-DIETICU').dataset.review).toBe(String(reviewMode))
+    })
+
+    it('is shown on no other page', async () => {
+      await renderPart(CreatPrposalSteps.ProjectDetails, false, 'DIETICU')
+
+      expect(screen.queryByTestId('waves-DIETICU')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['Method A', VariableMethod.A],
+      ['Method C', VariableMethod.C],
+      ['a method not known yet', undefined],
+    ])('is not given for a data source with %s, so the part keeps its own heading rule', async (_case, method) => {
+      offered.configuredByKey = { OTHER: { key: 'OTHER', variableMethod: method } }
+
+      await renderPart(CreatPrposalSteps.Variables, false, 'OTHER')
+
+      expect(screen.getByTestId('part-OTHER').dataset.hasSlot).toBe('false')
+      expect(screen.queryByTestId('waves-OTHER')).not.toBeInTheDocument()
+    })
   })
 })

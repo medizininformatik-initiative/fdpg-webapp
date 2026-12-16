@@ -172,10 +172,10 @@ export const useFormEditor = () => {
     // The objects as sent: the DataSourceAdmin may add, move or remove elements and options while the save runs.
     const sent = snapshotForSave(elements.value)
     try {
+      // No page-3 settings: `/ds/variables` alone writes them, so a tab open since before their change cannot undo it.
       const body = draftBody(
         basicRows.value,
         sent.map(({ element }) => element),
-        draft.value.variables,
       )
       const saved = await forms.saveDraft(key.value, body)
       // The new ids are the API's answer, not a change: they must not start another save. The flag is cleared

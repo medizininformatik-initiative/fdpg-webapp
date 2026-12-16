@@ -12,7 +12,20 @@
       :disabled="reviewMode"
       :show-missing="showMissing"
       @update:text="(value: string) => setVariableText(variablePart.index, value)"
-    />
+    >
+      <!--
+        FDPG-32: Method B's list of waves and variables, inside its data source's part. The slot is given only for
+        Method B, so the part's heading stays off for a method without a block of its own.
+      -->
+      <template v-if="variablePart.variableMethod === VariableMethod.B" #default>
+        <WaveVariableSelection
+          :selections="variablePart.part.waveSelections"
+          :data-source-key="variablePart.part.key"
+          :review-mode="reviewMode"
+          @update:selections="(value?: IWaveSelection[]) => setWaveSelections(variablePart.index, value)"
+        />
+      </template>
+    </VariableSelectionPart>
 
     <template v-if="page && tabs.length">
       <!-- WAI-ARIA tabs (PHASE1-RULES decision 9): one tab per configured data source of the application. -->
@@ -96,8 +109,11 @@
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
 import { loadReleasedForm } from '@/components/configured-form/released-forms'
 import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
+import WaveVariableSelection from '@/components/data-dictionary/WaveVariableSelection.vue'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
+import type { IWaveSelection } from '@/types/data-dictionary.types'
+import { VariableMethod } from '@/types/data-source-config.types'
 import type { IFormDefinition } from '@/types/form-definition.types'
 import type { IConfiguredDataSourcePart, IProposal } from '@/types/proposal.types'
 import {
@@ -254,6 +270,13 @@ const variableParts = computed(() =>
 const setVariableText = (index: number, variableText: string) => {
   const updated = [...parts.value]
   updated[index] = { ...updated[index], variableText }
+  proposal.value.configuredDataSources = updated
+}
+
+/** The waves and variables chosen in Method B's list (FDPG-32); the wizard's autosave stores them. */
+const setWaveSelections = (index: number, waveSelections: IWaveSelection[] | undefined) => {
+  const updated = [...parts.value]
+  updated[index] = { ...updated[index], waveSelections }
   proposal.value.configuredDataSources = updated
 }
 </script>

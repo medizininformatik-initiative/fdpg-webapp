@@ -128,6 +128,13 @@ describe('form-editor.util (FDPG-13)', () => {
       expect(body.variables).toEqual({ freeTextRequired: true })
     })
 
+    // S3: the editor's autosave leaves them out, as only `/ds/variables` writes them.
+    it('leaves the page-3 settings out of the body unless they are given', () => {
+      const body = draftBody([{ key: 'typeOfUse', enabled: true, required: true }], elements)
+      expect('variables' in body).toBe(false)
+      expect(body.elements).toHaveLength(4)
+    })
+
     it('never sends "Required" for a heading or an information text', () => {
       const body = draftBody([], [question('h', 3, { type: FormElementType.Heading, required: true })], undefined)
       expect(body.elements[0].required).toBe(false)

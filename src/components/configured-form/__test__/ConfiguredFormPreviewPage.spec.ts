@@ -78,6 +78,14 @@ describe('ConfiguredFormPreviewPage.vue (FDPG-17)', () => {
     expect(page.preview().props('variableMethod')).toBe('C')
   })
 
+  it("names the data source for page 9's line: its short name, else its key", async () => {
+    const page = await open(Role.Admin)
+    expect(page.preview().props('dataSourceLabel')).toBe('GeMTeX')
+    page.choose('DIFE')
+    await flushPromises()
+    expect(page.preview().props('dataSourceLabel')).toBe('DIFE')
+  })
+
   it('offers the live version, the waiting one and the draft, and opens on the draft', async () => {
     getPreviewForms.mockResolvedValue([
       { _id: 'l', state: 'RELEASED', version: 2 },

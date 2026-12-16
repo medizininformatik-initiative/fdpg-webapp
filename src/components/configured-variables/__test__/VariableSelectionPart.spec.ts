@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { fireEvent, render, screen } from '@testing-library/vue'
@@ -146,7 +146,7 @@ describe('VariableSelectionPart.vue', () => {
   })
 
   it('says what FDPG checked once a file is stored', async () => {
-    get.mockResolvedValue(released({ file: marked() }))
+    get.mockResolvedValue(released({ file: marked({ scanned: true }) }))
     await renderPart()
 
     const checks = screen.getByTestId('variable-checks').textContent ?? ''
@@ -154,6 +154,34 @@ describe('VariableSelectionPart.vue', () => {
     expect(checks).toContain('proposal.variables_checkSize')
     expect(checks).toContain('proposal.variables_checkScan')
     expect(checks).toContain('proposal.variables_checkVersion {"version":2}')
+  })
+
+  // S2: scanning can be switched off. The scan line is a security statement, so it is made only when the API
+  // says a scan ran and found nothing.
+  it.each([
+    ['the API says no scan ran', false],
+    ['the API says nothing about a scan', undefined],
+  ])('claims no scan when %s', async (_case, scanned) => {
+    get.mockResolvedValue(released({ file: marked({ scanned }) }))
+    await renderPart()
+
+    const checks = screen.getByTestId('variable-checks').textContent ?? ''
+    expect(checks).not.toContain('proposal.variables_checkScan')
+    expect(screen.queryByTestId('variable-check-scan')).not.toBeInTheDocument()
+    expect(checks).toContain('proposal.variables_checkType')
+    expect(checks).toContain('proposal.variables_checkVersion {"version":2}')
+  })
+
+  it('claims a scan after an upload only when the answer says one ran', async () => {
+    upload.mockResolvedValueOnce(released({ file: marked({ scanned: false }) }))
+    const { container } = await renderPart()
+
+    await chooseFile(container)
+    expect(screen.queryByTestId('variable-check-scan')).not.toBeInTheDocument()
+
+    upload.mockResolvedValueOnce(released({ file: marked({ scanned: true }) }))
+    await chooseFile(container)
+    expect(screen.getByTestId('variable-check-scan').textContent).toContain('proposal.variables_checkScan')
   })
 
   it('lists what the file marks when FDPG counted it', async () => {
@@ -250,7 +278,8 @@ describe('VariableSelectionPart.vue', () => {
     await fireEvent.change(input)
     await nextTick()
 
-    expect(screen.getByTestId('variable-checking')).toBeInTheDocument()
+    // The upload may run without a malware scan, so the waiting line names none.
+    expect(screen.getByTestId('variable-checking').textContent?.trim()).toBe('proposal.variables_uploading')
 
     finish(released({ file: marked() }))
     await flushPromises()
@@ -329,7 +358,7 @@ describe('VariableSelectionPart.vue', () => {
       }
     })
 
-    it('drops the heading for Method B, whose own part is rendered elsewhere on the page', async () => {
+    it('drops the heading for Method B while its own part is not given in the slot', async () => {
       await renderPart({ variableMethod: VariableMethod.B })
 
       expect(screen.queryByRole('heading', { name: 'proposal.variables_title' })).not.toBeInTheDocument()
@@ -345,6 +374,30 @@ describe('VariableSelectionPart.vue', () => {
       await flushPromises()
 
       expect(screen.getByRole('heading', { name: 'proposal.variables_title' })).toBeInTheDocument()
+    })
+
+    // Slots are not reactive, so the heading is worked out on every render rather than cached.
+    it('follows the slot when the parent gives it or takes it away on a later render', async () => {
+      const hasSlot = ref(false)
+      const Parent = defineComponent({
+        setup: () => () =>
+          h(
+            VariableSelectionPart,
+            { proposalId: 'p1', dataSourceKey: 'GEMTEX', variableMethod: VariableMethod.B },
+            hasSlot.value ? { default: () => h('p', 'The waves of the data dictionary') } : {},
+          ),
+      })
+      render(Parent, { global: { plugins: [ElementPlus] } })
+      await flushPromises()
+      expect(screen.queryByRole('heading', { name: 'proposal.variables_title' })).not.toBeInTheDocument()
+
+      hasSlot.value = true
+      await flushPromises()
+      expect(screen.getByRole('heading', { name: 'proposal.variables_title' })).toBeInTheDocument()
+
+      hasSlot.value = false
+      await flushPromises()
+      expect(screen.queryByRole('heading', { name: 'proposal.variables_title' })).not.toBeInTheDocument()
     })
 
     it('leaves the template block out for Method B and C, and asks for no template', async () => {

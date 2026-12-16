@@ -43,6 +43,7 @@
       :form="form"
       :catalogue="catalogue"
       :variable-method="variableMethod"
+      :data-source-label="sourceLabel"
     />
   </div>
 </template>
@@ -79,6 +80,8 @@ const page = ref(3)
 const catalogue = ref<IBasicField[]>([])
 /** It decides what page 3's free-text field asks for. The FDPG office may not open a single record, only the list. */
 const variableMethod = computed(() => options.value.find((option) => option.key === key.value)?.variableMethod)
+/** The data source's name for its line on page 9. */
+const sourceLabel = computed(() => options.value.find((option) => option.key === key.value)?.label ?? key.value ?? '')
 const isLoading = ref(false)
 const loadFailed = ref(false)
 

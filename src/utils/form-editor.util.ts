@@ -115,11 +115,17 @@ export const orderedForSave = (elements: IFormElement[]): IFormElement[] =>
     .sort((a, b) => a.element.page - b.element.page || a.index - b.index)
     .map(({ element }) => element)
 
-/** The body of `PUT /form-definitions/:key/draft`, with each element's place as its `order`. */
+/**
+ * The body of `PUT /form-definitions/:key/draft`, with each element's place as its `order`.
+ *
+ * The page-3 settings (`variables`) are left out unless given. Only `/ds/variables` writes them (S3): an editor
+ * autosave that carried them would write back what an older tab loaded. "Start a draft" gives them, as the copy
+ * of the live version.
+ */
 export const draftBody = (
   basicFields: IBasicFieldSetting[],
   elements: IFormElement[],
-  variables: IFormDraftSave['variables'],
+  variables?: IFormDraftSave['variables'],
 ): IFormDraftSave => {
   const nextOrder = new Map<number, number>()
   return {
@@ -321,7 +327,7 @@ export interface IDraftChanges {
 }
 
 const comparable = (element: IFormElement) =>
-  JSON.stringify(draftBody([], [{ ...element, retired: false }], undefined).elements[0], (key, value) =>
+  JSON.stringify(draftBody([], [{ ...element, retired: false }]).elements[0], (key, value) =>
     key === 'order' ? undefined : value,
   )
 

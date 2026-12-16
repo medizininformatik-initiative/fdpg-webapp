@@ -11,6 +11,8 @@ import {
   type IFormDraftSave,
 } from '@/types/form-definition.types'
 import { newElement } from '@/utils/form-editor.util'
+import { ConfigReleaseKind, ConfigReleaseStatus } from '@/types/config-release.types'
+import { AxiosError, AxiosHeaders } from 'axios'
 
 const getMine = vi.fn()
 const getBasicFields = vi.fn()
@@ -211,5 +213,52 @@ describe('useFormEditor: the save queue (FDPG-13)', () => {
     expect(editor.elements.value[0].fieldId).toBe('new-1-0')
     expect(editor.isDirty.value).toBe(false)
     expect(editor.hasUnsavedChanges.value).toBe(false)
+  })
+
+  // S3: only `/ds/variables` writes the page-3 settings. An editor tab opened before they changed must not send the
+  // settings it loaded back with its next autosave.
+  it('sends no page-3 settings with an autosave, and shows the ones the API keeps', async () => {
+    getDraft.mockResolvedValue(draft({ variables: { freeTextRequired: false } }))
+    saveDraft.mockImplementation(async (_key: string, body: IFormDraftSave) => ({
+      ...answer(body, saveDraft.mock.calls.length),
+      variables: { freeTextRequired: true },
+    }))
+    const editor = await loadedEditor()
+    editor.elements.value.push(newElement(FormElementType.ShortText, 6))
+    await nextTick()
+    await editor.flush()
+
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+    expect('variables' in saveDraft.mock.calls[0][1]).toBe(false)
+    expect(editor.draft.value?.variables).toEqual({ freeTextRequired: true })
+  })
+
+  it('copies the page-3 settings of the live version into a draft it starts', async () => {
+    const notFound = new AxiosError('Not found', '404', undefined, undefined, {
+      status: 404,
+      statusText: '',
+      data: {},
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+    })
+    getDraft.mockRejectedValue(notFound)
+    getAll.mockResolvedValue([
+      {
+        _id: 'r1',
+        kind: ConfigReleaseKind.FormVersion,
+        status: ConfigReleaseStatus.Released,
+        releasedVersion: 1,
+        requestedAt: '2026-12-01T08:00:00Z',
+      },
+    ])
+    getVersion.mockResolvedValue(
+      draft({ state: FormDefinitionState.Released, version: 1, variables: { freeTextRequired: true } }),
+    )
+    const editor = await loadedEditor()
+
+    await editor.startDraft()
+
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+    expect(saveDraft.mock.calls[0][1].variables).toEqual({ freeTextRequired: true })
   })
 })

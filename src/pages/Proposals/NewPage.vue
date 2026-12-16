@@ -106,13 +106,7 @@
 
           <MiiVariableSelection v-if="isMIISelected && !isRegisteringForm" />
 
-          <!-- FDPG-32: the Method B part of page 3; moves into the configured-variables slot once it exists. -->
-          <WaveVariableSelection
-            v-if="isConfiguredApplication"
-            v-model:selections="proposalForm.configuredDataSources![0].waveSelections"
-            :data-source-key="proposalForm.configuredDataSources![0].key"
-            :review-mode="isReviewMode || !isProposalEditable()"
-          />
+          <!-- FDPG-32: a Method B data source's list of waves and variables is in its own part (ConfiguredStepPart). -->
 
           <TaskViewer :object-id="proposalForm.userProject?.variableSelection?._id" />
 
@@ -492,7 +486,6 @@ import { debounce } from 'lodash-es'
 
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
 import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
-import WaveVariableSelection from '@/components/data-dictionary/WaveVariableSelection.vue'
 import type { IWaveSelection } from '@/types/data-dictionary.types'
 import { missingWaveSelection, waveAnchorId, wavesWithoutVariables } from '@/utils/wave-selection-check.util'
 import GuidePage from '@/components/guide/GuidePage.vue'

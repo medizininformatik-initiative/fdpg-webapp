@@ -24,9 +24,13 @@ export interface IConfigRelease {
   wave?: string
   status: ConfigReleaseStatus
   changeNote?: ILocalizedText
+  /** The requester's user id. */
   requestedBy: string
+  /** The requester's name; absent on requests made before the API stored it. */
+  requestedByName?: string
   requestedAt: string
   decidedBy?: string
+  decidedByName?: string
   decidedAt?: string
   sendBackReason?: string
   releasedVersion?: number

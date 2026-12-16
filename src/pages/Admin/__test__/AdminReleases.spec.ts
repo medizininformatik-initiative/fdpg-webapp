@@ -125,6 +125,20 @@ describe('AdminReleases.vue', () => {
     expect(history).toHaveTextContent('admin-fdpg')
   })
 
+  it('names the requester and the deciding Admin instead of their user ids (S11)', async () => {
+    getAll.mockResolvedValue([
+      { ...pendingForm, requestedByName: 'Dana Source' },
+      { ...released, requestedByName: 'Dana Source', decidedByName: 'Ada Admin' },
+    ])
+
+    await renderPage()
+
+    expect(screen.getByTestId('releases-waiting')).toHaveTextContent('Dana Source')
+    expect(screen.getByTestId('releases-waiting')).not.toHaveTextContent('dsadmin-gemtex')
+    expect(screen.getByTestId('releases-history')).toHaveTextContent('Ada Admin')
+    expect(screen.getByTestId('releases-history')).not.toHaveTextContent('admin-fdpg')
+  })
+
   it('marks a wave file whose check failed as blocked and shows its file', async () => {
     await renderPage()
 
