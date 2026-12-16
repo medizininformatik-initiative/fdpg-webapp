@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
 import { clearReleasedForms } from '@/components/configured-form/released-forms'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
-import { FormElementType, type IFormDefinition } from '@/types/form-definition.types'
+import { FormElementType, type IFormDefinition, type IFormElement } from '@/types/form-definition.types'
 import type { IProposal } from '@/types/proposal.types'
 import { isElementVisible, missingAnswersOfPage, WIZARD_PAGE_OF_STEP } from '@/utils/configured-form'
 
@@ -65,6 +65,25 @@ describe('configured-form step helpers', () => {
     expect(missingAnswersOfPage(form.elements, 4, {}).map((element) => element.fieldId)).toEqual([AIM])
     expect(missingAnswersOfPage(form.elements, 4, { [AIM]: '  ' })).toHaveLength(1)
     expect(missingAnswersOfPage(form.elements, 4, { [AIM]: 'Find cohorts' })).toHaveLength(0)
+  })
+
+  it('counts a chosen "Other, please specify" without its text, also in an optional question (FDPG-10)', () => {
+    const choice = {
+      fieldId: NOTE,
+      page: 4,
+      order: 0,
+      type: FormElementType.MultipleChoice,
+      label: { en: 'Sources' },
+      options: [
+        { optionId: 'registry', label: { en: 'Registry' } },
+        { optionId: 'other', label: { en: 'Other' }, specify: true },
+      ],
+    } as IFormElement
+    expect(missingAnswersOfPage([choice], 4, {})).toHaveLength(0)
+    expect(missingAnswersOfPage([choice], 4, { [NOTE]: ['registry'] })).toHaveLength(0)
+    expect(missingAnswersOfPage([choice], 4, { [NOTE]: ['other'] })).toHaveLength(1)
+    expect(missingAnswersOfPage([choice], 4, { [NOTE]: ['other'], [`${NOTE}.specify`]: ' ' })).toHaveLength(1)
+    expect(missingAnswersOfPage([choice], 4, { [NOTE]: ['other'], [`${NOTE}.specify`]: 'Letters' })).toHaveLength(0)
   })
 })
 

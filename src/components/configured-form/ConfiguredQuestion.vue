@@ -2,7 +2,7 @@
   <div
     :id="questionAnchorId(element.fieldId ?? '')"
     class="configured-question"
-    :class="{ 'is-missing': missing }"
+    :class="{ 'is-missing': missing, 'is-specify-missing': specifyMissing }"
     :data-testid="`configured-question-${element.fieldId}`"
     :data-type="element.type"
   >
@@ -137,14 +137,19 @@
       :maxlength="SPECIFY_MAX_LENGTH"
       :disabled="readOnly"
       :aria-label="t('proposal.configuredForm_pleaseSpecify')"
+      :aria-describedby="specifyMissing ? errorId : undefined"
+      aria-required="true"
       :placeholder="t('proposal.configuredForm_pleaseSpecify')"
       show-word-limit
       @update:model-value="(value: string) => emit('update:specify', value)"
     />
 
-    <!-- FDPG-7: the required question is still empty after "Next Step", page 9's check, or clearing its answer. -->
+    <!--
+      FDPG-7: the required question, or the text of its "Other, please specify", is still empty after "Next Step",
+      page 9's check, or clearing it.
+    -->
     <p v-if="missing" :id="errorId" class="configured-question__error" data-testid="configured-question-error">
-      {{ t('proposal.answerProblem_ANSWER_REQUIRED') }}
+      {{ specifyMissing ? t('proposal.configuredForm_pleaseSpecify') : t('proposal.answerProblem_ANSWER_REQUIRED') }}
     </p>
 
     <!-- FDPG-23: under the field; the example text stays visible while the researcher types; it is not an HTML placeholder. -->
@@ -174,7 +179,7 @@ const props = defineProps<{
   /** The text of the "Other, please specify" option. */
   specify?: unknown
   readOnly?: boolean
-  /** The question is required and has no answer, and the researcher should see it now (FDPG-7). */
+  /** The answer, or the text of its "Other, please specify", is missing and the researcher should see it now (FDPG-7). */
   missing?: boolean
 }>()
 
@@ -200,6 +205,8 @@ const textLimit = computed(() => textLimitOf(props.element))
 const textValue = computed(() => (typeof props.modelValue === 'string' ? props.modelValue : ''))
 const listValue = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []))
 const showSpecify = computed(() => isSpecifyChosen(props.element, props.modelValue))
+/** With "Other" chosen the question has its answer, so what is missing is the text. */
+const specifyMissing = computed(() => Boolean(props.missing) && showSpecify.value)
 
 const optionLabel = (option: IFormElementOption) => localizedText(option.label, locale.value)
 
@@ -298,7 +305,7 @@ const setValue = (value: unknown) => emit('update:modelValue', value)
 
   &.is-missing :deep(.el-input__wrapper),
   &.is-missing :deep(.el-textarea__inner),
-  &.is-missing :deep(.el-select__wrapper) {
+  &.is-missing:not(.is-specify-missing) :deep(.el-select__wrapper) {
     box-shadow: 0 0 0 1px $error inset !important;
   }
 
