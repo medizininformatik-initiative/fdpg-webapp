@@ -1667,8 +1667,8 @@
     "formProblem_EXAMPLE_TOO_LONG": "The {language} example text is longer than {limit} characters.",
     "formPreview_title": "Preview as researcher",
     "formPreview_pages": "Pages of the application",
-    "formPreview_noDraft": "Your data source has no form draft yet.",
-    "formPreview_nothingToShow": "There is no form draft to show.",
+    "formPreview_noDraft": "Your data source has no form yet.",
+    "formPreview_nothingToShow": "There is no form to show.",
     "formProblem_INFO_TEXT_EMPTY": "An information text is empty.",
     "formProblem_INFO_TEXT_LANGUAGE_MISSING": "An information text has no {language} text.",
     "formProblem_HELP_LANGUAGE_MISSING": "A help text is missing in {language}; researchers see the other language.",
@@ -1861,7 +1861,11 @@
     "releases_freeTextAnswering": "Answering",
     "releases_freeTextRequired": "Has to be answered",
     "releases_freeTextOptional": "May stay empty",
-    "releases_freeTextDescription": "Description above the field"
+    "releases_freeTextDescription": "Description above the field",
+    "formPreview_version": "Version",
+    "formPreview_live": "Researchers see now: version {version}",
+    "formPreview_waiting": "Waiting for release: version {version}",
+    "formPreview_draft": "Draft"
   },
   "dataDictionary": {
     "files": "Files of the data dictionary",

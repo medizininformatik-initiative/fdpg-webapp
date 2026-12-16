@@ -1665,8 +1665,8 @@
     "formProblem_EXAMPLE_TOO_LONG": "Der {language} Beispieltext ist länger als {limit} Zeichen.",
     "formPreview_title": "Vorschau als Forschende",
     "formPreview_pages": "Seiten des Antrags",
-    "formPreview_noDraft": "Ihre Datenquelle hat noch keinen Formularentwurf.",
-    "formPreview_nothingToShow": "Es gibt keinen Formularentwurf zum Anzeigen.",
+    "formPreview_noDraft": "Ihre Datenquelle hat noch kein Formular.",
+    "formPreview_nothingToShow": "Es gibt kein Formular zum Anzeigen.",
     "formProblem_INFO_TEXT_EMPTY": "Ein Informationstext ist leer.",
     "formProblem_INFO_TEXT_LANGUAGE_MISSING": "Ein Informationstext hat keinen {language} Text.",
     "formProblem_HELP_LANGUAGE_MISSING": "Ein Hilfetext fehlt auf {language}; Forschende sehen die andere Sprache.",
@@ -1859,7 +1859,11 @@
     "releases_freeTextAnswering": "Beantwortung",
     "releases_freeTextRequired": "Muss beantwortet werden",
     "releases_freeTextOptional": "Darf leer bleiben",
-    "releases_freeTextDescription": "Beschreibung über dem Feld"
+    "releases_freeTextDescription": "Beschreibung über dem Feld",
+    "formPreview_version": "Version",
+    "formPreview_live": "Forschende sehen jetzt: Version {version}",
+    "formPreview_waiting": "Wartet auf Freigabe: Version {version}",
+    "formPreview_draft": "Entwurf"
   },
   "dataDictionary": {
     "files": "Dateien des Datenkatalogs",
