@@ -63,6 +63,20 @@ describe('ConfigTemplateService', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/data-source-configs/GEM%20TEX/variable-guidance')
     expect(apiClient.put).toHaveBeenCalledWith('/data-source-configs/GEM%20TEX/variable-guidance', {
       text: { en: 'Mark the rows' },
+      images: [],
+    })
+  })
+
+  it('saves the pictures of the guidance with their alternative text only (FDPG-28)', async () => {
+    apiClient.put.mockResolvedValueOnce({ data: {} })
+
+    await service.saveGuidance('GEMTEX', {}, [
+      { imageId: 'i-1', alt: { de: 'Bild', en: 'Picture' }, extra: 'dropped' } as never,
+    ])
+
+    expect(apiClient.put).toHaveBeenCalledWith('/data-source-configs/GEMTEX/variable-guidance', {
+      text: {},
+      images: [{ imageId: 'i-1', alt: { de: 'Bild', en: 'Picture' } }],
     })
   })
 })

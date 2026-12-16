@@ -45,6 +45,20 @@ describe('GuideService', () => {
     await expect(service.getCurrent()).rejects.toThrow('network')
   })
 
+  it('uploads a picture of the guide and fetches pictures as blobs (FDPG-6)', async () => {
+    const file = new File(['png'], 'steps.png', { type: 'image/png' })
+    apiClient.post.mockResolvedValueOnce({ data: { imageId: 'i' } })
+    apiClient.get.mockResolvedValueOnce({ data: new Blob(['png']) })
+
+    await expect(service.uploadImage(file)).resolves.toEqual({ imageId: 'i' })
+    await service.getImage('a/b')
+
+    const [path, body] = apiClient.post.mock.calls[0]
+    expect(path).toBe('/guide/images')
+    expect((body as FormData).get('file')).toBe(file)
+    expect(apiClient.get).toHaveBeenCalledWith('/guide/images/a%2Fb', { responseType: 'blob' })
+  })
+
   it('saves, discards and releases the draft', async () => {
     const draft = { blocks: [], statements: [] }
     apiClient.put.mockResolvedValueOnce({ data: { ...draft, problems: [] } })

@@ -1,5 +1,6 @@
 import { ApiClient } from '@/httpClients/api/api.client'
 import type { IGuideDraft, IGuideDraftSave, IGuideVersion } from '@/types/guide.types'
+import type { ITextImageUploaded } from '@/types/text-image.types'
 import axios from 'axios'
 
 /**
@@ -33,6 +34,27 @@ export class GuideService {
   /** Releases the draft as the next version. */
   async release(): Promise<IGuideVersion> {
     const response = await this.apiClient.post(`${this.basePath}/draft/deploy`)
+    return response.data
+  }
+
+  /** Admin uploads a picture for an image block of the draft (PNG or JPEG, at most 2 MB). */
+  async uploadImage(file: File): Promise<ITextImageUploaded> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await this.apiClient.post(`${this.basePath}/images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return response.data
+  }
+
+  /**
+   * A picture of the guide, as a blob: an `<img>` cannot send the token (`FdpgTextImage.vue`). Admin reads every
+   * picture, the draft's included; every other role only those of the released version.
+   */
+  async getImage(imageId: string): Promise<Blob> {
+    const response = await this.apiClient.get(`${this.basePath}/images/${encodeURIComponent(imageId)}`, {
+      responseType: 'blob',
+    })
     return response.data
   }
 

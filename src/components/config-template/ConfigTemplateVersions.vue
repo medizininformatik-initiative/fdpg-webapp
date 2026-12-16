@@ -102,16 +102,84 @@
       <p class="lead">{{ t('admin.template_guidanceLead') }}</p>
       <el-form label-position="top">
         <el-form-item :label="t('admin.template_guidanceDe')">
-          <FdpgTextEditor v-model="guidance.de" :max-length="10000" data-testid="guidance-de" />
+          <FdpgTextEditor
+            v-model="guidance.de"
+            :max-length="10000"
+            :formats="TEXT_EDITOR_FORMATS"
+            data-testid="guidance-de"
+          />
         </el-form-item>
         <el-form-item :label="t('admin.template_guidanceEn')">
-          <FdpgTextEditor v-model="guidance.en" :max-length="10000" data-testid="guidance-en" />
+          <FdpgTextEditor
+            v-model="guidance.en"
+            :max-length="10000"
+            :formats="TEXT_EDITOR_FORMATS"
+            data-testid="guidance-en"
+          />
         </el-form-item>
       </el-form>
-      <el-button type="primary" :loading="isSavingGuidance" data-testid="guidance-save" @click="saveGuidance">
+
+      <!-- FDPG-28: pictures below the text, each with its alternative text in German and English. -->
+      <h4 class="pictures-title">{{ t('admin.template_guidancePictures') }}</h4>
+      <p class="muted small">{{ t('admin.template_guidancePicturesHint') }}</p>
+      <div class="pictures" data-testid="guidance-pictures">
+        <figure
+          v-for="(image, index) in guidanceImages"
+          :key="image.imageId"
+          class="picture"
+          :data-testid="`guidance-picture-${index + 1}`"
+        >
+          <FdpgTextImage :image-id="image.imageId" :load="loadGuidanceImage" :alt="altText(image)" />
+          <el-input
+            v-model="altOf(image).de"
+            size="small"
+            :maxlength="TEXT_IMAGE_LIMITS.altText"
+            :placeholder="t('textImage.altDe')"
+            :aria-label="t('textImage.altDe')"
+            :data-testid="`guidance-picture-${index + 1}-alt-de`"
+          />
+          <el-input
+            v-model="altOf(image).en"
+            size="small"
+            :maxlength="TEXT_IMAGE_LIMITS.altText"
+            :placeholder="t('textImage.altEn')"
+            :aria-label="t('textImage.altEn')"
+            :data-testid="`guidance-picture-${index + 1}-alt-en`"
+          />
+          <el-button
+            link
+            type="danger"
+            size="small"
+            :data-testid="`guidance-picture-${index + 1}-remove`"
+            @click="guidanceImages.splice(index, 1)"
+          >
+            {{ t('textImage.remove') }}
+          </el-button>
+        </figure>
+        <span v-if="!guidanceImages.length" class="muted small">{{ t('admin.template_guidanceNoPictures') }}</span>
+      </div>
+      <p v-if="missingAltText" class="alt-missing" role="alert" data-testid="guidance-alt-missing">
+        {{ t('textImage.altRequired') }}
+      </p>
+      <el-button
+        :disabled="guidanceImages.length >= TEXT_IMAGE_LIMITS.guidanceImages"
+        data-testid="guidance-add-picture"
+        @click="isImageDialogOpen = true"
+      >
+        {{ t('admin.template_guidanceAddPicture') }}
+      </el-button>
+      <el-button
+        type="primary"
+        :loading="isSavingGuidance"
+        :disabled="missingAltText"
+        data-testid="guidance-save"
+        @click="saveGuidance"
+      >
         {{ t('admin.template_guidanceSave') }}
       </el-button>
     </div>
+
+    <TextImageDialog v-model="isImageDialogOpen" :upload="uploadGuidanceImage" @added="guidanceImages.push($event)" />
 
     <el-dialog v-model="request.open" :title="t('admin.template_requestRelease')" width="560px" append-to-body>
       <p>{{ t('admin.template_requestLead') }}</p>
@@ -142,6 +210,13 @@
 
 <script setup lang="ts">
 import FdpgTextEditor from '@/components/FdpgTextEditor.vue'
+import FdpgTextImage from '@/components/text-image/FdpgTextImage.vue'
+import TextImageDialog from '@/components/text-image/TextImageDialog.vue'
+import { TextImageService } from '@/services/text-image/text-image.service'
+import type { ILocalizedText } from '@/types/data-source-config.types'
+import { hasBothAltTexts, TEXT_IMAGE_LIMITS, type ITextImage } from '@/types/text-image.types'
+import { localizedText } from '@/utils/localized-text.util'
+import { TEXT_EDITOR_FORMATS } from '@/utils/text-editor-formats.util'
 import useNotifications from '@/composables/use-notifications'
 import { ConfigTemplateService } from '@/services/config-template/config-template.service'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
@@ -158,7 +233,7 @@ import { useI18n } from 'vue-i18n'
 
 const OPEN_STATUSES = [TemplateStatus.Draft, TemplateStatus.SentBack]
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 const templateService = new ConfigTemplateService()
 const configService = new DataSourceConfigService()
@@ -166,6 +241,23 @@ const configService = new DataSourceConfigService()
 const dataSourceKey = ref<string | undefined>(undefined)
 const templates = ref<IConfigTemplate[]>([])
 const guidance = reactive({ de: '', en: '' })
+const imageService = new TextImageService()
+/** The pictures of the guidance as edited; saved with the text. */
+const guidanceImages = ref<ITextImage[]>([])
+const isImageDialogOpen = ref(false)
+const missingAltText = computed(() => guidanceImages.value.some((image) => !hasBothAltTexts(image)))
+const loadGuidanceImage = (imageId: string) => imageService.getGuidanceImage(dataSourceKey.value ?? '', imageId)
+const uploadGuidanceImage = (file: File) => imageService.uploadGuidanceImage(dataSourceKey.value ?? '', file)
+const altText = (image: ITextImage) => localizedText(image.alt, locale.value)
+/** The picture's alternative text, created on first use so that `v-model` can write into it. */
+const altOf = (image: ITextImage): ILocalizedText => {
+  if (!image.alt) {
+    image.alt = {}
+  }
+  return image.alt
+}
+const copyImages = (images: ITextImage[] | undefined): ITextImage[] =>
+  (images ?? []).map((image) => ({ imageId: image.imageId, alt: { ...image.alt } }))
 const isLoading = ref(false)
 const isUploading = ref(false)
 const isSavingGuidance = ref(false)
@@ -291,17 +383,22 @@ const sendRequest = async () => {
 }
 
 const saveGuidance = async () => {
-  if (!dataSourceKey.value) {
+  if (!dataSourceKey.value || missingAltText.value) {
     return
   }
   isSavingGuidance.value = true
   try {
-    const saved = await templateService.saveGuidance(dataSourceKey.value, {
-      de: guidance.de || undefined,
-      en: guidance.en || undefined,
-    })
+    const saved = await templateService.saveGuidance(
+      dataSourceKey.value,
+      {
+        de: guidance.de || undefined,
+        en: guidance.en || undefined,
+      },
+      guidanceImages.value,
+    )
     guidance.de = saved.text?.de ?? ''
     guidance.en = saved.text?.en ?? ''
+    guidanceImages.value = copyImages(saved.images)
     showSuccessMessage(t('admin.template_guidanceSaved'))
   } catch {
     showErrorMessage(t('admin.template_guidanceFailed'))
@@ -327,6 +424,7 @@ onMounted(async () => {
     const stored = await templateService.getGuidance(dataSource.key)
     guidance.de = stored.text?.de ?? ''
     guidance.en = stored.text?.en ?? ''
+    guidanceImages.value = copyImages(stored.images)
   } catch {
     showErrorMessage(t('general.errorFetchingData'))
   }
@@ -401,6 +499,34 @@ onMounted(async () => {
     margin-top: 32px;
     border-top: 1px solid $gray-500;
     padding-top: 16px;
+  }
+
+  .pictures-title {
+    margin: 16px 0 4px;
+  }
+
+  .pictures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 8px 0 12px;
+  }
+
+  .picture {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 240px;
+    max-width: 100%;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid $gray-500;
+    border-radius: 6px;
+  }
+
+  .alt-missing {
+    color: #f56c6c;
+    font-size: 13px;
   }
 }
 </style>

@@ -20,6 +20,12 @@ const saveGuidance = vi.fn()
 const downloadBlob = vi.fn()
 const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
+const getGuidanceImage = vi.fn()
+const uploadGuidanceImage = vi.fn()
+
+vi.mock('@/services/text-image/text-image.service', () => ({
+  TextImageService: vi.fn().mockImplementation(() => ({ getGuidanceImage, uploadGuidanceImage })),
+}))
 
 vi.mock('@/services/data-source-config/data-source-config.service', () => ({
   DataSourceConfigService: vi.fn().mockImplementation(() => ({ getMine, getOne })),
@@ -37,6 +43,7 @@ vi.mock('vue-i18n', () => ({
   useI18n: vi.fn(() => ({
     t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
     te: () => true,
+    locale: { value: 'en' },
   })),
 }))
 
@@ -90,6 +97,8 @@ describe('ConfigTemplateVersions.vue', () => {
     getOne.mockResolvedValue({ key: 'GEMTEX', variableMethod: VariableMethod.A })
     getAll.mockResolvedValue([])
     getGuidance.mockResolvedValue({})
+    getGuidanceImage.mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+    URL.createObjectURL = vi.fn(() => 'blob:picture')
   })
 
   it('shows nothing for a data source with another method', async () => {
@@ -238,7 +247,64 @@ describe('ConfigTemplateVersions.vue', () => {
     await fireEvent.click(screen.getByTestId('guidance-save'))
     await flushPromises()
 
-    expect(saveGuidance).toHaveBeenCalledWith('GEMTEX', { de: undefined, en: '<p>Mark the rows</p>' })
+    expect(saveGuidance).toHaveBeenCalledWith('GEMTEX', { de: undefined, en: '<p>Mark the rows</p>' }, [])
     expect(showSuccessMessage).toHaveBeenCalledWith('admin.template_guidanceSaved')
+  })
+
+  describe('pictures of the guidance (FDPG-28)', () => {
+    const PICTURE = { imageId: 'img-1', alt: { de: 'Markierte Zeilen', en: 'Marked rows' } }
+
+    it('shows the saved pictures and saves them with the text', async () => {
+      getGuidance.mockResolvedValue({ text: { en: '<p>Mark</p>' }, images: [PICTURE] })
+      saveGuidance.mockResolvedValue({ text: { en: '<p>Mark</p>' }, images: [PICTURE] })
+      await renderPart()
+
+      expect(screen.getByTestId('guidance-picture-1')).toBeInTheDocument()
+      expect(getGuidanceImage).toHaveBeenCalledWith('GEMTEX', 'img-1')
+      await fireEvent.click(screen.getByTestId('guidance-save'))
+      await flushPromises()
+
+      expect(saveGuidance).toHaveBeenCalledWith('GEMTEX', { de: undefined, en: '<p>Mark</p>' }, [PICTURE])
+    })
+
+    it('does not save while a picture lacks an alternative text', async () => {
+      getGuidance.mockResolvedValue({ images: [PICTURE] })
+      await renderPart()
+
+      await fireEvent.update(screen.getByTestId('guidance-picture-1-alt-en'), '')
+
+      expect(screen.getByTestId('guidance-alt-missing')).toHaveTextContent('textImage.altRequired')
+      expect(screen.getByTestId('guidance-save')).toBeDisabled()
+    })
+
+    it('removes a picture before the save', async () => {
+      getGuidance.mockResolvedValue({ images: [PICTURE] })
+      saveGuidance.mockResolvedValue({})
+      await renderPart()
+
+      await fireEvent.click(screen.getByTestId('guidance-picture-1-remove'))
+      await fireEvent.click(screen.getByTestId('guidance-save'))
+      await flushPromises()
+
+      expect(saveGuidance).toHaveBeenCalledWith('GEMTEX', { de: undefined, en: undefined }, [])
+    })
+
+    it('uploads a picture through the dialog and adds it to the list', async () => {
+      uploadGuidanceImage.mockResolvedValue({ imageId: 'img-2', mimetype: 'image/png', size: 10 })
+      await renderPart()
+
+      await fireEvent.click(screen.getByTestId('guidance-add-picture'))
+      await flushPromises()
+      const input = screen.getByTestId('text-image-file') as HTMLInputElement
+      Object.defineProperty(input, 'files', { value: [new File(['png'], 'rows.png', { type: 'image/png' })] })
+      await fireEvent.change(input)
+      await fireEvent.update(screen.getByTestId('text-image-alt-de'), 'Zeilen')
+      await fireEvent.update(screen.getByTestId('text-image-alt-en'), 'Rows')
+      await fireEvent.click(screen.getByTestId('text-image-submit'))
+      await flushPromises()
+
+      expect(uploadGuidanceImage).toHaveBeenCalledWith('GEMTEX', expect.any(File))
+      expect(screen.getByTestId('guidance-picture-1')).toBeInTheDocument()
+    })
   })
 })

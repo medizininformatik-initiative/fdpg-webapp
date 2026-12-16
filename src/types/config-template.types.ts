@@ -1,5 +1,6 @@
 import type { ConfigReleaseStatus } from './config-release.types'
 import type { ILocalizedText } from './data-source-config.types'
+import type { ITextImage } from './text-image.types'
 
 /** Where a template version stands; the API reads it from the template's release requests. */
 export enum TemplateStatus {
@@ -39,6 +40,8 @@ export interface IConfigTemplate {
 /** What the data source tells researchers about marking the template. */
 export interface IVariableGuidance {
   text?: ILocalizedText
+  /** The pictures shown below the text (FDPG-28), each with its alternative text in German and English. */
+  images?: ITextImage[]
   updatedAt?: string
   updatedBy?: string
 }

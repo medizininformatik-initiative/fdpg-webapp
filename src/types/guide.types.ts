@@ -1,6 +1,6 @@
 import type { ILocalizedText } from './data-source-config.types'
 
-/** Kinds of block on the guide page (FDPG-6). Images come with delivery B. */
+/** Kinds of block on the guide page (FDPG-6). */
 export enum GuideBlockType {
   /** Plain text, shown as a heading. */
   Heading = 'HEADING',
@@ -10,6 +10,8 @@ export enum GuideBlockType {
   List = 'LIST',
   /** Formatted text, shown as an important note. */
   Note = 'NOTE',
+  /** An uploaded picture (PNG or JPEG) with its alternative text in German and English. */
+  Image = 'IMAGE',
 }
 
 export enum GuideState {
@@ -23,6 +25,10 @@ export interface IGuideBlock {
   text?: ILocalizedText
   /** List only. */
   items?: ILocalizedText[]
+  /** Image only: the uploaded picture. */
+  imageId?: string
+  /** Image only: the alternative text, plain text; both languages are required for the release. */
+  alt?: ILocalizedText
 }
 
 export interface IFinalCheckStatement {
@@ -48,6 +54,8 @@ export enum GuideProblemCode {
   EmptyBlock = 'EMPTY_BLOCK',
   EmptyStatement = 'EMPTY_STATEMENT',
   MissingLanguage = 'MISSING_LANGUAGE',
+  /** A picture lacks its alternative text in one language (blocks the release). */
+  MissingAltText = 'MISSING_ALT_TEXT',
 }
 
 export interface IGuideProblem {

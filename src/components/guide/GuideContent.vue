@@ -6,6 +6,14 @@
       <ul v-else-if="block.type === GuideBlockType.List" class="guide-content__list">
         <li v-for="(item, itemIndex) in block.items ?? []" :key="itemIndex">{{ text(item) }}</li>
       </ul>
+      <figure v-else-if="block.type === GuideBlockType.Image" class="guide-content__image">
+        <FdpgTextImage
+          v-if="block.imageId"
+          :image-id="block.imageId"
+          :load="loadImage"
+          :alt="localizedText(block.alt, props.language ?? locale)"
+        />
+      </figure>
       <div v-else-if="block.type === GuideBlockType.Note" class="guide-content__note" role="note">
         <el-icon class="guide-content__note-icon" aria-hidden="true"><InfoFilled /></el-icon>
         <div class="fdpg-formatted-text" v-html="text(block.text)" />
@@ -16,6 +24,8 @@
 </template>
 
 <script setup lang="ts">
+import FdpgTextImage from '@/components/text-image/FdpgTextImage.vue'
+import { GuideService } from '@/services/guide/guide.service'
 import { GuideBlockType, type IGuideBlock } from '@/types/guide.types'
 import type { ILocalizedText } from '@/types/data-source-config.types'
 import { localizedText } from '@/utils/localized-text.util'
@@ -29,6 +39,9 @@ const props = defineProps<{
 }>()
 
 const { locale } = useI18n()
+const guideService = new GuideService()
+/** Admin reads the draft's pictures too; every other role only those of the released version. */
+const loadImage = (imageId: string) => guideService.getImage(imageId)
 
 /** A missing language shows the other one. */
 const text = (value: ILocalizedText | undefined) => localizedText(value, props.language ?? locale.value)
@@ -53,6 +66,12 @@ const text = (value: ILocalizedText | undefined) => localizedText(value, props.l
 
   &__text {
     margin: 8px 0;
+  }
+
+  // FDPG-6: a picture is never wider than the column.
+  &__image {
+    margin: 12px 0;
+    max-width: 100%;
   }
 
   &__note {

@@ -1,6 +1,6 @@
 <template>
   <!-- FDPG-6: Admin edits and releases the guide page (page 2) and the final-check statements (page 9). Prototype
-       #/admin/guide. Images come with delivery B. -->
+       #/admin/guide. A picture is a block of its own, with its alternative text in German and English. -->
   <div class="admin-guide" data-testid="admin-guide" v-loading="isLoading">
     <div class="admin-guide__header">
       <h2 class="title">{{ t('sidebar.guidePage') }}</h2>
@@ -138,11 +138,31 @@
               {{ t('admin.guide_addListItem') }}
             </el-button>
           </template>
+          <div v-else-if="block.type === GuideBlockType.Image" class="admin-guide__image">
+            <FdpgTextImage
+              v-if="block.imageId"
+              class="admin-guide__image-preview"
+              :image-id="block.imageId"
+              :load="loadImage"
+              :alt="altOf(block)[language] ?? ''"
+            />
+            <label class="admin-guide__image-label" :for="`guide-block-${index + 1}-alt`">
+              {{ t('textImage.alt') }} ({{ languageName(language) }})
+            </label>
+            <el-input
+              :id="`guide-block-${index + 1}-alt`"
+              v-model="altOf(block)[language]"
+              :maxlength="TEXT_IMAGE_LIMITS.altText"
+              show-word-limit
+              :data-testid="`guide-block-${index + 1}-alt`"
+            />
+          </div>
           <FdpgTextEditor
             v-else
             :key="`${keyOf(block)}-${language}`"
             v-model="textOf(block)[language]"
             :max-length="LIMITS.formattedText"
+            :formats="TEXT_FORMATS"
             :data-testid="`guide-block-${index + 1}-editor`"
           />
         </div>
@@ -199,6 +219,7 @@
             :key="`${keyOf(statement)}-${language}`"
             v-model="statement.text[language]"
             :max-length="LIMITS.statementText"
+            :formats="TEXT_FORMATS"
             :data-testid="`guide-statement-${index + 1}-editor`"
           />
         </div>
@@ -234,12 +255,17 @@
         <p v-else class="muted">{{ t('admin.guide_nothingToPreview') }}</p>
       </el-tab-pane>
     </el-tabs>
+
+    <TextImageDialog v-model="isImageDialogOpen" :upload="uploadImage" @added="addImageBlock" />
   </div>
 </template>
 
 <script setup lang="ts">
 import FdpgTextEditor from '@/components/FdpgTextEditor.vue'
 import GuideContent from '@/components/guide/GuideContent.vue'
+import FdpgTextImage from '@/components/text-image/FdpgTextImage.vue'
+import TextImageDialog from '@/components/text-image/TextImageDialog.vue'
+import { TEXT_EDITOR_FORMATS } from '@/utils/text-editor-formats.util'
 import useNotifications from '@/composables/use-notifications'
 import { GuideService } from '@/services/guide/guide.service'
 import type { ILocalizedText } from '@/types/data-source-config.types'
@@ -252,6 +278,7 @@ import {
   type IGuideProblem,
   type IGuideVersion,
 } from '@/types/guide.types'
+import { TEXT_IMAGE_LIMITS, type ITextImage } from '@/types/text-image.types'
 import { httpStatus } from '@/utils/data-source-key.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { ArrowDown, ArrowUp, Delete } from '@element-plus/icons-vue'
@@ -272,12 +299,23 @@ const LIMITS = {
   formattedText: 10000,
   statementText: 1000,
 } as const
-const BLOCK_TYPES = [GuideBlockType.Heading, GuideBlockType.Text, GuideBlockType.List, GuideBlockType.Note]
+const BLOCK_TYPES = [
+  GuideBlockType.Heading,
+  GuideBlockType.Text,
+  GuideBlockType.List,
+  GuideBlockType.Note,
+  GuideBlockType.Image,
+]
+/** The editor keeps only what the API stores, so a pasted picture does not appear and then vanish on save. */
+const TEXT_FORMATS = TEXT_EDITOR_FORMATS
 const SAVE_DELAY_MS = 1500
 
 const { t, locale } = useI18n()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 const service = new GuideService()
+const isImageDialogOpen = ref(false)
+const loadImage = (imageId: string) => service.getImage(imageId)
+const uploadImage = (file: File) => service.uploadImage(file)
 
 const isLoading = ref(false)
 const isSaving = ref(false)
@@ -325,6 +363,7 @@ const blockTypeKey = (type: GuideBlockType) =>
     [GuideBlockType.Text]: 'admin.guide_blockText',
     [GuideBlockType.List]: 'admin.guide_blockList',
     [GuideBlockType.Note]: 'admin.guide_blockNote',
+    [GuideBlockType.Image]: 'admin.guide_blockImage',
   })[type]
 
 /** The block's text, created on first use so that `v-model` can write into it. */
@@ -335,12 +374,27 @@ const textOf = (block: IGuideBlock): ILocalizedText => {
   return block.text
 }
 
+/** The picture's alternative text, created on first use so that `v-model` can write into it. */
+const altOf = (block: IGuideBlock): ILocalizedText => {
+  if (!block.alt) {
+    block.alt = {}
+  }
+  return block.alt
+}
+
+/** One block as the API takes it: only the fields of its type. */
+const blockToSave = (block: IGuideBlock): IGuideBlock => {
+  if (block.type === GuideBlockType.Image) {
+    return { type: block.type, imageId: block.imageId, alt: { de: block.alt?.de, en: block.alt?.en } }
+  }
+  if (block.type === GuideBlockType.List) {
+    return { type: block.type, items: (block.items ?? []).map((item) => ({ de: item.de, en: item.en })) }
+  }
+  return { type: block.type, text: { de: block.text?.de, en: block.text?.en } }
+}
+
 const copyOf = (version: Pick<IGuideVersion, 'blocks' | 'statements'>) => ({
-  blocks: version.blocks.map((block) =>
-    block.type === GuideBlockType.List
-      ? { type: block.type, items: (block.items ?? []).map((item) => ({ ...item })) }
-      : { type: block.type, text: { ...block.text } },
-  ),
+  blocks: version.blocks.map(blockToSave),
   statements: version.statements.map((statement) => ({
     statementId: statement.statementId,
     text: { ...statement.text },
@@ -391,11 +445,7 @@ const saveNow = async () => {
   const sentStatements = [...statements.value]
   try {
     const saved = await service.saveDraft({
-      blocks: blocks.value.map((block) =>
-        block.type === GuideBlockType.List
-          ? { type: block.type, items: (block.items ?? []).map((item) => ({ de: item.de, en: item.en })) }
-          : { type: block.type, text: { de: block.text?.de, en: block.text?.en } },
-      ),
+      blocks: blocks.value.map(blockToSave),
       statements: sentStatements.map((statement) => ({
         statementId: statement.statementId,
         text: { de: statement.text.de, en: statement.text.en },
@@ -437,7 +487,16 @@ watch(
 )
 
 const addBlock = (type: GuideBlockType) => {
+  if (type === GuideBlockType.Image) {
+    // A picture block starts with its upload and both alternative texts.
+    isImageDialogOpen.value = true
+    return
+  }
   blocks.value.push(type === GuideBlockType.List ? { type, items: [{}] } : { type, text: {} })
+}
+
+const addImageBlock = (image: ITextImage) => {
+  blocks.value.push({ type: GuideBlockType.Image, imageId: image.imageId, alt: { ...image.alt } })
 }
 
 const addStatement = () => {
@@ -472,6 +531,11 @@ const problemText = (problem: IGuideProblem): string => {
     case GuideProblemCode.EmptyBlock:
     case GuideProblemCode.EmptyStatement:
       return t('admin.guide_problemEmpty', { place: placeOf(problem) })
+    case GuideProblemCode.MissingAltText:
+      return t('admin.guide_problemMissingAlt', {
+        place: placeOf(problem),
+        language: languageName(problem.language),
+      })
     case GuideProblemCode.MissingLanguage:
       // An error for a statement (researchers confirm it in their own language), a warning in the guide.
       return t(
@@ -601,6 +665,21 @@ onBeforeUnmount(() => scheduleSave.flush())
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
+  }
+
+  &__image {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__image-preview {
+    max-width: 320px;
+    margin-bottom: 4px;
+  }
+
+  &__image-label {
+    font-size: 13px;
   }
 
   &__list-item {

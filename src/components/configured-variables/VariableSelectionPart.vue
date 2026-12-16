@@ -22,6 +22,12 @@
         data-testid="variable-guidance"
         v-html="guidanceText"
       />
+      <!-- FDPG-28: the pictures of the guidance, below its text and never wider than the column. -->
+      <div v-if="guidanceImages.length" class="guidance-images" data-testid="variable-guidance-images">
+        <figure v-for="image in guidanceImages" :key="image.imageId" class="guidance-image">
+          <FdpgTextImage :image-id="image.imageId" :load="loadGuidanceImage" :alt="altText(image)" />
+        </figure>
+      </div>
 
       <p v-if="!proposalId" class="muted" data-testid="variable-no-application">
         {{ t('proposal.variables_saveFirst') }}
@@ -167,9 +173,12 @@
 
 <script setup lang="ts">
 import VariableFreeTextField from '@/components/configured-variables/VariableFreeTextField.vue'
+import FdpgTextImage from '@/components/text-image/FdpgTextImage.vue'
+import { TextImageService } from '@/services/text-image/text-image.service'
 import useNotifications from '@/composables/use-notifications'
 import { VariableSelectionService } from '@/services/config-template/variable-selection.service'
 import type { IVariableSelection } from '@/types/config-template.types'
+import type { ITextImage } from '@/types/text-image.types'
 import { VariableMethod } from '@/types/data-source-config.types'
 import type { IVariablesSettings } from '@/types/form-definition.types'
 import { getLocaleDateTimeString } from '@/utils/date.util'
@@ -240,6 +249,10 @@ const isMethodA = computed(() => props.variableMethod === VariableMethod.A)
 const hasOwnBlock = () => isMethodA.value || props.variableMethod === VariableMethod.C || Boolean(slots.default)
 
 const guidanceText = computed(() => localizedText(selection.value?.template?.guidance?.text, locale.value))
+const guidanceImages = computed(() => selection.value?.template?.guidance?.images ?? [])
+const imageService = new TextImageService()
+const altText = (image: ITextImage) => localizedText(image.alt, locale.value)
+const loadGuidanceImage = (imageId: string) => imageService.getOfferedGuidanceImage(props.dataSourceKey, imageId)
 
 /** Absent while the template is in the data source's own layout, or while FDPG could not read the file. */
 const markedCount = computed(() => selection.value?.file?.markedCount)
@@ -391,6 +404,19 @@ onMounted(load)
 
   .guidance {
     margin-bottom: 16px;
+  }
+
+  .guidance-images {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+    max-width: 100%;
+  }
+
+  .guidance-image {
+    margin: 0;
+    max-width: 100%;
   }
 
   .template,

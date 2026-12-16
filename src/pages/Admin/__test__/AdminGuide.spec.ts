@@ -12,11 +12,21 @@ const getCurrent = vi.fn()
 const saveDraft = vi.fn()
 const discardDraft = vi.fn()
 const release = vi.fn()
+const uploadGuideImage = vi.fn()
+const getGuideImage = vi.fn()
 const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
 
 vi.mock('@/services/guide/guide.service', () => ({
-  GuideService: vi.fn().mockImplementation(() => ({ getDraft, getCurrent, saveDraft, discardDraft, release })),
+  GuideService: vi.fn().mockImplementation(() => ({
+    getDraft,
+    getCurrent,
+    saveDraft,
+    discardDraft,
+    release,
+    uploadImage: uploadGuideImage,
+    getImage: getGuideImage,
+  })),
 }))
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn(() => ({
@@ -70,6 +80,8 @@ describe('AdminGuide.vue (FDPG-6)', () => {
     vi.useRealTimers()
     getCurrent.mockResolvedValue(released)
     getDraft.mockResolvedValue(undefined)
+    getGuideImage.mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+    URL.createObjectURL = vi.fn(() => 'blob:picture')
   })
 
   it('starts from the released version while there is no draft, and cannot release nothing', async () => {
@@ -232,6 +244,46 @@ describe('AdminGuide.vue (FDPG-6)', () => {
       's-new',
       's1',
     ])
+  })
+
+  it('adds a picture through the upload dialog and saves it with both alternative texts', async () => {
+    vi.useFakeTimers()
+    uploadGuideImage.mockResolvedValue({ imageId: 'img-1', mimetype: 'image/png', size: 2048 })
+    saveDraft.mockResolvedValue(draft())
+    await renderPage()
+
+    await fireEvent.click(screen.getByTestId('guide-add-image'))
+    await flushPromises()
+    const input = screen.getByTestId('text-image-file') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['png'], 'steps.png', { type: 'image/png' })] })
+    await fireEvent.change(input)
+    expect(screen.getByTestId('text-image-submit')).toBeDisabled()
+    await fireEvent.update(screen.getByTestId('text-image-alt-de'), 'Die Schritte')
+    await fireEvent.update(screen.getByTestId('text-image-alt-en'), 'The steps')
+    await fireEvent.click(screen.getByTestId('text-image-submit'))
+    await flushPromises()
+
+    expect(uploadGuideImage).toHaveBeenCalledWith(expect.any(File))
+    expect(screen.getByTestId('guide-block-2')).toHaveTextContent('admin.guide_blockImage')
+    expect((screen.getByTestId('guide-block-2-alt') as HTMLInputElement).value).toBe('The steps')
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraft.mock.calls.at(-1)?.[0].blocks[1]).toEqual({
+      type: GuideBlockType.Image,
+      imageId: 'img-1',
+      alt: { de: 'Die Schritte', en: 'The steps' },
+    })
+  })
+
+  it('names a picture without its alternative text as an error that blocks the release', async () => {
+    getDraft.mockResolvedValue(
+      draft([{ level: 'ERROR', code: GuideProblemCode.MissingAltText, block: 1, language: 'de' }]),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('guide-errors')).toHaveTextContent('admin.guide_problemMissingAlt')
+    expect(screen.getByTestId('guide-release')).toBeDisabled()
   })
 
   it('adds a statement and a block of each kind', async () => {

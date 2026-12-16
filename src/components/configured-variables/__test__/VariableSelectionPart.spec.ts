@@ -23,6 +23,11 @@ vi.mock('@/services/config-template/variable-selection.service', () => ({
     .mockImplementation(() => ({ get, downloadTemplate, upload, download, remove })),
 }))
 
+const getOfferedGuidanceImage = vi.fn()
+vi.mock('@/services/text-image/text-image.service', () => ({
+  TextImageService: vi.fn().mockImplementation(() => ({ getOfferedGuidanceImage })),
+}))
+
 vi.mock('@/utils/download-blob.util', () => ({ downloadBlob: (...args: unknown[]) => downloadBlob(...args) }))
 
 vi.mock('vue-i18n', () => ({
@@ -120,6 +125,25 @@ describe('VariableSelectionPart.vue', () => {
     )
     await renderPart()
     expect(screen.getByTestId('variable-guidance').innerHTML).toContain('Mark the rows you need')
+    expect(screen.queryByTestId('variable-guidance-images')).not.toBeInTheDocument()
+  })
+
+  it("shows the guidance's pictures to the researcher, each with its alternative text (FDPG-28)", async () => {
+    getOfferedGuidanceImage.mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+    URL.createObjectURL = vi.fn(() => 'blob:rows')
+    get.mockResolvedValue(
+      released({
+        template: {
+          ...released().template!,
+          guidance: { images: [{ imageId: 'img-1', alt: { de: 'Markierte Zeilen', en: 'Marked rows' } }] },
+        },
+      }),
+    )
+    await renderPart()
+    await flushPromises()
+
+    expect(screen.getByRole('img', { name: 'Marked rows' })).toHaveAttribute('src', 'blob:rows')
+    expect(getOfferedGuidanceImage).toHaveBeenCalledWith('GEMTEX', 'img-1')
   })
 
   it('downloads the released template under its own name', async () => {

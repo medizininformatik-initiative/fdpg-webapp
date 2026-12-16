@@ -1,6 +1,7 @@
 import { ApiClient } from '@/httpClients/api/api.client'
 import type { IConfigTemplate, IVariableGuidance } from '@/types/config-template.types'
 import type { ILocalizedText } from '@/types/data-source-config.types'
+import type { ITextImage } from '@/types/text-image.types'
 
 /** The Method A template of a data source (`/data-source-configs/:key/templates`). */
 export class ConfigTemplateService {
@@ -53,9 +54,15 @@ export class ConfigTemplateService {
     return response.data
   }
 
-  /** The guidance applies as soon as it is saved; it goes through no release. */
-  async saveGuidance(key: string, text: ILocalizedText): Promise<IVariableGuidance> {
-    const response = await this.apiClient.put(this.guidancePath(key), { text })
+  /**
+   * The guidance applies as soon as it is saved; it goes through no release. The pictures replace the stored ones;
+   * none given removes them.
+   */
+  async saveGuidance(key: string, text: ILocalizedText, images: ITextImage[] = []): Promise<IVariableGuidance> {
+    const response = await this.apiClient.put(this.guidancePath(key), {
+      text,
+      images: images.map((image) => ({ imageId: image.imageId, alt: { de: image.alt?.de, en: image.alt?.en } })),
+    })
     return response.data
   }
 }
