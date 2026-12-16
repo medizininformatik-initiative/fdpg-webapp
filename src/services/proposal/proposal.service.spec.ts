@@ -519,4 +519,15 @@ describe('ProposalService', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(`${basePath}/proposalId/project-components`, { projectComponents })
   })
+
+  it('should call the api client to change the project components of the location', async () => {
+    apiClient.put.mockResolvedValueOnce(undefined)
+    const projectComponentDataAmounts = [{ projectComponentId: 'component-a', dataAmount: 5 }]
+
+    await service.setLocationProjectComponents('proposalId', projectComponentDataAmounts)
+
+    expect(apiClient.put).toHaveBeenCalledWith(`${basePath}/proposalId/location-project-components`, {
+      projectComponentDataAmounts,
+    })
+  })
 })

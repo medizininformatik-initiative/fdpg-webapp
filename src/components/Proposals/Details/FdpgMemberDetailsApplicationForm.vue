@@ -339,9 +339,6 @@ const actionButtons = computed<IDetailActionRow[]>(() => [
     testId: 'button__downloadLocationCsv',
     action: handleDownloadLocationCsvClick,
     position: 'right',
-    isHidden: [ProposalStatus.ExpectDataDelivery, ProposalStatus.DataResearch, ProposalStatus.FinishedProject].includes(
-      status.value,
-    ),
     isDisabled: proposalStore.currentProposal?.isLocked,
   },
   {

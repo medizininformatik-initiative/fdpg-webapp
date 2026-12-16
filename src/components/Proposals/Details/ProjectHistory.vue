@@ -38,6 +38,7 @@ const historyList = computed(() => {
 
     switch (item.type) {
       case ProjectHistoryType.FdpgLocationVoteReverted:
+      case ProjectHistoryType.LocationProjectComponentsChange:
         if (item.location) {
           translationParameter['location'] = '' + locationLookupMap.value[item.location]?.display
         }

@@ -347,6 +347,29 @@ describe('FdpgMemberApplicationDetails', () => {
       expect(finishProject?.isDisabled).toBe(true)
     })
 
+    // FDPG-48 follow-up, section 5.5: FDPG sees which location takes part in which component in every status.
+    it.each(Object.values(ProposalStatus))('shows Download conditions in %s', (status) => {
+      const button = actionButton(status, 'button__downloadLocationCsv')
+      expect(button).toBeDefined()
+      expect(button?.isHidden).toBeFalsy()
+      expect(button?.isDisabled).toBeFalsy()
+    })
+
+    it('disables Download conditions when the proposal is locked', () => {
+      const pinia = createTestingPinia()
+      const store = useProposalStore(pinia)
+      store.currentProposal = { ...mockProposal, status: ProposalStatus.ExpectDataDelivery, isLocked: true }
+      wrapper = shallowMount(FdpgMemberApplicationDetails, {
+        global: { plugins: [pinia, i18n], stubs: { DetailTopBar: true, DetailActionRow: true } },
+      })
+
+      const download = ((wrapper.vm as any).actionButtons as IDetailActionRow[]).find(
+        (button) => button.testId === 'button__downloadLocationCsv',
+      )
+      expect(download?.isHidden).toBeFalsy()
+      expect(download?.isDisabled).toBe(true)
+    })
+
     it.each([ProposalStatus.FdpgCheck, ProposalStatus.LocationCheck, ProposalStatus.Rework])(
       'shows Reject application in %s',
       (status) => {
