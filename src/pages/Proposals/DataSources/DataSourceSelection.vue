@@ -1,83 +1,86 @@
 <template>
-  <div>
-    <FdpgLabel htmlFor="sidebar.DataSources" :required="true" size="large"> </FdpgLabel>
-    <div class="data-source-search" role="search" data-testid="data-source-search">
-      <el-input
-        ref="searchInput"
-        v-model="search"
-        class="data-source-search-input"
-        size="large"
-        clearable
-        :maxlength="DATA_SOURCE_SEARCH_MAX_LENGTH"
-        :placeholder="t('proposal.dataSourceSearch_placeholder')"
-        :aria-label="t('proposal.dataSourceSearch_label')"
-        data-testid="data-source-search-input"
-      >
-        <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
-      </el-input>
-      <el-select
-        v-model="dataHolderId"
-        class="data-source-search-holder"
-        size="large"
-        clearable
-        filterable
-        :placeholder="t('proposal.dataSourceSearch_allDataHolders')"
-        :aria-label="t('proposal.dataSourceSearch_dataHolder')"
-        data-testid="data-source-search-holder"
-      >
-        <el-option
-          v-for="option in holderOptions"
-          :key="option.id"
-          :value="option.id"
-          :label="`${option.name} (${option.count})`"
-          :data-testid="`data-source-search-holder-${option.id}`"
-        />
-      </el-select>
-      <el-switch
-        v-model="titlesOnly"
-        :active-text="t('proposal.dataSourceSearch_titlesOnly')"
-        :aria-label="t('proposal.dataSourceSearch_titlesOnly')"
-        data-testid="data-source-search-titles-only"
-      />
-    </div>
-    <p class="data-source-search-count" role="status" data-testid="data-source-search-count">
-      {{ t('proposal.dataSourceSearch_shown', { n: shownCount }) }}
-    </p>
-    <div class="data-source-container">
-      <DataSourceItem
-        v-for="entry in shownBuiltIn"
-        :key="entry.identifier"
-        :dataSource="entry.dataSource"
-        :platformIdentifier="entry.identifier"
-        :isSelected="isDataSourceSelected(entry.identifier)"
-        :can-add="!hasConfigured"
-        :proposal-id="proposalId"
-        @change="handleDataSourceChange(entry.identifier)"
-      />
-    </div>
-    <div v-if="offeredStore.offered.length" class="configured-data-sources" data-testid="configured-data-sources">
-      <FdpgLabel v-if="shownConfigured.length" htmlFor="proposal.otherDataSources" size="medium" />
-      <div :aria-busy="offeredStore.searching" data-testid="configured-data-source-results">
-        <ConfiguredDataSourceRow
-          v-for="item in shownConfigured"
-          :key="item.key"
-          :data-source="item"
-          :is-selected="isConfiguredSelected(item.key)"
-          :can-add="!hasBuiltIn && !hasConfigured"
-          @add="addConfigured"
+  <div :class="{ 'data-source-page-with-selection': hasConfigured }">
+    <div class="data-source-page-main">
+      <FdpgLabel htmlFor="sidebar.DataSources" :required="true" size="large"> </FdpgLabel>
+      <div class="data-source-search" role="search" data-testid="data-source-search">
+        <el-input
+          ref="searchInput"
+          v-model="search"
+          class="data-source-search-input"
+          size="large"
+          clearable
+          :maxlength="DATA_SOURCE_SEARCH_MAX_LENGTH"
+          :placeholder="t('proposal.dataSourceSearch_placeholder')"
+          :aria-label="t('proposal.dataSourceSearch_label')"
+          data-testid="data-source-search-input"
+        >
+          <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+        </el-input>
+        <el-select
+          v-model="dataHolderId"
+          class="data-source-search-holder"
+          size="large"
+          clearable
+          filterable
+          :placeholder="t('proposal.dataSourceSearch_allDataHolders')"
+          :aria-label="t('proposal.dataSourceSearch_dataHolder')"
+          data-testid="data-source-search-holder"
+        >
+          <el-option
+            v-for="option in holderOptions"
+            :key="option.id"
+            :value="option.id"
+            :label="`${option.name} (${option.count})`"
+            :data-testid="`data-source-search-holder-${option.id}`"
+          />
+        </el-select>
+        <el-switch
+          v-model="titlesOnly"
+          :active-text="t('proposal.dataSourceSearch_titlesOnly')"
+          :aria-label="t('proposal.dataSourceSearch_titlesOnly')"
+          data-testid="data-source-search-titles-only"
         />
       </div>
-      <p v-if="hasBuiltIn || hasConfigured" class="mix-hint" data-testid="data-source-mix-hint">
-        {{ t('proposal.dataSourceMixHint') }}
+      <p class="data-source-search-count" role="status" data-testid="data-source-search-count">
+        {{ t('proposal.dataSourceSearch_shown', { n: shownCount }) }}
       </p>
+      <div class="data-source-container">
+        <DataSourceItem
+          v-for="entry in shownBuiltIn"
+          :key="entry.identifier"
+          :dataSource="entry.dataSource"
+          :platformIdentifier="entry.identifier"
+          :isSelected="isDataSourceSelected(entry.identifier)"
+          :can-add="!hasConfigured"
+          :proposal-id="proposalId"
+          @change="handleDataSourceChange(entry.identifier)"
+        />
+      </div>
+      <div v-if="offeredStore.offered.length" class="configured-data-sources" data-testid="configured-data-sources">
+        <FdpgLabel v-if="shownConfigured.length" htmlFor="proposal.otherDataSources" size="medium" />
+        <div :aria-busy="offeredStore.searching" data-testid="configured-data-source-results">
+          <ConfiguredDataSourceRow
+            v-for="item in shownConfigured"
+            :key="item.key"
+            :data-source="item"
+            :can-add="!hasBuiltIn && !hasConfigured"
+            @add="addConfigured"
+          />
+        </div>
+        <p v-if="hasBuiltIn || hasConfigured" class="mix-hint" data-testid="data-source-mix-hint">
+          {{ t('proposal.dataSourceMixHint') }}
+        </p>
+      </div>
+      <p v-if="showNoMatch" class="data-source-search-empty" data-testid="data-source-search-empty">
+        {{ t('proposal.dataSourceSearch_noMatch') }}
+        <el-button link type="primary" data-testid="data-source-search-clear" @click="clearFilters">
+          {{ t('proposal.dataSourceSearch_clear') }}
+        </el-button>
+      </p>
+      <TaskViewer v-if="proposalId" :object-id="proposalId" />
     </div>
-    <p v-if="showNoMatch" class="data-source-search-empty" data-testid="data-source-search-empty">
-      {{ t('proposal.dataSourceSearch_noMatch') }}
-      <el-button link type="primary" data-testid="data-source-search-clear" @click="clearFilters">
-        {{ t('proposal.dataSourceSearch_clear') }}
-      </el-button>
-    </p>
-    <TaskViewer v-if="proposalId" :object-id="proposalId" />
+    <!-- FDPG-27: the chosen configured data source shows here only. MII keeps today's card and drawer (MC-11). -->
+    <YourSelection v-if="hasConfigured" v-model="configuredParts" :read-only="readOnly" class="data-source-page-side" />
   </div>
 </template>
 
@@ -86,6 +89,7 @@ import FdpgLabel from '@/components/FdpgLabel.vue'
 import TaskViewer from '@/components/TaskViewer/TaskViewer.vue'
 import DataSourceItem from './DataSourceItem.vue'
 import ConfiguredDataSourceRow from './ConfiguredDataSourceRow.vue'
+import YourSelection from './YourSelection.vue'
 import type { IConfiguredDataSourcePart, IDataSource } from '@/types/proposal.types'
 import type { IOfferedDataSource } from '@/types/data-source-config.types'
 import { onMounted, computed, ref, watch, type PropType } from 'vue'
@@ -121,6 +125,11 @@ const props = defineProps({
   proposalId: {
     type: String,
     required: false,
+  },
+  /** The application can no longer change: "Your selection" offers no removal. */
+  readOnly: {
+    type: Boolean,
+    default: false,
   },
 })
 const emit = defineEmits(['update:modelValue', 'update:configured'])
@@ -171,7 +180,7 @@ const shownBuiltIn = computed(() =>
 /** The configured data sources that match the words: the API's answer, or the full list without words. */
 const searchAnswer = computed(() => (hasWords.value ? offeredStore.results : offeredStore.offered))
 
-const shownConfigured = computed(() =>
+const matchedConfigured = computed(() =>
   dataHolderId.value
     ? searchAnswer.value.filter((dataSource) =>
         dataSource.dataHolders.some((holder) => holder._id === dataHolderId.value),
@@ -179,10 +188,18 @@ const shownConfigured = computed(() =>
     : searchAnswer.value,
 )
 
+/** FDPG-27: a chosen configured data source leaves the list; it shows in "Your selection" only. */
+const shownConfigured = computed(() => matchedConfigured.value.filter((item) => !isConfiguredSelected(item.key)))
+
 const shownCount = computed(() => shownBuiltIn.value.length + shownConfigured.value.length)
 
+/** "Nothing matches" only when nothing matches at all; a match that is already chosen sits in "Your selection". */
 const showNoMatch = computed(
-  () => isFiltering.value && !offeredStore.searching && !offeredStore.searchFailed && shownCount.value === 0,
+  () =>
+    isFiltering.value &&
+    !offeredStore.searching &&
+    !offeredStore.searchFailed &&
+    shownBuiltIn.value.length + matchedConfigured.value.length === 0,
 )
 
 /**
@@ -279,6 +296,24 @@ defineExpose({
 .data-source-container {
   display: flex;
   flex-direction: column;
+}
+
+.data-source-page-with-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+
+  .data-source-page-main {
+    flex: 1 1 480px;
+    min-width: 0;
+  }
+
+  .data-source-page-side {
+    flex: 0 1 300px;
+    position: sticky;
+    top: 16px;
+  }
 }
 
 .configured-data-sources {

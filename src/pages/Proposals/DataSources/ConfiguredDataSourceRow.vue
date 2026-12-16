@@ -24,11 +24,15 @@
 
     <el-dialog v-model="isInfoOpen" :title="name" width="640px" append-to-body>
       <div class="configured-info" data-testid="configured-row-info">
+        <!-- S12: the data source's own description in full; a data source made by hand has no Hub texts. -->
+        <p v-if="description" class="configured-info-own-description" data-testid="configured-row-info-description">
+          {{ description }}
+        </p>
         <template v-if="dataSource.hubRecord">
           <h6>{{ t('proposal.moreInfoHubRecord') }}</h6>
           <p class="configured-info-title">{{ hubText(dataSource.hubRecord.titles) }}</p>
-          <p v-if="hubText(dataSource.hubRecord.descriptions)" class="configured-info-description">
-            {{ hubText(dataSource.hubRecord.descriptions) }}
+          <p v-if="hubDescription && hubDescription !== description" class="configured-info-description">
+            {{ hubDescription }}
           </p>
           <div v-if="dataSource.hubRecord.keywords.length" class="configured-info-keywords">
             <span class="configured-info-label">{{ t('proposal.keywords') }}:</span>
@@ -53,6 +57,7 @@
 
 <script setup lang="ts">
 import type { IHubRecordText, IOfferedDataSource } from '@/types/data-source-config.types'
+import { dataHolderSummary } from '@/utils/data-holder-choice.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { computed, ref, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -83,19 +88,18 @@ const name = computed(() => localizedText(props.dataSource.name, locale.value) |
 const description = computed(() => localizedText(props.dataSource.description, locale.value))
 
 /** One or two data holders by name; three or more as "Several data holders (n)". */
-const holderSummary = computed(() => {
-  const holders = props.dataSource.dataHolders
-  if (holders.length >= 3) {
-    return t('proposal.severalDataHolders', { n: holders.length })
-  }
-  return holders.map((holder) => localizedText(holder.name, locale.value)).join(', ')
-})
+const holderSummary = computed(() => dataHolderSummary(props.dataSource.dataHolders, locale.value, t))
 
 /** The Hub record's text in the page's language, else in the first language it has. */
 const hubText = (texts: IHubRecordText[]) => {
   const language = locale.value?.toLowerCase().startsWith('de') ? 'de' : 'en'
   return (texts.find((text) => text.language?.toLowerCase() === language) ?? texts[0])?.value ?? ''
 }
+
+/** The Hub record's description; left out where it repeats the data source's own one. */
+const hubDescription = computed(() =>
+  props.dataSource.hubRecord ? hubText(props.dataSource.hubRecord.descriptions) : '',
+)
 </script>
 
 <style scoped lang="scss">
@@ -167,6 +171,12 @@ const hubText = (texts: IHubRecordText[]) => {
 .configured-info {
   h6 {
     margin: 16px 0 6px;
+  }
+
+  &-own-description,
+  &-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   &-keywords {

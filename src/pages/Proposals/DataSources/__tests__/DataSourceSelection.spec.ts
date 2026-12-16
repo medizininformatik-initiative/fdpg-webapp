@@ -12,13 +12,19 @@ import type { IConfiguredDataSourcePart } from '@/types/proposal.types'
 
 const getDataSources = vi.fn()
 const getOffered = vi.fn()
+const getOfferedOne = vi.fn()
+const confirm = vi.fn()
 
 vi.mock('@/services/config/config.service', () => ({
   ConfigService: vi.fn().mockImplementation(() => ({ getDataSources })),
 }))
 vi.mock('@/services/data-source-config/data-source-config.service', () => ({
-  DataSourceConfigService: vi.fn().mockImplementation(() => ({ getOffered })),
+  DataSourceConfigService: vi.fn().mockImplementation(() => ({ getOffered, getOfferedOne })),
 }))
+vi.mock('element-plus', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('element-plus')>()
+  return { ...actual, ElMessageBox: { ...actual.ElMessageBox, confirm: (...args: unknown[]) => confirm(...args) } }
+})
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn(() => ({
     t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
@@ -42,7 +48,12 @@ const offered = (key: string, extra: Partial<IOfferedDataSource> = {}): IOffered
 })
 
 const renderPage = async (
-  props: { modelValue?: PlatformIdentifier[]; configured?: IConfiguredDataSourcePart[]; proposalId?: string } = {},
+  props: {
+    modelValue?: PlatformIdentifier[]
+    configured?: IConfiguredDataSourcePart[]
+    proposalId?: string
+    readOnly?: boolean
+  } = {},
 ) => {
   const result = render(DataSourceSelection, {
     props: { modelValue: [], proposalId: 'p1', ...props },
@@ -112,6 +123,56 @@ describe('DataSourceSelection (page 1, FDPG-26)', () => {
     expect(screen.getByTestId('data-source-mix-hint').textContent).toContain('proposal.dataSourceMixHint')
   })
 
+  describe('"Your selection" (FDPG-27)', () => {
+    it('shows the chosen configured data source there only: it leaves the list', async () => {
+      await renderPage({ configured: [{ key: 'GEMTEX', formVersion: 2 }] })
+
+      expect(screen.queryByTestId('configured-row-GEMTEX')).toBeNull()
+      const selection = screen.getByTestId('your-selection')
+      expect(within(selection).getByTestId('your-selection-GEMTEX').textContent).toContain('GEMTEX cohort')
+      expect(within(selection).getByTestId('your-selection-holders').textContent).toBe(
+        'proposal.severalDataHolders {"n":3}',
+      )
+      expect(within(selection).getByTestId('your-selection-count').textContent).toBe(
+        'proposal.yourSelection_count {"n":1}',
+      )
+    })
+
+    it('asks before removing it, and keeps it when the researcher cancels', async () => {
+      confirm.mockRejectedValueOnce('cancel')
+      const { emitted } = await renderPage({ configured: [{ key: 'GEMTEX', formVersion: 2 }] })
+
+      await fireEvent.click(screen.getByTestId('your-selection-remove'))
+      await flushPromises()
+      expect(confirm).toHaveBeenCalledWith(
+        'proposal.yourSelection_removeConfirm',
+        'proposal.yourSelection_removeTitle {"name":"GEMTEX cohort"}',
+        expect.objectContaining({ confirmButtonText: 'proposal.yourSelection_removeButton' }),
+      )
+      expect(emitted()['update:configured']).toBeUndefined()
+
+      confirm.mockResolvedValueOnce('confirm')
+      await fireEvent.click(screen.getByTestId('your-selection-remove'))
+      await flushPromises()
+      expect(emitted()['update:configured']).toEqual([[[]]])
+    })
+
+    it('offers no removal on an application that can no longer change', async () => {
+      await renderPage({ configured: [{ key: 'GEMTEX', formVersion: 2 }], readOnly: true })
+
+      expect(screen.getByTestId('your-selection')).toBeTruthy()
+      expect(screen.queryByTestId('your-selection-remove')).toBeNull()
+    })
+
+    it("never shows for MII: an MII application keeps its card and today's drawer (MC-11)", async () => {
+      await renderPage({ modelValue: [PlatformIdentifier.Mii] })
+      expect(screen.queryByTestId('your-selection')).toBeNull()
+
+      await renderPage()
+      expect(screen.queryByTestId('your-selection')).toBeNull()
+    })
+  })
+
   it('refuses a mix: with MII chosen, no configured data source can be added', async () => {
     await renderPage({ modelValue: [PlatformIdentifier.Mii] })
 
@@ -145,6 +206,20 @@ describe('DataSourceSelection (page 1, FDPG-26)', () => {
     expect(within(info).getByText('nutrition')).toBeTruthy()
     expect(within(info).getByTestId('configured-row-info-holders').textContent).toContain('DIfE Potsdam')
     expect(within(info).getByTestId('configured-row-info-method').textContent).toBe('proposal.variableMethodInfo_C')
+  })
+
+  it('shows the data source\'s own description in full under "More info", also without a Hub record (S12)', async () => {
+    getOffered.mockResolvedValue([offered('BYHAND', { description: { en: 'A long description written by hand.' } })])
+    await renderPage()
+
+    await fireEvent.click(within(screen.getByTestId('configured-row-BYHAND')).getByTestId('configured-row-more-info'))
+    await flushPromises()
+
+    const info = screen.getByTestId('configured-row-info')
+    expect(within(info).getByTestId('configured-row-info-description').textContent?.trim()).toBe(
+      'A long description written by hand.',
+    )
+    expect(within(info).queryByText('proposal.moreInfoHubRecord')).toBeNull()
   })
 
   it('hides the configured list while no data source is offered', async () => {
