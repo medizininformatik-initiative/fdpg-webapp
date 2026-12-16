@@ -1,5 +1,10 @@
 <template>
-  <div class="variable-free-text" data-testid="variable-free-text" :data-method="method">
+  <div
+    class="variable-free-text"
+    :class="{ 'is-missing': missing }"
+    data-testid="variable-free-text"
+    :data-method="method"
+  >
     <label class="variable-free-text__label" :for="inputId">
       {{ label }}
       <span v-if="required" class="variable-free-text__required" aria-hidden="true">*</span>
@@ -18,10 +23,16 @@
       :maxlength="maxLength"
       :disabled="disabled"
       :aria-required="required"
+      :aria-describedby="missing ? errorId : undefined"
       show-word-limit
       data-testid="variable-free-text-input"
       @update:model-value="(value: string) => emit('update:modelValue', value)"
     />
+
+    <!-- FDPG-7: the required text is still empty after "Next Step" or page 9's check. -->
+    <p v-if="missing" :id="errorId" class="variable-free-text__error" data-testid="variable-free-text-error">
+      {{ t('proposal.answerProblem_ANSWER_REQUIRED') }}
+    </p>
   </div>
 </template>
 
@@ -38,6 +49,7 @@ import { VariableMethod } from '@/types/data-source-config.types'
 import { FormElementType, type IVariablesSettings } from '@/types/form-definition.types'
 import { DEFAULT_TEXT_LIMITS } from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
+import { freeTextInputId, freeTextLabel, isFreeTextRequired } from '@/utils/variable-free-text'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -52,6 +64,8 @@ const props = withDefaults(
     disabled?: boolean
     /** Tells two fields apart when a page shows more than one. */
     idSuffix?: string
+    /** Marks a required text without an answer in red (FDPG-7). */
+    showMissing?: boolean
   }>(),
   { disabled: false },
 )
@@ -65,23 +79,25 @@ const maxLength = DEFAULT_TEXT_LIMITS[FormElementType.LongText]
 
 const isMethodC = computed(() => props.method === VariableMethod.C)
 
-const inputId = computed(() => `variable-free-text-${props.idSuffix ?? 'page3'}`)
+const inputId = computed(() => freeTextInputId(props.idSuffix))
+const errorId = computed(() => `${inputId.value}-error`)
 
-const required = computed(() => isMethodC.value || Boolean(props.settings?.freeTextRequired))
+const required = computed(() => isFreeTextRequired(props.method, props.settings))
+
+const missing = computed(
+  () => Boolean(props.showMissing) && !props.disabled && required.value && !props.modelValue?.trim(),
+)
 
 const description = computed(() =>
   isMethodC.value ? localizedText(props.settings?.methodCDescription, locale.value) : '',
 )
 
-const label = computed(() => {
-  if (isMethodC.value) {
-    return t('proposal.variables_freeTextLabelC')
-  }
-  return localizedText(props.settings?.freeTextLabel, locale.value) || t('proposal.variables_freeTextLabel')
-})
+const label = computed(() => freeTextLabel(props.method, props.settings, locale.value, t))
 </script>
 
 <style lang="scss" scoped>
+@use '@/assets/sass/variable' as *;
+
 .variable-free-text {
   margin-top: 24px;
 
@@ -99,6 +115,20 @@ const label = computed(() => {
     margin: 0 0 8px;
     color: var(--el-text-color-secondary);
     white-space: pre-line;
+  }
+
+  &__error {
+    margin: 8px 0 16px;
+    font-size: 14px;
+    color: $error;
+  }
+
+  &.is-missing &__label {
+    color: $error;
+  }
+
+  &.is-missing :deep(.el-textarea__inner) {
+    box-shadow: 0 0 0 1px $error inset;
   }
 }
 </style>

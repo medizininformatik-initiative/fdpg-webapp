@@ -10,6 +10,7 @@
       :settings="variablePart.settings"
       :text="variablePart.part.variableText"
       :disabled="reviewMode"
+      :show-missing="showMissing"
       @update:text="(value: string) => setVariableText(variablePart.index, value)"
     />
 
