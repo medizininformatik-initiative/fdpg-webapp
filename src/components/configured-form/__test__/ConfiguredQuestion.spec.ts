@@ -127,6 +127,19 @@ describe('ConfiguredQuestion.vue (FDPG-10)', () => {
     expect(specify.attributes('maxlength')).toBe('500')
   })
 
+  it('asks for the text when "Other" is chosen and only the text is missing', () => {
+    const wrapper = mountQuestion({
+      element: element(FormElementType.Dropdown, { options, required: true }),
+      modelValue: 'other',
+      missing: true,
+    })
+    const error = wrapper.get('[data-testid="configured-question-error"]')
+    expect(error.text()).toBe('proposal.configuredForm_pleaseSpecify')
+    const text = wrapper.get('input[data-testid="configured-question-specify"]')
+    expect(text.attributes('aria-describedby')).toBe(error.attributes('id'))
+    expect(wrapper.get('.configured-question').classes()).toContain('is-specify-missing')
+  })
+
   it('is read-only in the preview', () => {
     const wrapper = mountQuestion({ element: element(FormElementType.ShortText), readOnly: true })
     expect(wrapper.find('input').attributes('disabled')).toBeDefined()
@@ -192,6 +205,22 @@ describe('ConfiguredQuestionList.vue', () => {
     const { wrapper, answers } = mountBound(FormElementType.MultipleChoice, ['other'])
     await wrapper.findAll('input[type="checkbox"]')[0].setValue(true)
     expect(answers.value).toEqual({ q: ['other', 'yes'], 'q.specify': 'Something else', b: 'kept' })
+  })
+
+  it('marks an emptied text in red at once, but not the moment "Other" is chosen', async () => {
+    const { wrapper, answers } = mountBound(FormElementType.SingleChoice, 'other')
+    const hasError = () => wrapper.find('[data-testid="configured-question-error"]').exists()
+    const text = () => wrapper.get('input[data-testid="configured-question-specify"]')
+
+    await text().setValue('')
+    expect(hasError()).toBe(true)
+    await text().setValue('Something new')
+    expect(hasError()).toBe(false)
+
+    await wrapper.findAll('input[type="radio"]')[0].setValue(true)
+    await wrapper.findAll('input[type="radio"]')[1].setValue(true)
+    expect(answers.value).toEqual({ q: 'other', b: 'kept' })
+    expect(hasError()).toBe(false)
   })
 })
 

@@ -10,7 +10,7 @@
         :read-only="readOnly"
         :missing="isShownAsMissing(element)"
         @update:model-value="(value: unknown) => setValue(element, value)"
-        @update:specify="(value?: string) => setAnswer(specifyKey(element.fieldId!), value)"
+        @update:specify="(value?: string) => setSpecify(element, value)"
       />
       <ConfiguredTextElement v-else :class="{ 'is-follow-up': element.condition }" :element="element" />
     </template>
@@ -31,6 +31,7 @@ import {
   type ConfiguredAnswers,
   isAnswerable,
   isSpecifyChosen,
+  isSpecifyTextMissing,
   missingAnswersOfPage,
   specifyKey,
   visibleQuestionsOfPage,
@@ -43,7 +44,7 @@ const props = withDefaults(
     page: number
     modelValue?: ConfiguredAnswers
     readOnly?: boolean
-    /** Marks every required question without an answer in red (FDPG-7). */
+    /** Marks every question that still needs an answer in red (FDPG-7). */
     showMissing?: boolean
   }>(),
   { modelValue: () => ({}), readOnly: false, showMissing: false },
@@ -56,12 +57,17 @@ const questions = computed(() => visibleQuestionsOfPage(props.elements, props.pa
 const missingIds = computed(
   () => new Set(missingAnswersOfPage(props.elements, props.page, props.modelValue).map((element) => element.fieldId)),
 )
-/** Questions the researcher changed here: one that is emptied again turns red at once, as the basic fields do. */
-const changedIds = ref(new Set<string>())
+/**
+ * Answers the researcher changed here, by answer key: one that is emptied again turns red at once, as the basic
+ * fields do. A "please specify" text has its own key, so it is not red the moment "Other" is chosen.
+ */
+const changedKeys = ref(new Set<string>())
+const missingKey = (element: IFormElement): string =>
+  isSpecifyTextMissing(element, props.modelValue) ? specifyKey(element.fieldId!) : element.fieldId!
 const isShownAsMissing = (element: IFormElement): boolean =>
   !props.readOnly &&
   missingIds.value.has(element.fieldId) &&
-  (props.showMissing || changedIds.value.has(element.fieldId!))
+  (props.showMissing || changedKeys.value.has(missingKey(element)))
 
 const withAnswer = (key: string, value: unknown): ConfiguredAnswers => {
   const answers = { ...props.modelValue }
@@ -73,17 +79,22 @@ const withAnswer = (key: string, value: unknown): ConfiguredAnswers => {
   return answers
 }
 
-const setAnswer = (key: string, value: unknown) => emit('update:modelValue', withAnswer(key, value))
+const setSpecify = (element: IFormElement, value?: string) => {
+  const key = specifyKey(element.fieldId!)
+  changedKeys.value.add(key)
+  emit('update:modelValue', withAnswer(key, value))
+}
 
 /**
  * A question's answer. The "please specify" text belongs to its option and goes with it, in the same update:
  * a second one would start from the old answers and bring the old choice back.
  */
 const setValue = (element: IFormElement, value: unknown) => {
-  changedIds.value.add(element.fieldId!)
+  changedKeys.value.add(element.fieldId!)
   const answers = withAnswer(element.fieldId!, value)
   if (!isSpecifyChosen(element, value)) {
     delete answers[specifyKey(element.fieldId!)]
+    changedKeys.value.delete(specifyKey(element.fieldId!))
   }
   emit('update:modelValue', answers)
 }

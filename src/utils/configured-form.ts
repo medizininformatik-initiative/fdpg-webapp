@@ -84,9 +84,14 @@ const isEmptyAnswer = (value: unknown): boolean =>
   (typeof value === 'string' && value.trim() === '') ||
   (Array.isArray(value) && value.length === 0)
 
+/** Whether "Other, please specify" is chosen but its text is still empty; also in an optional question (FDPG-10). */
+export const isSpecifyTextMissing = (element: IFormElement, answers: ConfiguredAnswers = {}): boolean =>
+  isSpecifyChosen(element, answers[element.fieldId!]) && isEmptyAnswer(answers[specifyKey(element.fieldId!)])
+
 /**
- * The required questions of one page that have no answer yet (FDPG-7 "fields missing"). The server refuses
- * the hand-in for the same questions (NF-A18).
+ * The questions of one page that still need an answer (FDPG-7 "fields missing"): required ones without an
+ * answer, and those whose "please specify" text is empty. The server refuses the hand-in for the same
+ * questions (NF-A18).
  */
 export const missingAnswersOfPage = (
   elements: IFormElement[] = [],
@@ -94,7 +99,9 @@ export const missingAnswersOfPage = (
   answers: ConfiguredAnswers = {},
 ): IFormElement[] =>
   visibleQuestionsOfPage(elements, page, answers).filter(
-    (element) => isAnswerable(element) && element.required && isEmptyAnswer(answers[element.fieldId!]),
+    (element) =>
+      isAnswerable(element) &&
+      ((element.required && isEmptyAnswer(answers[element.fieldId!])) || isSpecifyTextMissing(element, answers)),
   )
 
 /**
