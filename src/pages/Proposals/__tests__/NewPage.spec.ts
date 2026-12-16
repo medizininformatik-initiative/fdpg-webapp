@@ -1074,6 +1074,12 @@ describe('Newpage.vue with an old DIfE application (FDPG-26)', () => {
 })
 
 const getCurrentGuide = vi.hoisted(() => vi.fn())
+// FDPG-7: the released form of a configured data source, without own questions
+vi.mock('@/services/form-definition/form-definition.service', () => ({
+  FormDefinitionService: vi.fn().mockImplementation(() => ({
+    getVersion: vi.fn().mockResolvedValue({ basicFields: [], elements: [] }),
+  })),
+}))
 vi.mock('@/services/guide/guide.service', () => ({
   GuideService: vi.fn().mockImplementation(() => ({ getCurrent: getCurrentGuide })),
 }))
