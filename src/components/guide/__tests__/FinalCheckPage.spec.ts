@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import FinalCheckPage from '../FinalCheckPage.vue'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
-import { GuideState, type IFinalCheckPart, type IGuideVersion } from '@/types/guide.types'
+import { GuideState, type IDataSourceGuideTexts, type IFinalCheckPart, type IGuideVersion } from '@/types/guide.types'
 import type { IFinalCheckConfirmation } from '@/types/proposal.types'
 
 vi.mock('vue-i18n', () => ({
@@ -101,8 +101,56 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
     }
     renderPage({ disabled: true, confirmation })
 
-    expect(screen.getByTestId('final-check-confirmed')).toHaveTextContent('"version":3')
+    expect(screen.getByTestId('final-check-confirmed')).toHaveTextContent('"version":"3"')
     expect(screen.getByText('An older statement.')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+  it('lists each chosen data source\'s statements under its own heading next to the shared ones', async () => {
+    const dataSources: IDataSourceGuideTexts[] = [
+      {
+        key: 'GEMTEX',
+        label: 'GeMTeX',
+        formVersion: 2,
+        notes: [],
+        statements: [{ statementId: 'g1', text: { en: '<p>I follow the GeMTeX rules.</p>' } }],
+      },
+      { key: 'EMPTY', label: 'Empty', formVersion: 1, notes: [], statements: [] },
+    ]
+    const { emitted } = renderPage({ dataSources, confirmedStatementIds: ['s1'] })
+
+    expect(screen.getByTestId('final-check-statements-shared')).toHaveTextContent('proposal.finalCheck_statementsAll')
+    expect(screen.getByTestId('final-check-statements-GEMTEX')).toHaveTextContent(
+      'proposal.finalCheck_statementsOnlyFor{"name":"GeMTeX"}',
+    )
+    expect(screen.queryByTestId('final-check-statements-EMPTY')).not.toBeInTheDocument()
+
+    await fireEvent.click(screen.getByText('I follow the GeMTeX rules.'))
+    expect(emitted()['update:confirmedStatementIds'][0]).toEqual([['s1', 'g1']])
+  })
+
+  it('shows no group headings while only the shared statements apply', () => {
+    renderPage()
+
+    expect(screen.queryByText('proposal.finalCheck_statementsAll')).not.toBeInTheDocument()
+  })
+
+  it('shows the confirmed statements of each data source while read-only, and version 0.x for a first round', () => {
+    const confirmation: IFinalCheckConfirmation = {
+      proposalVersion: { mayor: 0, minor: 1 },
+      statements: [],
+      dataSources: [
+        {
+          key: 'GEMTEX',
+          formVersion: 2,
+          statements: [{ statementId: 'g1', text: { en: '<p>Confirmed for GeMTeX.</p>' } }],
+        },
+      ],
+      confirmedAt: '2026-12-10T10:00:00Z',
+      confirmedBy: 'u1',
+    }
+    renderPage({ disabled: true, confirmation })
+
+    expect(screen.getByTestId('final-check-confirmed')).toHaveTextContent('"version":"0.1"')
+    expect(screen.getByTestId('final-check-confirmed-GEMTEX')).toHaveTextContent('Confirmed for GeMTeX.')
   })
 })

@@ -149,6 +149,21 @@ describe('ConfiguredPartSummary (review finding B4)', () => {
     expect(pages.map((page) => page.attributes('data-testid')!.split('-').at(-1))).toEqual(['3', '4', '7'])
   })
 
+  it('shows the data holders asked on page 3: "All data holders" or the chosen ones (FDPG-26)', () => {
+    const holders = (wrapper: ReturnType<typeof mountWith>) =>
+      wrapper.find('[data-testid="configured-part-summary-data-holders-GEMTEX"]')
+
+    expect(holders(mountWith([part()])).exists()).toBe(false)
+    expect(holders(mountWith([part({ dataHolderChoice: { all: true, names: [] } })])).text()).toBe(
+      'proposal.dataSourceSearch_allDataHolders',
+    )
+    expect(
+      holders(
+        mountWith([part({ dataHolderChoice: { all: false, names: [{ en: 'Leipzig' }, { de: 'München' }] } })]),
+      ).text(),
+    ).toBe('Leipzig; München')
+  })
+
   it('says the part could not be shown when its form could not be read', () => {
     const wrapper = mountWith([part({ form: undefined })])
     expect(wrapper.find('[data-testid="configured-part-summary-error-GEMTEX"]').text()).toBe(

@@ -73,6 +73,22 @@ export interface IGuideDraft extends IGuideVersion {
   problems: IGuideProblem[]
 }
 
+/** What the form editor saves for a data source's notes (page 2) and statements (page 9), FDPG-6. */
+export interface IFormGuideTextsSave {
+  notes: IGuideBlock[]
+  statements: IFinalCheckStatement[]
+}
+
+/** One chosen data source's notes on page 2 and statements on page 9, from the form version the application holds. */
+export interface IDataSourceGuideTexts {
+  key: string
+  /** The data source's name, as on page 1. */
+  label: string
+  formVersion: number
+  notes: IGuideBlock[]
+  statements: (IFinalCheckStatement & { statementId: string })[]
+}
+
 export interface IGuideDraftSave {
   blocks: IGuideBlock[]
   statements: IFinalCheckStatement[]

@@ -88,6 +88,7 @@
                   v-model="proposalForm.selectedDataSources"
                   v-model:configured="proposalForm.configuredDataSources"
                   :proposal-id="proposalForm._id"
+                  :read-only="isReviewMode || !isProposalEditable()"
                 ></DataSourceSelection>
               </el-col>
             </el-row>
@@ -322,14 +323,21 @@
             </FdpgUpload>
           </template>
         </div>
-        <!-- FDPG-6: page 2 (only while a guide is released) and page 9. Never shown for MII or DIfE. -->
+        <!-- FDPG-6: page 2 (only while a guide is released or a chosen data source has notes) and page 9. Never shown
+             for MII or DIfE. -->
         <template v-if="isConfiguredApplication">
           <div
-            v-if="currentGuide && layoutStore.hasReleasedGuide"
+            v-if="layoutStore.hasReleasedGuide"
             v-show="activeStep === CreatPrposalSteps.Guide"
             :data-step="CreatPrposalSteps.Guide"
           >
-            <GuidePage :guide="currentGuide" />
+            <GuidePage
+              :guide="currentGuide"
+              :data-sources="dataSourceGuideTexts"
+              :opened-keys="openedNoteKeys"
+              :active="activeStep === CreatPrposalSteps.Guide"
+              @opened="markNotesOpened"
+            />
           </div>
           <div v-show="activeStep === CreatPrposalSteps.FinalCheck" :data-step="CreatPrposalSteps.FinalCheck">
             <FinalCheckPage
@@ -337,7 +345,8 @@
               :guide="currentGuide"
               :parts="finalCheckParts"
               :steps="configuredPartSteps"
-              :next-version="(proposalForm.version?.mayor ?? 0) + 1"
+              :next-version="nextVersionLabel"
+              :data-sources="dataSourceGuideTexts"
               :disabled="isReviewMode || !isProposalEditable()"
               :confirmation="proposalForm.finalCheckConfirmations?.at(-1)"
               :can-download="!!proposalId"
@@ -359,10 +368,15 @@
             :show-missing="configuredCheck.wasChecked(step)"
           />
         </template>
-        <ShoppingList
-          v-model="proposalForm.selectedDataSources"
-          v-model:configured="proposalForm.configuredDataSources"
+        <!-- FDPG-26: the data holders asked, per configured data source with several; MII keeps its locations. -->
+        <ConfiguredDataHolders
+          v-if="isConfiguredApplication"
+          v-show="activeStep === CreatPrposalSteps.Variables"
+          v-model="proposalForm.configuredDataSources"
+          :read-only="isReviewMode || !isProposalEditable()"
         />
+        <!-- FDPG-27: today's drawer lists MII only; a configured data source shows in "Your selection" on page 1. -->
+        <ShoppingList v-model="proposalForm.selectedDataSources" />
       </el-form>
     </div>
 
@@ -447,6 +461,7 @@ import {
   maxLengthValidationFunc,
   numberValidationFunc,
   projectAbbreviationValidationFunc,
+  quietRules,
   requiredValidationFunc,
   specialCharactersValidationFunc,
   urlValidationFunc,
@@ -483,6 +498,7 @@ import RegisterProjectLocations from './Variables/RegisterProjectLocations.vue'
 import InformationOnBioSample from './Variables/InformationOnBioSample/InformationOnBioSample.vue'
 import DataSourceSelection from './DataSources/DataSourceSelection.vue'
 import ShoppingList from './DataSources/ShoppingList.vue'
+import ConfiguredDataHolders from './Variables/ConfiguredDataHolders.vue'
 import TargetFormat from './DataUsage/TargetFormat.vue'
 import ProjectRecontact from './DataUsage/ProjectRecontact.vue'
 import SubmissionDialog from '@/components/SubmissionDialog.vue'
@@ -502,6 +518,7 @@ import GuidePage from '@/components/guide/GuidePage.vue'
 import FinalCheckPage from '@/components/guide/FinalCheckPage.vue'
 import { GuideService } from '@/services/guide/guide.service'
 import type {
+  IDataSourceGuideTexts,
   IFinalCheckHandIn,
   IFinalCheckMissingAnswer,
   IFinalCheckPart,
@@ -510,6 +527,8 @@ import type {
 } from '@/types/guide.types'
 import { useConfiguredFormCheck } from '@/composables/use-configured-form-check'
 import { canHandIn, getFinalCheckBlockers } from '@/utils/final-check.util'
+import { nextHandInVersionLabel } from '@/utils/hand-in-version.util'
+import { loadReleasedForm } from '@/components/configured-form/released-forms'
 import { localizedText } from '@/utils/localized-text.util'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { httpStatus } from '@/utils/data-source-key.util'
@@ -662,7 +681,7 @@ const { uploadsForType, handleUploadFile, handleRemoveFile, isAppendixLoading } 
   [DirectUpload.GeneralAppendix],
   showErrorMessage,
 )
-const rules = computed(() => ({
+const wizardRules = computed(() => ({
   projectAbbreviation: [
     // FDPG-7: never required for a configured data source; when typed in, it is checked as today.
     ...requiredIf(!isConfiguredApplication.value, 'string'),
@@ -781,6 +800,25 @@ const rules = computed(() => ({
   status: null,
 }))
 
+/** The wizard page a field belongs to, by its dotted path; undefined for a field no page lists. */
+const stepOfFieldPath = (path: string): number | undefined =>
+  Object.entries(stepFieldsMap)
+    .filter(([, paths]) => paths.some((field) => path.startsWith(field) || field.startsWith(path)))
+    .map(([step]) => Number(step))[0]
+
+/**
+ * S4 (TMF row Z-3): a configured application shows a page's red hints only after its first "Next Step"; until
+ * then typing and leaving a field check nothing. An application only to MII or DIfE keeps today's rules.
+ */
+const rules = computed(() =>
+  isConfiguredApplication.value
+    ? quietRules(
+        wizardRules.value,
+        (path) => !configuredCheck.wasChecked((stepOfFieldPath(path) ?? activeStep.value) as CreatPrposalSteps),
+      )
+    : wizardRules.value,
+)
+
 // Helper function to check if proposal is in editable status
 const isProposalEditable = () => {
   return ProposalPermissions.isProposalEditable(proposalForm.value, authStore.singleKnownRole)
@@ -875,8 +913,19 @@ const loadGuide = async () => {
   const unchangedIds = (currentGuide.value?.statements ?? [])
     .filter((statement) => shownBefore.has(statementFingerprint(statement)))
     .map((statement) => statement.statementId)
-  confirmedStatementIds.value = confirmedStatementIds.value.filter((id) => unchangedIds.includes(id))
-  layoutStore.setHasReleasedGuide(!!currentGuide.value?.blocks.length)
+  // A data source's statements come with the application's form version, which never changes (FDPG-6).
+  const dataSourceIds = dataSourceGuideTexts.value.flatMap((source) => source.statements.map((s) => s.statementId))
+  confirmedStatementIds.value = confirmedStatementIds.value.filter(
+    (id) => unchangedIds.includes(id) || dataSourceIds.includes(id),
+  )
+  updateHasGuidePage()
+}
+
+/** FDPG-6: page 2 shows while a shared guide is released or a chosen data source has notes. */
+function updateHasGuidePage() {
+  layoutStore.setHasReleasedGuide(
+    !!currentGuide.value?.blocks.length || dataSourceGuideForms.value.some((source) => source.notes.length > 0),
+  )
 }
 watch(
   isConfiguredApplication,
@@ -1109,6 +1158,65 @@ const dataSourceName = (key: string): string => {
   return localizedText(dataSource?.name, locale?.value ?? 'de') || dataSource?.shortName || key
 }
 
+/**
+ * FDPG-6: each chosen data source's notes (page 2) and statements (page 9), from the released form version the
+ * application holds. That version never changes, so they are read again only when the data source changes.
+ */
+const dataSourceGuideForms = ref<Omit<IDataSourceGuideTexts, 'label'>[]>([])
+const dataSourceGuideTexts = computed<IDataSourceGuideTexts[]>(() =>
+  dataSourceGuideForms.value.map((source) => ({ ...source, label: dataSourceName(source.key) })),
+)
+const loadDataSourceGuideTexts = async () => {
+  const parts = proposalForm.value?.configuredDataSources ?? []
+  try {
+    const forms = await Promise.all(parts.map((part) => loadReleasedForm(part.key, part.formVersion)))
+    dataSourceGuideForms.value = parts.map((part, index) => ({
+      key: part.key,
+      formVersion: part.formVersion,
+      notes: forms[index].notes ?? [],
+      statements: forms[index].statements ?? [],
+    }))
+  } catch (error) {
+    // Page 9 then shows no statement of the data source; the hand-in is refused (400) and the page can be reloaded.
+    console.warn(error)
+    dataSourceGuideForms.value = []
+  }
+  updateHasGuidePage()
+}
+watch(
+  () =>
+    (proposalForm.value?.configuredDataSources ?? [])
+      .filter((part) => part.formVersion)
+      .map((part) => `${part.key}@${part.formVersion}`)
+      .join(','),
+  loadDataSourceGuideTexts,
+  { immediate: true },
+)
+
+/** FDPG-6: the data sources whose notes tab the researcher has opened, stored with the application. */
+const openedNoteKeys = computed(() =>
+  (proposalForm.value?.configuredDataSources ?? []).filter((part) => part.notesOpened).map((part) => part.key),
+)
+const markNotesOpened = (key: string) => {
+  if (isReviewMode.value || !isProposalEditable()) {
+    return
+  }
+  const part = proposalForm.value?.configuredDataSources?.find((candidate) => candidate.key === key)
+  if (part && !part.notesOpened) {
+    // The autosave stores it with the application.
+    part.notesOpened = true
+  }
+}
+
+/** FDPG-6: the version the hand-in creates: 0.1 the first time for a configured application, else as today. */
+const nextVersionLabel = computed(() =>
+  nextHandInVersionLabel(
+    proposalForm.value?.version,
+    !!proposalForm.value?.submittedAt,
+    isConfiguredApplication.value,
+  ),
+)
+
 const refreshFinalCheck = async () => {
   if (!formRef.value) {
     return
@@ -1142,6 +1250,7 @@ const finalCheckBlockers = computed(() =>
     parts: finalCheckParts.value,
     guide: currentGuide.value,
     confirmedStatementIds: confirmedStatementIds.value,
+    dataSources: dataSourceGuideTexts.value,
     hasOpenTasks: hasOpenReworkTasks(),
     isSaved: !!proposalId.value,
   }),
@@ -1166,7 +1275,7 @@ const handInConfiguredApplication = async () => {
   try {
     await ElMessageBox.confirm(
       t('proposal.finalCheck_confirmHandIn', {
-        version: (proposalForm.value?.version?.mayor ?? 0) + 1,
+        version: nextVersionLabel.value,
         abbreviation: projectDisplayName(proposalForm.value),
       }),
       t('proposal.submitApplication'),
@@ -1957,6 +2066,11 @@ const getFormRuleArrayFromPath = (obj: Record<string, any>, path?: string) => {
 }
 
 const toggleShoppingList = () => {
+  // FDPG-27: a configured data source shows in "Your selection" on page 1 only, so its list icon goes there.
+  if (isConfiguredApplication.value) {
+    layoutStore.goToStep(CreatPrposalSteps.DataSources)
+    return
+  }
   layoutStore.toggleShoppingList()
 }
 

@@ -1,6 +1,8 @@
 import { ApiClient } from '@/httpClients/api/api.client'
 import type { ILocalizedText } from '@/types/data-source-config.types'
 import type { IBasicField, IFormDefinition, IFormDraftSave, IFormValidationResult } from '@/types/form-definition.types'
+import type { IFormGuideTextsSave } from '@/types/guide.types'
+import type { ITextImageUploaded } from '@/types/text-image.types'
 
 /** The application forms of configured data sources. */
 export class FormDefinitionService {
@@ -32,6 +34,40 @@ export class FormDefinitionService {
 
   async saveDraft(key: string, draft: IFormDraftSave): Promise<IFormDefinition> {
     const response = await this.apiClient.put(`${this.basePath}/${encodeURIComponent(key)}/draft`, draft)
+    return response.data
+  }
+
+  /** FDPG-6: replaces the draft's notes (page 2) and statements (page 9). New statements get their id. */
+  async saveGuideTexts(key: string, texts: IFormGuideTextsSave): Promise<IFormDefinition> {
+    const response = await this.apiClient.put(`${this.basePath}/${encodeURIComponent(key)}/draft/guide-texts`, texts)
+    return response.data
+  }
+
+  /** FDPG-6: "Add picture" in the notes. PNG or JPEG, at most 2 MB. */
+  async uploadNotesImage(key: string, file: File): Promise<ITextImageUploaded> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await this.apiClient.post(`${this.basePath}/${encodeURIComponent(key)}/notes-images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return response.data
+  }
+
+  /** FDPG-6: a picture uploaded for the notes, for the editor, the preview and Admin's release review. */
+  async getNotesImage(key: string, imageId: string): Promise<Blob> {
+    const response = await this.apiClient.get(
+      `${this.basePath}/${encodeURIComponent(key)}/notes-images/${encodeURIComponent(imageId)}`,
+      { responseType: 'blob' },
+    )
+    return response.data
+  }
+
+  /** FDPG-6: a picture of a released version's notes, as page 2 of an application shows it. */
+  async getReleasedNotesImage(key: string, version: number, imageId: string): Promise<Blob> {
+    const response = await this.apiClient.get(
+      `${this.basePath}/${encodeURIComponent(key)}/versions/${version}/notes-images/${encodeURIComponent(imageId)}`,
+      { responseType: 'blob' },
+    )
     return response.data
   }
 

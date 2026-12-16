@@ -1,22 +1,30 @@
-import type { IFinalCheckBlockers, IFinalCheckPart, IGuideVersion } from '@/types/guide.types'
+import type { IDataSourceGuideTexts, IFinalCheckBlockers, IFinalCheckPart, IGuideVersion } from '@/types/guide.types'
 
-/** The statements page 9 still waits for: every released statement must be ticked (FDPG-6). */
+/**
+ * The statements page 9 still waits for: every released shared statement and every statement of a chosen data
+ * source must be ticked (FDPG-6).
+ */
 export const countOpenStatements = (
   guide: IGuideVersion | undefined,
   confirmedStatementIds: readonly string[],
+  dataSources: readonly Pick<IDataSourceGuideTexts, 'statements'>[] = [],
 ): number =>
-  (guide?.statements ?? []).filter((statement) => !confirmedStatementIds.includes(statement.statementId)).length
+  [...(guide?.statements ?? []), ...dataSources.flatMap((source) => source.statements)].filter(
+    (statement) => !confirmedStatementIds.includes(statement.statementId),
+  ).length
 
 /** Why "Submit application" on page 9 is not possible yet. */
 export const getFinalCheckBlockers = (input: {
   parts: readonly IFinalCheckPart[]
   guide: IGuideVersion | undefined
   confirmedStatementIds: readonly string[]
+  /** The chosen data sources' statements (FDPG-6). */
+  dataSources?: readonly Pick<IDataSourceGuideTexts, 'statements'>[]
   hasOpenTasks: boolean
   isSaved: boolean
 }): IFinalCheckBlockers => ({
   missingAnswers: input.parts.reduce((sum, part) => sum + part.missing.length, 0),
-  openStatements: countOpenStatements(input.guide, input.confirmedStatementIds),
+  openStatements: countOpenStatements(input.guide, input.confirmedStatementIds, input.dataSources),
   openTasks: input.hasOpenTasks,
   notSaved: !input.isSaved,
 })

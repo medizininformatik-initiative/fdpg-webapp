@@ -19,6 +19,10 @@ describe('final-check.util (FDPG-6)', () => {
     expect(countOpenStatements(guide, ['b', 'unknown'])).toBe(1)
     expect(countOpenStatements(guide, ['a', 'b'])).toBe(0)
     expect(countOpenStatements(undefined, [])).toBe(0)
+    // FDPG-6: a chosen data source's statements count next to the shared ones, also without a shared guide.
+    const fromSource = [{ statements: [{ statementId: 'd', text: { en: 'Mine' } }] }]
+    expect(countOpenStatements(guide, ['a', 'b'], fromSource)).toBe(1)
+    expect(countOpenStatements(undefined, ['d'], fromSource)).toBe(0)
   })
 
   it('allows the hand-in only when nothing is missing', () => {

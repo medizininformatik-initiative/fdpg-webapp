@@ -43,6 +43,8 @@ vi.mock('@/services/form-definition/form-definition.service', () => ({
     requestRelease,
   })),
 }))
+// FDPG-6: the notes section shows the guide's blocks; the shared guide's service is never called from this page.
+vi.mock('@/services/guide/guide.service', () => ({ GuideService: vi.fn() }))
 vi.mock('@/services/config-release/config-release.service', () => ({
   ConfigReleaseService: vi.fn().mockImplementation(() => ({ getAll, getOne })),
 }))

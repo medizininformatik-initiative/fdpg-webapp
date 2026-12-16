@@ -15,7 +15,13 @@
       class="configured-form-preview__page"
       data-testid="configured-form-preview-page-2"
     >
-      <GuidePage v-if="guide?.blocks.length" :guide="guide" />
+      <!-- FDPG-6: the data source's own notes in its tab, next to the shared guide. -->
+      <GuidePage
+        v-if="guide?.blocks.length || previewSources[0]?.notes.length"
+        :guide="guide"
+        :data-sources="previewSources"
+        :notes-image-loader="loadNotesImage"
+      />
       <el-empty
         v-else-if="guideState === 'failed'"
         :description="t('general.errorFetchingData')"
@@ -52,7 +58,8 @@
         :guide="guide"
         :parts="finalCheckParts"
         :steps="PAGE_STEPS"
-        :next-version="1"
+        next-version="0.1"
+        :data-sources="previewSources"
         :disabled="readOnly"
         :can-download="false"
         :is-download-loading="false"
@@ -79,17 +86,27 @@
         </li>
       </ul>
 
-      <!-- Page 3's free-text field, which every form has; the wizard asks it before the own questions too. -->
-      <VariableFreeTextField
-        v-if="page === WizardPage.Variables"
-        class="configured-form-preview__free-text"
-        :method="variableMethod"
-        :settings="form.variables"
-        disabled
-        :id-suffix="FREE_TEXT_ID_SUFFIX"
-      />
+      <!--
+        The data source's own part in its tab, as the wizard shows it (PHASE1-RULES decision 9); the basic fields
+        stay above it. Page 3 starts with the free-text field, which every form has.
+      -->
+      <ConfiguredPartTabs
+        v-if="page === WizardPage.Variables || questionCount > 0"
+        :tabs="previewTabs"
+        id-prefix="configured-preview"
+        :label="t('proposal.configuredForm_tabs')"
+      >
+        <VariableFreeTextField
+          v-if="page === WizardPage.Variables"
+          class="configured-form-preview__free-text"
+          :method="variableMethod"
+          :settings="form.variables"
+          disabled
+          :id-suffix="FREE_TEXT_ID_SUFFIX"
+        />
 
-      <ConfiguredQuestionList v-model="answers" :elements="form.elements" :page="page" :read-only="readOnly" />
+        <ConfiguredQuestionList v-model="answers" :elements="form.elements" :page="page" :read-only="readOnly" />
+      </ConfiguredPartTabs>
 
       <!-- Page 3 always asks the free-text field, so it is never an empty page. -->
       <el-empty
@@ -108,6 +125,7 @@ import { normalizeBasicRows } from '@/utils/form-editor.util'
  * (FDPG-17, INTERFACES section 7): pages 2 to 9. `/ds/preview` and Admin's release review embed it. Answers
  * typed and statements ticked here are never saved.
  */
+import ConfiguredPartTabs from '@/components/configured-form/ConfiguredPartTabs.vue'
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
 import VariableFreeTextField from '@/components/configured-variables/VariableFreeTextField.vue'
 import FinalCheckPage from '@/components/guide/FinalCheckPage.vue'
@@ -115,8 +133,14 @@ import GuidePage from '@/components/guide/GuidePage.vue'
 import { GuideService } from '@/services/guide/guide.service'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import type { VariableMethod } from '@/types/data-source-config.types'
-import { type IBasicField, type IFormDraftSave, WizardPage } from '@/types/form-definition.types'
-import type { IFinalCheckMissingAnswer, IFinalCheckPart, IGuideVersion } from '@/types/guide.types'
+import { type IBasicField, type IFormDefinition, type IFormDraftSave, WizardPage } from '@/types/form-definition.types'
+import type {
+  IDataSourceGuideTexts,
+  IFinalCheckMissingAnswer,
+  IFinalCheckPart,
+  IGuideVersion,
+} from '@/types/guide.types'
+import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
 import {
   BASIC_FIELD_LABEL_KEYS,
   type ConfiguredAnswers,
@@ -132,7 +156,9 @@ import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
   defineProps<{
-    form: Pick<IFormDraftSave, 'basicFields' | 'elements' | 'variables'>
+    /** With the data source's notes and statements (FDPG-6) when the form carries them. */
+    form: Pick<IFormDraftSave, 'basicFields' | 'elements' | 'variables'> &
+      Partial<Pick<IFormDefinition, 'dataSourceKey' | 'version' | 'notes' | 'statements'>>
     /** The basic-field catalogue (`GET /form-definitions/basic-fields`), for each field's page and order. */
     catalogue: IBasicField[]
     /** The data source's variable method; it decides what page 3's free-text field asks for. */
@@ -179,7 +205,9 @@ const answers = ref<ConfiguredAnswers>({})
 
 const basicFieldsOfPage = computed(() => {
   // A version stored before a field joined the catalogue asks it and does not require it (FDPG-7), as researchers see.
-  const settings = new Map(normalizeBasicRows(props.catalogue, props.form.basicFields ?? []).map((row) => [row.key, row]))
+  const settings = new Map(
+    normalizeBasicRows(props.catalogue, props.form.basicFields ?? []).map((row) => [row.key, row]),
+  )
   // "Type of use" is asked as a question with the data source's own options, so it is not listed a second time.
   const asQuestions = new Set<string | undefined>(props.form.elements.map((element) => element.basicField))
   return props.catalogue
@@ -192,6 +220,30 @@ const basicFieldsOfPage = computed(() => {
 })
 
 const questionCount = computed(() => questionsOfPage(props.form.elements, page.value).length)
+
+/** One tab, named after the data source, as researchers see it in the wizard (decision 9). */
+const previewTabs = computed(() => [
+  { key: 'preview', name: props.dataSourceLabel || t('proposal.configuredForm_tabs') },
+])
+
+/** FDPG-6: this form's notes (page 2) and statements (page 9), shown as the wizard shows a chosen data source's. */
+const previewSources = computed<IDataSourceGuideTexts[]>(() =>
+  props.form.notes?.length || props.form.statements?.length
+    ? [
+        {
+          key: props.form.dataSourceKey ?? 'preview',
+          label: props.dataSourceLabel || props.form.dataSourceKey || '',
+          formVersion: props.form.version ?? 0,
+          notes: props.form.notes ?? [],
+          statements: props.form.statements ?? [],
+        },
+      ]
+    : [],
+)
+const formDefinitionService = new FormDefinitionService()
+/** The draft's and the waiting version's pictures too: the editor's route, which the preview's roles read. */
+const loadNotesImage = (source: IDataSourceGuideTexts, imageId: string) =>
+  formDefinitionService.getNotesImage(source.key, imageId)
 
 // Pages 2 and 9 show the released guide, which is the same for every data source. It is read the first time one
 // of them is opened; "Not found" means nothing is released yet.

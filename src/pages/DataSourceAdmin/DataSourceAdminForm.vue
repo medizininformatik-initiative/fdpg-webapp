@@ -162,8 +162,9 @@
 
         <div class="form-editor__grid" :class="{ 'is-read-only': editor.readOnly.value }">
           <nav class="form-editor__pages" :aria-label="t('admin.formEditor_pages')">
+            <!-- FDPG-6: page 2 holds the data source's notes, page 9 its statements; both have no questions. -->
             <button
-              v-for="pageNumber in EDITOR_PAGES"
+              v-for="pageNumber in EDITOR_PAGES_WITH_TEXTS"
               :key="pageNumber"
               type="button"
               class="form-editor__page"
@@ -175,6 +176,7 @@
               <span class="form-editor__page-n">{{ pageNumber }}</span>
               <span class="form-editor__page-l">{{ t(EDITOR_PAGE_TITLE_KEYS[pageNumber]) }}</span>
               <span
+                v-if="!GUIDE_TEXT_PAGES.includes(pageNumber)"
                 class="form-editor__page-c"
                 :class="{ 'is-warn': (counts.get(pageNumber) ?? 0) > FIELDS_PER_PAGE_WARNING }"
                 :title="t('admin.formEditor_fieldsOnPage')"
@@ -184,7 +186,28 @@
             </button>
           </nav>
 
-          <section class="form-editor__canvas" :aria-label="pageTitle" data-testid="form-editor-canvas">
+          <section
+            v-if="editor.key.value"
+            v-show="isGuideTextPage"
+            class="form-editor__canvas"
+            :aria-label="pageTitle"
+            data-testid="form-editor-guide-texts"
+          >
+            <h3 class="form-editor__canvas-title">{{ pageTitle }}</h3>
+            <FormEditorGuideTexts
+              ref="guideTexts"
+              :data-source-key="editor.key.value"
+              :form="editor.draft.value ?? editor.pending.value ?? editor.live.value"
+              :read-only="editor.readOnly.value"
+              :section="page === 9 ? 'statements' : 'notes'"
+            />
+          </section>
+          <section
+            v-show="!isGuideTextPage"
+            class="form-editor__canvas"
+            :aria-label="pageTitle"
+            data-testid="form-editor-canvas"
+          >
             <h3 class="form-editor__canvas-title">{{ pageTitle }}</h3>
             <el-alert
               v-if="(counts.get(page) ?? 0) > FIELDS_PER_PAGE_WARNING"
@@ -219,6 +242,8 @@
               :class="{
                 'is-selected': element === selected,
                 'is-follow-up': !!element.condition,
+                'is-in-group': !!element.groupId && !element.condition,
+                'is-group': element.type === FormElementType.Group,
               }"
               :data-testid="`form-editor-element-${pageElements.indexOf(element)}`"
               @click="!editor.readOnly.value && (selected = element)"
@@ -247,6 +272,10 @@
               </span>
               <span v-if="element.type === FormElementType.Info" class="form-editor__element-text">
                 {{ localizedText(element.text, locale) }}
+              </span>
+              <!-- FDPG-10: the words of a formatted text, without its formatting; interpolated, never v-html. -->
+              <span v-else-if="element.type === FormElementType.FormattedText" class="form-editor__element-text">
+                {{ visibleText(localizedText(element.text, locale)) }}
               </span>
               <span v-if="element.options?.length" class="form-editor__element-options">
                 <span v-for="(option, index) in element.options" :key="index">
@@ -284,7 +313,7 @@
             </p>
           </section>
 
-          <aside v-if="!editor.readOnly.value" class="form-editor__side">
+          <aside v-if="!editor.readOnly.value && !isGuideTextPage" class="form-editor__side">
             <h3 class="form-editor__section">{{ t('admin.formEditor_add') }}</h3>
             <div class="form-editor__palette">
               <el-button
@@ -337,6 +366,7 @@
  */
 import FormEditorBasicFields from '@/components/form-editor/FormEditorBasicFields.vue'
 import FormEditorElementSettings from '@/components/form-editor/FormEditorElementSettings.vue'
+import FormEditorGuideTexts from '@/components/form-editor/FormEditorGuideTexts.vue'
 import FormEditorReleaseDialog from '@/components/form-editor/FormEditorReleaseDialog.vue'
 import useNotifications from '@/composables/use-notifications'
 import { FormEditorSaveError, useFormEditor } from '@/composables/use-form-editor'
@@ -357,6 +387,7 @@ import {
   moveToPage,
   moveWithinPage,
   newElement,
+  releaseMembers,
 } from '@/utils/form-editor.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { ElMessageBox } from 'element-plus'
@@ -378,6 +409,11 @@ const requestOpen = ref(false)
 
 const hasRecord = computed(() => !!editor.dataSource.value?.shortName)
 const dataSourceName = computed(() => editor.dataSource.value?.shortName)
+/** FDPG-6: the pages of the data source's notes (2) and statements (9), around the pages of its questions. */
+const GUIDE_TEXT_PAGES: readonly number[] = [2, 9]
+const EDITOR_PAGES_WITH_TEXTS: readonly number[] = [2, ...EDITOR_PAGES, 9]
+const isGuideTextPage = computed(() => GUIDE_TEXT_PAGES.includes(page.value))
+const guideTexts = ref<InstanceType<typeof FormEditorGuideTexts>>()
 const pageTitle = computed(() => `${page.value}. ${t(EDITOR_PAGE_TITLE_KEYS[page.value])}`)
 const counts = computed(() =>
   fieldsPerPage(editor.catalogue.value, editor.shownBasicRows.value, editor.shownElements.value),
@@ -525,8 +561,16 @@ const removeSelected = () => {
   } else {
     editor.elements.value.splice(editor.elements.value.indexOf(element), 1)
   }
+  // FDPG-10: the questions of a group that goes stay on the page, outside any group.
+  if (element.type === FormElementType.Group) {
+    releaseMembers(editor.elements.value, element)
+  }
   selected.value = undefined
 }
+
+/** The words of a formatted text for the canvas (FDPG-10): tags dropped, spaces collapsed. */
+const visibleText = (html: string): string =>
+  new DOMParser().parseFromString(html, 'text/html').body.textContent?.replace(/\s+/g, ' ').trim() ?? ''
 
 const askAgain = (element: IFormElement) => {
   element.retired = false
@@ -550,6 +594,7 @@ const start = async () => {
 const check = async () => {
   isChecking.value = true
   try {
+    await guideTexts.value?.flush()
     await editor.check()
   } catch (error) {
     console.warn(error)
@@ -564,6 +609,7 @@ const check = async () => {
 const openRequest = async () => {
   isChecking.value = true
   try {
+    await guideTexts.value?.flush()
     await editor.check()
     requestOpen.value = true
   } catch (error) {
@@ -802,6 +848,16 @@ onBeforeUnmount(() => {
 
     &.is-follow-up {
       padding-left: 32px;
+    }
+
+    /* FDPG-10: a question in a group sits indented under it, as in the prototype. */
+    &.is-in-group {
+      margin-left: 24px;
+      width: calc(100% - 24px);
+    }
+
+    &.is-group {
+      border-left: 3px solid var(--el-border-color-darker);
     }
   }
 

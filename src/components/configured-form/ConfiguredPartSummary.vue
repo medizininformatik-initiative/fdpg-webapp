@@ -4,9 +4,10 @@
     :key="part.key"
     role="region"
     class="configured-part-summary print-region"
+    :class="{ 'is-in-tab': hideTitle }"
     :data-testid="`configured-part-summary-${part.key}`"
   >
-    <component :is="headline" class="configured-part-summary__title">
+    <component :is="headline" v-if="!hideTitle" class="configured-part-summary__title">
       {{ numberOf(partIndex) }}{{ t('proposal.configuredSummary_title', { name: nameOf(part) }) }}
     </component>
 
@@ -40,10 +41,17 @@
                 {{ part.variableText || EMPTY }}
               </dd>
             </div>
+            <!-- FDPG-26: the data holders asked, for a data source with more than one. -->
+            <div v-if="part.dataHolderChoice" class="configured-part-summary__row">
+              <dt>{{ t('proposal.configuredSummary_dataHolders') }}</dt>
+              <dd :data-testid="`configured-part-summary-data-holders-${part.key}`">
+                {{ dataHolderChoiceText(part.dataHolderChoice, locale, t) }}
+              </dd>
+            </div>
           </template>
           <template v-for="element in page.elements" :key="element.fieldId">
             <div
-              v-if="element.type === FormElementType.Heading"
+              v-if="element.type === FormElementType.Heading || element.type === FormElementType.Group"
               class="configured-part-summary__heading"
               role="heading"
               :aria-level="headingLevel"
@@ -80,6 +88,7 @@ import { VariableMethod } from '@/types/data-source-config.types'
 import { FormElementType, type IFormElement, WizardPage } from '@/types/form-definition.types'
 import { isAnswerable, visibleQuestionsOfPage } from '@/utils/configured-form'
 import { answerText } from '@/utils/configured-summary.util'
+import { dataHolderChoiceText } from '@/utils/data-holder-choice.util'
 import { EDITOR_PAGE_TITLE_KEYS, EDITOR_PAGES } from '@/utils/form-editor.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { freeTextLabel } from '@/utils/variable-free-text'
@@ -93,8 +102,10 @@ const props = withDefaults(
     headline?: 'h2' | 'h3'
     /** When given, the parts are numbered from it, as the PDF numbers its sections. */
     numberFrom?: number
+    /** Inside a data source's tab, which already names it (decision 9): no heading of its own. */
+    hideTitle?: boolean
   }>(),
-  { headline: 'h2', numberFrom: undefined },
+  { headline: 'h2', numberFrom: undefined, hideTitle: false },
 )
 
 const { t, locale } = useI18n()
@@ -121,7 +132,8 @@ const pagesOf = (part: ConfiguredSummaryPart): { page: number; elements: IFormEl
   EDITOR_PAGES.map((page) => ({
     page,
     elements: visibleQuestionsOfPage(part.form?.elements, page, part.answers ?? {}).filter(
-      (element) => element.type !== FormElementType.Info,
+      // Information and formatted texts ask nothing (FDPG-10, FDPG-12). A group shows as a heading over its questions.
+      (element) => element.type !== FormElementType.Info && element.type !== FormElementType.FormattedText,
     ),
   })).filter(({ page, elements }) => page === WizardPage.Variables || elements.some(isAnswerable))
 </script>
@@ -129,6 +141,10 @@ const pagesOf = (part: ConfiguredSummaryPart): { page: number; elements: IFormEl
 <style lang="scss" scoped>
 .configured-part-summary {
   margin-top: 24px;
+
+  &.is-in-tab {
+    margin-top: 0;
+  }
 
   &__error {
     font-style: italic;

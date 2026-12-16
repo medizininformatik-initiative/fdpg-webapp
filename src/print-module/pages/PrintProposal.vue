@@ -77,7 +77,7 @@
       <p>
         {{
           t('proposal.finalCheck_confirmedAt', {
-            version: lastConfirmation.proposalVersion.mayor,
+            version: handedInVersionLabel(lastConfirmation.proposalVersion),
             date: getLocaleDateString(lastConfirmation.confirmedAt),
           })
         }}
@@ -87,6 +87,17 @@
           <div class="fdpg-formatted-text" v-html="localizedText(statement.text, locale)" />
         </li>
       </ul>
+      <!-- FDPG-6: the statements of each chosen data source, as its form version worded them. -->
+      <template v-for="source in lastConfirmation.dataSources ?? []" :key="source.key">
+        <h3 :data-testid="`print-final-check-${source.key}`">
+          {{ t('proposal.finalCheck_statementsOnlyFor', { name: printPartName(source.key) }) }}
+        </h3>
+        <ul>
+          <li v-for="statement in source.statements" :key="statement.statementId">
+            <div class="fdpg-formatted-text" v-html="localizedText(statement.text, locale)" />
+          </li>
+        </ul>
+      </template>
     </section>
   </template>
 
@@ -136,6 +147,7 @@ import type { IWaveSelection } from '@/types/data-dictionary.types'
 import { transformForm } from '@/utils/form-transform'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
+import { handedInVersionLabel } from '@/utils/hand-in-version.util'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -192,6 +204,11 @@ const { t, locale } = useI18n()
 
 /** FDPG-6: what the researcher confirmed at the latest hand-in of a configured application. */
 const lastConfirmation = computed(() => proposalData.value?.finalCheckConfirmations?.at(-1))
+/** FDPG-6: a configured data source's name, as its part above shows it; its key when the part is not there. */
+const printPartName = (key: string) => {
+  const part = configuredParts.value.find((candidate) => candidate.key === key)
+  return localizedText(part?.name, locale.value) || part?.shortName || key
+}
 /** FDPG-32: every wave selection of the application's configured data source. */
 const waveSelections = computed(() =>
   (proposalData.value?.configuredDataSources ?? []).flatMap((part) => part.waveSelections ?? []),

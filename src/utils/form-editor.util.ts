@@ -9,7 +9,7 @@ import {
   type IFormElement,
   type IFormElementOption,
 } from '@/types/form-definition.types'
-import { CHOICE_TYPES, isAnswerable } from '@/utils/configured-form'
+import { CHOICE_TYPES, isAnswerable, OPTION_TYPES } from '@/utils/configured-form'
 import { cloneDeep } from 'lodash-es'
 
 /**
@@ -22,12 +22,15 @@ export const EDITOR_PAGES = [3, 4, 5, 6, 7, 8] as const
 
 /** The wizard's own step titles for pages 3 to 8, as the preview (FDPG-17) uses them. */
 export const EDITOR_PAGE_TITLE_KEYS: Readonly<Record<number, string>> = {
+  // FDPG-6: the data source's notes (page 2) and statements (page 9); no questions go there.
+  2: 'sidebar.Guide',
   3: 'sidebar.Variables',
   4: 'sidebar.Casesohort',
   5: 'sidebar.DataUsage',
   6: 'sidebar.ProjectDetails',
   7: 'sidebar.ProjectParticipants',
   8: 'sidebar.ResearchProject',
+  9: 'sidebar.FinalCheck',
 }
 
 /**
@@ -48,17 +51,24 @@ export const basicFieldsAsQuestions = (elements: IFormElement[]): Set<string> =>
 /** Above this many fields to fill in, a page gets a warning, never a limit (FDPG-9, `FIELDS_PER_PAGE_WARNING`). */
 export const FIELDS_PER_PAGE_WARNING = 15
 
-/** What "Add to this page" offers, in the prototype's order: the core types of delivery A (FDPG-10, FDPG-12). */
+/** What "Add to this page" offers, in the prototype's order (FDPG-10, FDPG-12). */
 export const EDITOR_ELEMENT_TYPES: readonly FormElementType[] = [
   FormElementType.ShortText,
   FormElementType.LongText,
   FormElementType.SingleChoice,
   FormElementType.MultipleChoice,
   FormElementType.Dropdown,
-  FormElementType.Date,
+  FormElementType.SuggestList,
+  FormElementType.Group,
   FormElementType.Heading,
   FormElementType.Info,
+  FormElementType.FormattedText,
+  FormElementType.Date,
+  FormElementType.DateRange,
 ]
+
+/** The longest formatted text per language (FDPG-10), the guide's limit; the API's text limit is the same. */
+export const FORMATTED_TEXT_MAX_LENGTH = 10000
 
 export const TEXT_TYPES: readonly FormElementType[] = [FormElementType.ShortText, FormElementType.LongText]
 
@@ -73,8 +83,8 @@ export const newElement = (type: FormElementType, page: number): IFormElement =>
   label: {},
   required: false,
   retired: false,
-  ...(CHOICE_TYPES.includes(type) ? { options: [{ label: {} }, { label: {} }] } : {}),
-  ...(type === FormElementType.Info ? { text: {} } : {}),
+  ...(OPTION_TYPES.includes(type) ? { options: [{ label: {} }, { label: {} }] } : {}),
+  ...(type === FormElementType.Info || type === FormElementType.FormattedText ? { text: {} } : {}),
 })
 
 const fixedRequired = (field: IBasicField): boolean | undefined => {
@@ -159,6 +169,10 @@ export const draftBody = (
         ...(element.condition
           ? { condition: { fieldId: element.condition.fieldId, optionIds: [...element.condition.optionIds] } }
           : {}),
+        ...(element.groupId ? { groupId: element.groupId } : {}),
+        ...(element.format ? { format: element.format } : {}),
+        ...(element.width ? { width: element.width } : {}),
+        ...(element.emphasis ? { emphasis: element.emphasis } : {}),
         retired: !!element.retired,
       }
     }),
@@ -247,11 +261,60 @@ export const fieldsPerPage = (
 }
 
 /**
- * Whether a follow-up rule can be set on this element (FDPG-11): questions and information texts. "Type of use" is
- * always asked, so it is never a follow-up; it can open follow-ups like any choice question.
+ * Whether a follow-up rule can be set on this element (FDPG-11): questions, information texts and formatted texts.
+ * "Type of use" is always asked, so it is never a follow-up; it can open follow-ups like any choice question. A group
+ * is never a follow-up (FDPG-10): its questions may be, one by one.
  */
 export const canBeFollowUp = (element: IFormElement): boolean =>
-  element.type !== FormElementType.Heading && !isTypeOfUse(element)
+  element.type !== FormElementType.Heading && element.type !== FormElementType.Group && !isTypeOfUse(element)
+
+/**
+ * The groups (FDPG-10) an element may join: saved groups on its page that are still asked. A group joins no group,
+ * and "Type of use" stays where the API keeps it.
+ */
+export const groupCandidates = (elements: IFormElement[], element: IFormElement): IFormElement[] =>
+  element.type === FormElementType.Group || isTypeOfUse(element)
+    ? []
+    : elements.filter(
+        (candidate) =>
+          candidate.type === FormElementType.Group &&
+          !!candidate.fieldId &&
+          !candidate.retired &&
+          candidate.page === element.page,
+      )
+
+/** The elements of the draft that sit in this group (FDPG-10). */
+export const membersOf = (elements: IFormElement[], group: IFormElement): IFormElement[] =>
+  group.fieldId ? elements.filter((candidate) => candidate.groupId === group.fieldId) : []
+
+/**
+ * Puts the element into a group (FDPG-10), or takes it out with `undefined`. A joining element moves right after the
+ * group's last question, so the editor's order is the order researchers see in the box.
+ */
+export const joinGroup = (elements: IFormElement[], element: IFormElement, groupId: string | undefined): void => {
+  if (!groupId) {
+    delete element.groupId
+    return
+  }
+  const group = elements.find((candidate) => candidate.fieldId === groupId)
+  if (!group) {
+    return
+  }
+  element.groupId = groupId
+  const index = elements.indexOf(element)
+  if (index < 0) {
+    return
+  }
+  elements.splice(index, 1)
+  const others = membersOf(elements, group).filter((member) => member.page === group.page)
+  const after = others.length ? elements.indexOf(others[others.length - 1]) : elements.indexOf(group)
+  elements.splice(after + 1, 0, element)
+}
+
+/** Takes every question out of a group that leaves the draft or is retired (FDPG-10), so none points at it. */
+export const releaseMembers = (elements: IFormElement[], group: IFormElement): void => {
+  membersOf(elements, group).forEach((member) => delete member.groupId)
+}
 
 /**
  * The questions that may open `element` as a follow-up (FDPG-11): saved choice questions with options, not retired,
@@ -305,15 +368,27 @@ export const moveWithinPage = (elements: IFormElement[], element: IFormElement, 
   elements[target] = element
 }
 
-/** Moves the element to the end of another page. "Type of use" keeps its page. */
+/**
+ * Moves the element to the end of another page. "Type of use" keeps its page. A question leaves its group, which stays
+ * on its page; a group takes its questions along, in their order (FDPG-10).
+ */
 export const moveToPage = (elements: IFormElement[], element: IFormElement, page: number): void => {
   const index = elements.indexOf(element)
   if (index < 0 || element.page === page || isTypeOfUse(element)) {
     return
   }
-  elements.splice(index, 1)
-  element.page = page
-  elements.push(element)
+  const moving =
+    element.type === FormElementType.Group
+      ? [element, ...membersOf(elements, element).filter((member) => member.page === element.page)]
+      : [element]
+  moving.forEach((item) => {
+    elements.splice(elements.indexOf(item), 1)
+    item.page = page
+    elements.push(item)
+  })
+  if (element.type !== FormElementType.Group) {
+    delete element.groupId
+  }
 }
 
 /** What "Request release" lists: the draft against the live version, or against an empty form (FDPG-13). */

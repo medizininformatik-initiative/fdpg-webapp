@@ -52,38 +52,56 @@
           <p class="final-check__hint" data-testid="final-check-confirmed">
             {{
               t('proposal.finalCheck_confirmedAt', {
-                version: confirmation.proposalVersion.mayor,
+                version: handedInVersionLabel(confirmation.proposalVersion),
                 date: getLocaleDateString(confirmation.confirmedAt),
               })
             }}
           </p>
-          <div v-for="statement in confirmation.statements" :key="statement.statementId" class="final-check__statement">
-            <el-icon class="final-check__confirmed-icon" :aria-label="t('proposal.finalCheck_confirmed')">
-              <CircleCheckFilled />
-            </el-icon>
-            <div class="final-check__statement-text is-read-only fdpg-formatted-text" v-html="text(statement.text)" />
+          <!-- FDPG-6: the shared statements, then each data source's, as they were worded at the hand-in. -->
+          <div
+            v-for="group in confirmedGroups"
+            :key="group.key"
+            class="final-check__group"
+            :data-testid="`final-check-confirmed-${group.key}`"
+          >
+            <h4 v-if="confirmedGroups.length > 1" class="final-check__group-title">{{ group.title }}</h4>
+            <div v-for="statement in group.statements" :key="statement.statementId" class="final-check__statement">
+              <el-icon class="final-check__confirmed-icon" :aria-label="t('proposal.finalCheck_confirmed')">
+                <CircleCheckFilled />
+              </el-icon>
+              <div class="final-check__statement-text is-read-only fdpg-formatted-text" v-html="text(statement.text)" />
+            </div>
           </div>
         </template>
-        <template v-else-if="guide?.statements.length">
+        <template v-else-if="statementGroups.length">
           <p class="final-check__hint">{{ t('proposal.finalCheck_statementsHint') }}</p>
+          <!-- FDPG-6: the statements for all applications, then those of each chosen data source. -->
           <div
-            v-for="statement in guide.statements"
-            :key="statement.statementId"
-            class="final-check__statement"
-            :data-testid="`final-check-statement-${statement.statementId}`"
+            v-for="group in statementGroups"
+            :key="group.key"
+            class="final-check__group"
+            :data-testid="`final-check-statements-${group.key}`"
           >
-            <el-checkbox
-              :model-value="confirmedStatementIds.includes(statement.statementId)"
-              :disabled="disabled"
-              :aria-label="plainTextOf(text(statement.text))"
-              @change="(checked) => toggle(statement.statementId, !!checked)"
-            />
-            <!-- A click on the text ticks the box too, but a link in it only opens the link. -->
+            <h4 v-if="statementGroups.length > 1" class="final-check__group-title">{{ group.title }}</h4>
             <div
-              class="final-check__statement-text fdpg-formatted-text"
-              @click="onStatementTextClick($event, statement.statementId)"
-              v-html="text(statement.text)"
-            />
+              v-for="statement in group.statements"
+              :key="statement.statementId"
+              class="final-check__statement"
+              :data-testid="`final-check-statement-${statement.statementId}`"
+            >
+              <el-checkbox
+                :model-value="confirmedStatementIds.includes(statement.statementId)"
+                :disabled="disabled"
+                :aria-label="plainTextOf(text(statement.text))"
+                @change="(checked) => toggle(statement.statementId, !!checked)"
+              />
+              <!-- A click on the text ticks the box too, but a link in it only opens the link. -->
+              <div
+                class="final-check__statement-text fdpg-formatted-text"
+                @click="onStatementTextClick($event, statement.statementId)"
+                v-html="text(statement.text)"
+              />
+            </div>
           </div>
         </template>
         <p v-else class="final-check__hint" data-testid="final-check-no-statements">
@@ -117,8 +135,15 @@
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import type { ILocalizedText } from '@/types/data-source-config.types'
 import type { IFinalCheckConfirmation } from '@/types/proposal.types'
-import type { IFinalCheckMissingAnswer, IFinalCheckPart, IGuideVersion } from '@/types/guide.types'
+import type {
+  IDataSourceGuideTexts,
+  IFinalCheckMissingAnswer,
+  IFinalCheckPart,
+  IGuideVersion,
+} from '@/types/guide.types'
 import { plainTextOf } from '@/utils/final-check.util'
+import { handedInVersionLabel } from '@/utils/hand-in-version.util'
+import { computed } from 'vue'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
@@ -130,7 +155,10 @@ const props = defineProps<{
   parts: IFinalCheckPart[]
   /** The wizard's steps in page order, to number the pages as the sidebar does. */
   steps: CreatPrposalSteps[]
-  nextVersion: number
+  /** The version the hand-in creates, as shown: "0.1" for the first hand-in of a configured application (FDPG-6). */
+  nextVersion: number | string
+  /** The chosen data sources with the statements of the form version the application holds (FDPG-6). */
+  dataSources?: IDataSourceGuideTexts[]
   /** Read-only, for example a handed-in application. */
   disabled?: boolean
   /** The latest hand-in's confirmation, shown instead of the boxes while read-only. */
@@ -149,6 +177,38 @@ const { t, locale } = useI18n()
 const text = (value: ILocalizedText | undefined) => localizedText(value, locale.value)
 
 const pageNumberOf = (step: number) => props.steps.indexOf(step) + 1
+
+interface IStatementGroup {
+  key: string
+  title: string
+  statements: { statementId: string; text: ILocalizedText }[]
+}
+
+/** The statements to tick: those for all applications, then each chosen data source's own (FDPG-6). */
+const statementGroups = computed<IStatementGroup[]>(() =>
+  [
+    { key: 'shared', title: t('proposal.finalCheck_statementsAll'), statements: props.guide?.statements ?? [] },
+    ...(props.dataSources ?? []).map((source) => ({
+      key: source.key,
+      title: t('proposal.finalCheck_statementsOnlyFor', { name: source.label }),
+      statements: source.statements,
+    })),
+  ].filter((group) => group.statements.length > 0),
+)
+
+/** What the researcher confirmed at the latest hand-in, in the same groups. */
+const confirmedGroups = computed<IStatementGroup[]>(() =>
+  [
+    { key: 'shared', title: t('proposal.finalCheck_statementsAll'), statements: props.confirmation?.statements ?? [] },
+    ...(props.confirmation?.dataSources ?? []).map((source) => ({
+      key: source.key,
+      title: t('proposal.finalCheck_statementsOnlyFor', {
+        name: props.dataSources?.find((known) => known.key === source.key)?.label ?? source.key,
+      }),
+      statements: source.statements,
+    })),
+  ].filter((group) => group.statements.length > 0),
+)
 
 /** The page title the sidebar shows (`ProposalSidebar.vue`). */
 const stepTitleKey = (step: number) => `sidebar.${CreatPrposalSteps[step]}`
@@ -238,6 +298,10 @@ const onStatementTextClick = (event: MouseEvent, statementId: string) => {
 
   &__hint {
     margin: 0 0 8px;
+  }
+
+  &__group-title {
+    margin: 12px 0 4px;
   }
 
   &__statement {

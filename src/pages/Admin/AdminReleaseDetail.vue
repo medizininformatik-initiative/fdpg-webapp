@@ -1,7 +1,8 @@
 <template>
   <!--
-    Minimal release: Admin reviews one request and releases it or sends it back with a reason.
-    The "Changes" tab (delivery B) and the schema download (FDPG-22) are not here.
+    Minimal release: Admin reviews one request and releases it or sends it back with a reason. A form version
+    shows its changes against the last released version, the field list and the preview (FDPG-17). The schema
+    download (FDPG-22) is not here.
   -->
   <div v-loading="isLoading" class="admin-release-detail" data-testid="admin-release-detail">
     <el-breadcrumb separator="/" class="crumbs">
@@ -83,6 +84,57 @@
       <!-- Form version: the field list, and the pages as researchers will see them (FDPG-17). -->
       <template v-if="request.kind === ConfigReleaseKind.FormVersion">
         <el-tabs v-if="request.formVersion" v-model="formTab" class="block">
+          <el-tab-pane name="changes" :label="changesTabLabel" data-testid="release-changes">
+            <p v-if="baseState === 'first'" class="muted" data-testid="release-changes-first">
+              {{ t('admin.releases_changesFirst') }}
+            </p>
+            <p v-else-if="baseState === 'failed'" class="muted" data-testid="release-changes-error">
+              {{ t('general.errorFetchingData') }}
+            </p>
+            <el-skeleton v-else-if="baseState !== 'loaded'" :rows="3" animated />
+            <template v-else>
+              <p class="muted small">
+                {{ t('admin.releases_changesLead', { version: targetVersionText, base: baseVersion }) }}
+              </p>
+              <table class="plain" data-testid="release-changes-table">
+                <thead>
+                  <tr>
+                    <th class="col-change">{{ t('admin.releases_changesColChange') }}</th>
+                    <th>{{ t('admin.releases_changesColItem') }}</th>
+                    <th class="col-page">{{ t('admin.releases_page') }}</th>
+                    <th>{{ t('admin.releases_changesColDetails') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(change, index) in changes"
+                    :key="index"
+                    :data-change="change.type"
+                    :data-kind="change.item.kind"
+                    :data-page="change.page"
+                  >
+                    <td>
+                      <el-tag size="small" :type="CHANGE_TAG_TYPES[change.type]" disable-transitions>
+                        {{ t(`admin.releases_changesType_${change.type}`) }}
+                      </el-tag>
+                    </td>
+                    <td>{{ changeItemText(change) }}</td>
+                    <td>{{ change.page }}. {{ t(PAGE_TITLE_KEYS[change.page]) }}</td>
+                    <td>
+                      <span v-for="(detail, detailIndex) in change.details" :key="detailIndex" class="block-line">
+                        {{ t(`admin.releases_changes_${detail.key}`, detail.params ?? {}) }}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr v-if="!changes.length">
+                    <td colspan="4" class="muted" data-testid="release-changes-none">
+                      {{ t('admin.releases_changesNone', { base: baseVersion }) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </el-tab-pane>
           <el-tab-pane name="fields" :label="t('admin.releases_fieldList')" data-testid="release-field-list">
             <p class="muted small">{{ t('admin.releases_fieldListLead', { version: targetVersionText }) }}</p>
             <table class="plain">
@@ -107,7 +159,7 @@
                       :class="{ 'not-asked': !field.enabled }"
                       :data-basic="field.key"
                     >
-                      D2 {{ field.d2 }} {{ t(basicFieldNameKey(field.key)) }}
+                      D2 {{ field.d2 }} {{ t(basicFieldLabelKey(field.key)) }}
                       <template v-if="field.enabled && !field.required">
                         ({{ t('admin.releases_optional') }})
                       </template>
@@ -118,9 +170,22 @@
                   </td>
                   <td>
                     <span v-if="!page.own.length" class="muted">-</span>
-                    <span v-for="element in page.own" :key="element.fieldId" class="block-line">
-                      {{ localizedText(element.label, locale) }}
-                      <template v-if="!element.required">({{ t('admin.releases_optional') }})</template>
+                    <!--
+                      FDPG-10: questions say whether they are optional; headings, information texts, groups and formatted
+                      texts say what they are, as they ask nothing. A question in a group sits indented under it.
+                    -->
+                    <span
+                      v-for="element in page.own"
+                      :key="element.fieldId"
+                      class="block-line"
+                      :class="{ 'in-group': !!groupOf(element, page.own) }"
+                      :data-field="element.fieldId"
+                    >
+                      {{ localizedText(element.label, locale) || t(`admin.formEditor_type_${element.type}`) }}
+                      <template v-if="!isAnswerable(element)"
+                        >({{ t(`admin.formEditor_type_${element.type}`) }})</template
+                      >
+                      <template v-else-if="!element.required">({{ t('admin.releases_optional') }})</template>
                     </span>
                   </td>
                 </tr>
@@ -154,6 +219,10 @@
             <dd data-testid="release-free-text-required">
               {{ freeText.required ? t('admin.releases_freeTextRequired') : t('admin.releases_freeTextOptional') }}
             </dd>
+            <template v-if="freeText.info">
+              <dt>{{ t('admin.releases_freeTextInfo') }}</dt>
+              <dd data-testid="release-free-text-info">{{ freeText.info }}</dd>
+            </template>
             <template v-if="freeText.description">
               <dt>{{ t('admin.releases_freeTextDescription') }}</dt>
               <dd data-testid="release-free-text-description">{{ freeText.description }}</dd>
@@ -163,11 +232,7 @@
       </template>
 
       <!-- Wave file: the check report. -->
-      <section
-        v-else-if="request.kind === ConfigReleaseKind.WaveFile"
-        class="block"
-        data-testid="release-wave-file"
-      >
+      <section v-else-if="request.kind === ConfigReleaseKind.WaveFile" class="block" data-testid="release-wave-file">
         <h3 class="block__title">{{ t('admin.releases_waveFile') }}</h3>
         <template v-if="request.waveFile">
           <dl class="facts">
@@ -230,9 +295,7 @@
             </dd>
             <dt>{{ t('admin.releases_templateFormat') }}</dt>
             <dd data-testid="release-template-format">
-              {{
-                request.template.fdpgFormat ? t('admin.releases_fdpgFormat') : t('admin.releases_ownLayout')
-              }}
+              {{ request.template.fdpgFormat ? t('admin.releases_fdpgFormat') : t('admin.releases_ownLayout') }}
             </dd>
             <dt>{{ t('admin.releases_templateColumns') }}</dt>
             <dd class="mono" data-testid="release-template-columns">
@@ -297,7 +360,9 @@
 </template>
 
 <script setup lang="ts">
-import { basicFieldNameKey } from '@/utils/configured-form'
+import { basicFieldNameKey, groupOf, isAnswerable, questionsOfPage } from '@/utils/configured-form'
+import { BASIC_FIELD_LABEL_KEYS } from '@/utils/configured-form'
+import { compareFormVersions, type FormChangeType, type IFormChange, plainExcerpt } from '@/utils/form-version-changes'
 import { normalizeBasicRows } from '@/utils/form-editor.util'
 import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPreview.vue'
 import useNotifications from '@/composables/use-notifications'
@@ -308,7 +373,7 @@ import { FormDefinitionService } from '@/services/form-definition/form-definitio
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigReleaseDetail } from '@/types/config-release.types'
 import { ProblemLevel, type IWaveFileProblem } from '@/types/data-dictionary.types'
 import { VariableMethod } from '@/types/data-source-config.types'
-import { type IBasicField, type IFormElement } from '@/types/form-definition.types'
+import { type IBasicField, type IFormDefinition, type IFormElement } from '@/types/form-definition.types'
 import { RouteName } from '@/types/route-name.enum'
 import { deciderOf, requesterOf } from '@/utils/config-release.util'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
@@ -323,12 +388,19 @@ import { useRouter } from 'vue-router'
 /** The wizard pages a data source's own questions and basic fields can sit on. */
 const FORM_PAGES = [3, 4, 5, 6, 7, 8] as const
 const PAGE_TITLE_KEYS: Record<number, string> = {
+  2: 'sidebar.Guide',
   3: 'sidebar.Variables',
   4: 'sidebar.Casesohort',
   5: 'sidebar.DataUsage',
   6: 'sidebar.ProjectDetails',
   7: 'sidebar.ProjectParticipants',
   8: 'sidebar.ResearchProject',
+  9: 'sidebar.FinalCheck',
+}
+const CHANGE_TAG_TYPES: Record<FormChangeType, 'success' | 'danger' | 'warning'> = {
+  added: 'success',
+  removed: 'danger',
+  changed: 'warning',
 }
 const CHANGE_PARTS = ['added', 'removed', 'changed'] as const
 const REVIEWED_KEYS: Record<ConfigReleaseKind, string> = {
@@ -357,7 +429,7 @@ const variableMethod = ref<VariableMethod | undefined>(undefined)
 const isLoading = ref(false)
 const isDeciding = ref(false)
 const reviewed = ref(false)
-const formTab = ref<'fields' | 'preview'>('fields')
+const formTab = ref<'changes' | 'fields' | 'preview'>('changes')
 const sendBack = reactive({ open: false, reason: '' })
 
 const sourceName = computed(() => shortName.value ?? request.value?.dataSourceKey ?? '')
@@ -423,6 +495,67 @@ const releaseButtonText = computed(() =>
     : t('admin.releases_release', { version: targetVersionText.value }),
 )
 
+/** N5: a basic field carries the label researchers see, in the preview and here alike (Jira FDPG-7). */
+const basicFieldLabelKey = (key: string) => BASIC_FIELD_LABEL_KEYS[key] ?? basicFieldNameKey(key)
+
+/**
+ * The "Changes" tab (FDPG-17): the requested version against the last released one. A request for version n
+ * compares with n - 1; version 1 has nothing before it.
+ */
+const baseVersion = computed(() => {
+  const target = request.value?.releasedVersion ?? request.value?.nextVersion
+  return target === undefined ? undefined : target - 1
+})
+const baseForm = ref<IFormDefinition>()
+const baseState = ref<'idle' | 'loading' | 'loaded' | 'failed' | 'first'>('idle')
+
+const loadBase = async () => {
+  baseForm.value = undefined
+  const base = baseVersion.value
+  if (base === undefined || !request.value) {
+    baseState.value = 'failed'
+    return
+  }
+  if (base < 1) {
+    baseState.value = 'first'
+    return
+  }
+  baseState.value = 'loading'
+  try {
+    baseForm.value = await formDefinitionService.getVersion(request.value.dataSourceKey, base)
+    baseState.value = 'loaded'
+  } catch {
+    baseState.value = 'failed'
+  }
+}
+
+const changes = computed<IFormChange[]>(() =>
+  request.value?.formVersion && baseForm.value
+    ? compareFormVersions(baseForm.value, request.value.formVersion, basicFields.value, locale.value)
+    : [],
+)
+
+const changesTabLabel = computed(() =>
+  baseState.value === 'loaded'
+    ? t('admin.releases_changesTabCount', { n: changes.value.length })
+    : t('admin.releases_changesTab'),
+)
+
+const changeItemText = (change: IFormChange): string => {
+  switch (change.item.kind) {
+    case 'basicField':
+      return t(basicFieldLabelKey(change.item.key))
+    case 'freeText':
+      return freeText.value.label
+    case 'notes':
+      return t('admin.releases_changesNotesItem')
+    case 'statement':
+      return plainExcerpt(localizedText(change.item.text, locale.value)) || '-'
+    default:
+      return localizedText(change.item.label, locale.value) || '-'
+  }
+}
+
 /** Every basic field in its place and the data source's own questions, page by page (prototype note 4). */
 const fieldList = computed(() => {
   const form = request.value?.formVersion
@@ -442,9 +575,8 @@ const fieldList = computed(() => {
         enabled: settings.get(field.key)?.enabled ?? false,
         required: settings.get(field.key)?.required ?? false,
       })),
-    own: [...form.elements]
-      .filter((element: IFormElement) => element.page === page && !element.retired && !element.basicField)
-      .sort((a, b) => a.order - b.order),
+    // In the order researchers see them: the questions of a group (FDPG-10) right after it.
+    own: questionsOfPage(form.elements, page).filter((element: IFormElement) => !element.basicField),
   })).filter((page) => page.basic.length > 0 || page.own.length > 0)
 })
 
@@ -461,6 +593,7 @@ const freeText = computed(() => {
       : localizedText(settings.freeTextLabel, locale.value) || t('proposal.variables_freeTextLabel'),
     required: isMethodC || settings.freeTextRequired === true,
     description: isMethodC ? localizedText(settings.methodCDescription, locale.value) : '',
+    info: isMethodC ? '' : localizedText(settings.freeTextInfo, locale.value),
   }
 })
 
@@ -491,6 +624,10 @@ const load = async () => {
     reviewed.value = false
     if (request.value.kind === ConfigReleaseKind.FormVersion && basicFields.value.length === 0) {
       basicFields.value = await formDefinitionService.getBasicFields()
+    }
+    if (request.value.kind === ConfigReleaseKind.FormVersion && request.value.formVersion) {
+      // A failed read of the version before leaves the rest of the review usable.
+      loadBase()
     }
     const config = await configService.getOne(request.value.dataSourceKey)
     shortName.value = config.shortName
@@ -526,9 +663,7 @@ const release = async () => {
     request.value = await releaseService.release(props.id)
     const version = decidedVersion.value
     showSuccessMessage(
-      wasWaveFile
-        ? t('admin.releases_releasedWave', { wave, version })
-        : t('admin.releases_released', { version }),
+      wasWaveFile ? t('admin.releases_releasedWave', { wave, version }) : t('admin.releases_released', { version }),
     )
   } catch (error) {
     if (!(await decided(error))) {
@@ -622,6 +757,10 @@ onMounted(load)
     display: block;
   }
 
+  .in-group {
+    padding-left: 16px;
+  }
+
   .not-asked {
     color: $gray-900;
     text-decoration: line-through;
@@ -637,6 +776,10 @@ onMounted(load)
       vertical-align: top;
       padding: 8px;
       border-bottom: 1px solid $gray-500;
+    }
+
+    .col-change {
+      width: 110px;
     }
 
     .col-page {

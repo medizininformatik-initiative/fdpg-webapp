@@ -1,4 +1,5 @@
 import type { ILocalizedText } from './data-source-config.types'
+import type { IFinalCheckStatement, IGuideBlock } from './guide.types'
 
 export enum FormDefinitionState {
   Draft = 'DRAFT',
@@ -7,7 +8,7 @@ export enum FormDefinitionState {
   SentBack = 'SENT_BACK',
 }
 
-/** The core element types of delivery A (FDPG-10). */
+/** The element types a DataSourceAdmin combines freely (FDPG-9, FDPG-10). */
 export enum FormElementType {
   ShortText = 'SHORT_TEXT',
   LongText = 'LONG_TEXT',
@@ -19,6 +20,35 @@ export enum FormElementType {
   Heading = 'HEADING',
   /** An information text between questions (FDPG-12): `text`, plain with line breaks; `label` an optional title. */
   Info = 'INFO',
+  /** A group of questions (fieldset, FDPG-10): a titled box; questions join it with `groupId`. Not answerable. */
+  Group = 'GROUP',
+  /** A list with suggestions (datalist, FDPG-10): own entries or the `options` as suggestions; a list of texts. */
+  SuggestList = 'SUGGEST_LIST',
+  /** A date range (FDPG-10): `{ from, to }`, each `YYYY-MM-DD`. */
+  DateRange = 'DATE_RANGE',
+  /** A formatted text between questions (FDPG-10): `text` is formatted text the API cleaned. Not answerable. */
+  FormattedText = 'FORMATTED_TEXT',
+}
+
+/** The format a short text checks (FDPG-10). Unset: any text. */
+export enum ShortTextFormat {
+  Email = 'EMAIL',
+  Number = 'NUMBER',
+  Url = 'URL',
+}
+
+/** The width of an answer box (FDPG-10 basic styles), a fixed choice mapped to the app's own classes. */
+export enum ElementWidth {
+  Full = 'FULL',
+  Medium = 'MEDIUM',
+  Short = 'SHORT',
+}
+
+/** How an information or formatted text stands out (FDPG-10 basic styles). Unset: a note box. */
+export enum TextEmphasis {
+  Note = 'NOTE',
+  Important = 'IMPORTANT',
+  Plain = 'PLAIN',
 }
 
 /** Pages of the configured wizard. Own questions go on pages 3 to 8. */
@@ -95,7 +125,7 @@ export interface IFormElement {
   label: ILocalizedText
   /** Answerable questions: the text behind the "?" (FDPG-24). No text in either language: no "?". */
   help?: ILocalizedText
-  /** Information texts only (FDPG-12): plain text with line breaks, never HTML. */
+  /** Information texts (FDPG-12): plain text with line breaks, never HTML. Formatted texts (FDPG-10): cleaned HTML. */
   text?: ILocalizedText
   /** Text questions: shown in full in a permanent box, up to 5,000 characters (FDPG-23). */
   example?: ILocalizedText
@@ -105,6 +135,14 @@ export interface IFormElement {
   options?: IFormElementOption[]
   /** Follow-up question (FDPG-11): shown only while the trigger's answer holds one of the options. */
   condition?: IFormElementCondition
+  /** The field id of the group (FDPG-10) the element sits in, on the same page. */
+  groupId?: string
+  /** Short text: the format checked at hand-in (FDPG-10). */
+  format?: ShortTextFormat
+  /** The width of the answer box (FDPG-10 basic styles). Unset: full width. */
+  width?: ElementWidth
+  /** Information and formatted texts: how they stand out (FDPG-10 basic styles). Unset: a note box. */
+  emphasis?: TextEmphasis
   retired?: boolean
 }
 
@@ -112,6 +150,8 @@ export interface IFormElement {
 export interface IVariablesSettings {
   methodCDescription?: ILocalizedText
   freeTextLabel?: ILocalizedText
+  /** Method A and B: the optional info text behind the free-text field's "?" (FDPG-61). */
+  freeTextInfo?: ILocalizedText
   freeTextRequired?: boolean
 }
 
@@ -128,6 +168,10 @@ export interface IFormDefinition extends IFormDraftSave {
   version?: number
   basedOnVersion?: number
   variables: IVariablesSettings
+  /** The data source's notes on the guide page (page 2), FDPG-6. Absent from answers of an older API. */
+  notes?: IGuideBlock[]
+  /** The data source's statements on the final check (page 9), FDPG-6. */
+  statements?: (IFinalCheckStatement & { statementId: string })[]
   changeNote?: ILocalizedText
   updatedAt?: string
 }

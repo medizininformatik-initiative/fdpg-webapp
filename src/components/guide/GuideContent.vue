@@ -36,12 +36,14 @@ const props = defineProps<{
   blocks: IGuideBlock[]
   /** The language to show; the screen's language when empty. Admin's preview sets it. */
   language?: string
+  /** Fetches a picture; the shared guide's route when empty. A data source's notes have their own (FDPG-6). */
+  imageLoader?: (imageId: string) => Promise<Blob>
 }>()
 
 const { locale } = useI18n()
 const guideService = new GuideService()
 /** Admin reads the draft's pictures too; every other role only those of the released version. */
-const loadImage = (imageId: string) => guideService.getImage(imageId)
+const loadImage = (imageId: string) => (props.imageLoader ? props.imageLoader(imageId) : guideService.getImage(imageId))
 
 /** A missing language shows the other one. */
 const text = (value: ILocalizedText | undefined) => localizedText(value, props.language ?? locale.value)

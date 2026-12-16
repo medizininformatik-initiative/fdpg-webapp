@@ -604,15 +604,25 @@ export interface IConfiguredDataSourcePart {
   variableText?: string
   /** Method B only: the variables chosen per wave (FDPG-32). Absent on other data sources and on old applications. */
   waveSelections?: IWaveSelection[]
+  /** FDPG-26: the data holders the researcher asks. Absent means "All data holders", the default. */
+  dataHolderIds?: string[]
+  /** True once the researcher has opened the data source's tab of notes on page 2 (FDPG-6). */
+  notesOpened?: boolean
 }
 
 /** The final-check statements confirmed at one hand-in (FDPG-6). Written by the API, never sent. */
 export interface IFinalCheckConfirmation {
   /** The application version the hand-in created. */
   proposalVersion: IVersion
-  /** The version of the guide page and statements shown on page 9. */
-  guideVersion: number
+  /** The version of the shared guide page and statements shown on page 9; empty when none was released. */
+  guideVersion?: number
   statements: { statementId: string; text: ILocalizedText }[]
+  /** The statements of each chosen data source, from its form version (FDPG-6). Absent on older entries. */
+  dataSources?: {
+    key: string
+    formVersion: number
+    statements: { statementId: string; text: ILocalizedText }[]
+  }[]
   confirmedAt: string
   confirmedBy: string
 }
