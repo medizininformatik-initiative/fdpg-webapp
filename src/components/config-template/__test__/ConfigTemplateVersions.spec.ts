@@ -7,6 +7,7 @@ import ConfigTemplateVersions from '@/components/config-template/ConfigTemplateV
 import { TemplateStatus, type IConfigTemplate } from '@/types/config-template.types'
 import { ConfigReleaseStatus } from '@/types/config-release.types'
 import { VariableMethod } from '@/types/data-source-config.types'
+import { BadRequestError } from '@/types/bad-request-error.enum'
 
 const getMine = vi.fn()
 const getOne = vi.fn()
@@ -196,6 +197,17 @@ describe('ConfigTemplateVersions.vue', () => {
     const { container } = await renderPart()
     await chooseFile(container)
     expect(showErrorMessage).toHaveBeenCalledWith(message)
+  })
+
+  it('names the file types this upload takes when it refuses a file with macros', async () => {
+    const refused = httpError(400)
+    refused.response!.data = { errors: [{ code: BadRequestError.VariableFileHasMacros }] }
+    upload.mockRejectedValue(refused)
+    const { container } = await renderPart()
+
+    await chooseFile(container)
+
+    expect(showErrorMessage).toHaveBeenCalledWith('admin.template_refusedMacros')
   })
 
   it('downloads a version under its own file name', async () => {

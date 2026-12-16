@@ -226,6 +226,7 @@ import { pickDataSourceKey } from '@/utils/data-source-admin-key.util'
 import { getLocaleDateTimeString } from '@/utils/date.util'
 import { downloadBlob } from '@/utils/download-blob.util'
 import { getUploadErrorCode, resolveUploadErrorMessageKey } from '@/utils/upload-error.util'
+import { BadRequestError } from '@/types/bad-request-error.enum'
 import axios from 'axios'
 import { ElMessageBox, type UploadFile } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -281,10 +282,16 @@ const fileSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB
 const isOpen = (template: IConfigTemplate) => OPEN_STATUSES.includes(template.status)
 
 const statusOf = (error: unknown) => (axios.isAxiosError(error) ? error.response?.status : undefined)
-/** A refusal the malware scan decided: its own message, not "wrong kind of file". */
-const scanRefusal = (error: unknown) =>
-  resolveUploadErrorMessageKey(getUploadErrorCode(error), (key) => te(key))
-
+/** This upload takes .xlsx and .csv only, so its macro refusal names those two, not .ods as page 3's does. */
+const TEMPLATE_MACROS_KEY = 'admin.template_refusedMacros'
+/** A refusal the API coded (malware scan, macros): its own message, not "wrong kind of file". */
+const scanRefusal = (error: unknown) => {
+  const code = getUploadErrorCode(error)
+  if (code === BadRequestError.VariableFileHasMacros && te(TEMPLATE_MACROS_KEY)) {
+    return TEMPLATE_MACROS_KEY
+  }
+  return resolveUploadErrorMessageKey(code, (key) => te(key))
+}
 
 const loadTemplates = async () => {
   if (!dataSourceKey.value) {
