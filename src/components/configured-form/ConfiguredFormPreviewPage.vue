@@ -18,6 +18,18 @@
       </el-select>
     </div>
 
+    <div v-if="versions.length > 0" class="switch">
+      <el-radio-group
+        v-model="formId"
+        :aria-label="t('admin.formPreview_version')"
+        data-testid="configured-form-preview-version"
+      >
+        <el-radio-button v-for="version in versions" :key="version.id" :value="version.id">
+          {{ version.label }}
+        </el-radio-button>
+      </el-radio-group>
+    </div>
+
     <el-empty v-if="!isLoading && loadFailed" :description="t('general.errorFetchingData')" />
     <el-empty
       v-else-if="!isLoading && !form"
@@ -27,6 +39,7 @@
     <ConfiguredFormPreview
       v-else-if="form"
       :key="form._id"
+      v-model:page="page"
       :form="form"
       :catalogue="catalogue"
       :variable-method="variableMethod"
@@ -36,18 +49,17 @@
 
 <script setup lang="ts">
 /**
- * "Preview as researcher" of the data source's open draft (FDPG-17), at `/ds/preview`. The data source is the
- * one chosen on `/ds`. Admin and the FDPG office have no `/ds` and choose it here, among every data source.
+ * "Preview as researcher" (FDPG-17), at `/ds/preview`: the version researchers see now, the one waiting for
+ * release, or the open draft. It opens on the newest of them. The data source is the one chosen on `/ds`. Admin and the FDPG office have no `/ds` and choose it here, among every data source.
  */
 import ConfiguredFormPreview from '@/components/configured-form/ConfiguredFormPreview.vue'
 import useNotifications from '@/composables/use-notifications'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
 import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
 import type { VariableMethod } from '@/types/data-source-config.types'
-import type { IBasicField, IFormDefinition } from '@/types/form-definition.types'
+import { FormDefinitionState, type IBasicField, type IFormDefinition } from '@/types/form-definition.types'
 import { pickDataSourceKey, SELECTED_DATA_SOURCE_STORAGE } from '@/utils/data-source-admin-key.util'
 import { isDataSourceAdminSelected } from '@/utils/user.util'
-import axios from 'axios'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -59,27 +71,44 @@ const forms = new FormDefinitionService()
 const choosesHere = !isDataSourceAdminSelected()
 const options = ref<{ key: string; label: string; variableMethod?: VariableMethod }[]>([])
 const key = ref<string | undefined>()
-const form = ref<IFormDefinition | undefined>()
+/** The forms there are to preview, oldest first: live, waiting, draft. */
+const previewForms = ref<IFormDefinition[]>([])
+const formId = ref<string | undefined>()
+const form = computed(() => previewForms.value.find((candidate) => candidate._id === formId.value))
+const page = ref(3)
 const catalogue = ref<IBasicField[]>([])
 /** It decides what page 3's free-text field asks for. The FDPG office may not open a single record, only the list. */
 const variableMethod = computed(() => options.value.find((option) => option.key === key.value)?.variableMethod)
 const isLoading = ref(false)
 const loadFailed = ref(false)
 
+const versions = computed(() => {
+  const live = previewForms.value.find((candidate) => candidate.state === FormDefinitionState.Released)?.version ?? 0
+  return previewForms.value.map(({ _id: id, state }) => {
+    if (state === FormDefinitionState.Released) {
+      return { id, label: t('admin.formPreview_live', { version: live }) }
+    }
+    // The waiting version gets its number with the release: the next one.
+    return state === FormDefinitionState.Pending
+      ? { id, label: t('admin.formPreview_waiting', { version: live + 1 }) }
+      : { id, label: t('admin.formPreview_draft') }
+  })
+})
+
 const open = async (chosen: string) => {
   key.value = chosen
-  form.value = undefined
+  previewForms.value = []
   loadFailed.value = false
   isLoading.value = true
   try {
-    const draft = await forms.getDraft(chosen)
+    const found = await forms.getPreviewForms(chosen)
     // Another data source may have been chosen while this one was loading.
     if (key.value === chosen) {
-      form.value = draft
+      previewForms.value = found
+      formId.value = found[found.length - 1]?._id
     }
-  } catch (error) {
-    // 404: the data source has no draft; the page says so.
-    if (key.value === chosen && !(axios.isAxiosError(error) && error.response?.status === 404)) {
+  } catch {
+    if (key.value === chosen) {
       fail()
     }
   } finally {

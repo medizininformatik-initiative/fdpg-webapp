@@ -400,6 +400,9 @@ describe('AdminReleaseDetail.vue', () => {
     expect(screen.getByTestId('release-free-text-label')).toHaveTextContent('proposal.variables_freeTextLabelC')
     expect(screen.getByTestId('release-free-text-required')).toHaveTextContent('admin.releases_freeTextRequired')
     expect(screen.getByTestId('release-free-text-description')).toHaveTextContent('Name the variables in free text.')
+    // The preview beside it asks the same question (FDPG-17).
+    expect(screen.getByTestId('variable-free-text')).toHaveTextContent('proposal.variables_freeTextLabelC')
+    expect(screen.getByTestId('variable-free-text-description')).toHaveTextContent('Name the variables in free text.')
   })
 
   it('offers the way back when the request is not there', async () => {
