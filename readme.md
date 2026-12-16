@@ -59,6 +59,8 @@ place for local overrides.
 - `VITE_KEYCLOAK_REALM` - realm name.
 - `VITE_KEYCLOAK_CLIENT_ID` - public client id used by the webapp.
 - `VITE_FEASIBILITY_HOST` - feasibility portal the dashboard links out to.
+- `VITE_API_TIMEOUT_SECONDS` - optional timeout for API requests. Despite its name, the value is in
+  milliseconds. It defaults to `300000` (five minutes), and no committed env file sets it.
 
 ## Translations
 
@@ -88,11 +90,18 @@ a coded error, and the **code**, not the HTTP status, decides what the user is t
 - `503-001` - the malware scanner could not be reached.
 - `413-001` - the file is over the size limit.
 - `500-001` - storing the file failed for another reason.
+- `400-022` - a template workbook contains macros.
+- `400-023` - a marked template's columns do not match the template.
+- `400-024` - a marked template has no marked row.
 
 A key whose text has not been published to the locale files yet falls back to
 `general.genericError`, checked with `te` from `useI18n`, so a refusal is always readable rather
 than showing the raw key. The Method A upload on page 3 adds titles of its own for the
 `400-022` to `400-024` refusals.
+
+`400-025` (`UploadLegacyWorkbook`, an old `.xls` workbook) is defined in
+`src/types/bad-request-error.enum.ts` but has no entry in the mapping. The template upload and
+page 3 therefore show their general message for a refused upload.
 
 The two scanner outcomes are treated differently: a detected threat will never be accepted, so the
 file is dropped from any pending list, while a scanner outage is temporary and the file is kept so
