@@ -139,9 +139,19 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
       expect(wrapper.find('[data-testid="variable-free-text-description"]').text()).toBe(
         'Name the measurements you need',
       )
-      expect(wrapper.find('[data-testid="variable-free-text"]').text()).toContain(
-        'proposal.variables_freeTextLabelC',
-      )
+      expect(wrapper.find('[data-testid="variable-free-text"]').text()).toContain('proposal.variables_freeTextLabelC')
+    })
+
+    it("stands before the data source's own questions, as in the wizard", () => {
+      const own = { fieldId: 'own', page: 3, order: 0, type: FormElementType.ShortText, label: { en: 'Own' } }
+      const wrapper = mount(ConfiguredFormPreview, {
+        props: { form: { ...form, elements: [own as never] }, catalogue },
+        global: { plugins: [ElementPlus] },
+      })
+      const order = wrapper
+        .findAll('[data-testid="variable-free-text"], [data-testid="configured-question-own"]')
+        .map((node) => node.attributes('data-testid'))
+      expect(order).toEqual(['variable-free-text', 'configured-question-own'])
     })
 
     it('stands on page 3 and nowhere else', async () => {

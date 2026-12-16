@@ -131,7 +131,11 @@
             </table>
           </el-tab-pane>
           <el-tab-pane name="preview" :label="t('admin.releases_previewSlot')" data-testid="release-preview">
-            <ConfiguredFormPreview :form="request.formVersion" :catalogue="basicFields" />
+            <ConfiguredFormPreview
+              :form="request.formVersion"
+              :catalogue="basicFields"
+              :variable-method="variableMethod"
+            />
           </el-tab-pane>
         </el-tabs>
         <!-- No document, no field list: the empty one would read as a version that asks nothing. -->

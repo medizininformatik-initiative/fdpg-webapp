@@ -27,16 +27,17 @@
         </li>
       </ul>
 
-      <ConfiguredQuestionList v-model="answers" :elements="form.elements" :page="page" :read-only="readOnly" />
-
-      <!-- Page 3's free-text field, which every form has and no data source can remove. -->
+      <!-- Page 3's free-text field, which every form has; the wizard asks it before the own questions too. -->
       <VariableFreeTextField
         v-if="page === WizardPage.Variables"
+        class="configured-form-preview__free-text"
         :method="variableMethod"
         :settings="form.variables"
         disabled
         id-suffix="preview"
       />
+
+      <ConfiguredQuestionList v-model="answers" :elements="form.elements" :page="page" :read-only="readOnly" />
 
       <!-- Page 3 always asks the free-text field, so it is never an empty page. -->
       <el-empty
@@ -88,7 +89,8 @@ const PAGE_TITLE_KEYS: Record<number, string> = {
   8: 'sidebar.ResearchProject',
 }
 
-const page = ref<number>(FORM_PAGES[0])
+/** The page shown. `/ds/preview` keeps it while it switches between the versions. */
+const page = defineModel<number>('page', { default: 3 })
 const answers = ref<ConfiguredAnswers>({})
 
 const basicFieldsOfPage = computed(() => {
@@ -119,6 +121,10 @@ const questionCount = computed(() => questionsOfPage(props.form.elements, page.v
 
   &__page h3 {
     margin-top: 0;
+  }
+
+  &__free-text {
+    margin: 0 0 24px;
   }
 
   &__basic-fields {

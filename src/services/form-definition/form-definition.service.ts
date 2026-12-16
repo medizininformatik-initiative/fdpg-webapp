@@ -24,6 +24,12 @@ export class FormDefinitionService {
     return response.data
   }
 
+  /** For "Preview as researcher" (FDPG-17): the live version, the one waiting for release and the draft, if any. */
+  async getPreviewForms(key: string): Promise<IFormDefinition[]> {
+    const response = await this.apiClient.get(`${this.basePath}/${encodeURIComponent(key)}/preview`)
+    return response.data
+  }
+
   async saveDraft(key: string, draft: IFormDraftSave): Promise<IFormDefinition> {
     const response = await this.apiClient.put(`${this.basePath}/${encodeURIComponent(key)}/draft`, draft)
     return response.data
