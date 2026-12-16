@@ -58,13 +58,13 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // FDPG-17: "Preview as researcher" of the open draft, until the form editor (FDPG-13) embeds it.
+        // FDPG-17: "Preview as researcher" of the open draft. Admin and the FDPG office choose the data source here.
         path: '/ds/preview',
         name: RouteName.DataSourceAdminPreview,
         component: () => import('@/components/configured-form/ConfiguredFormPreviewPage.vue'),
         meta: {
           resetBreadcrumbs: true,
-          roles: [Role.DataSourceAdmin],
+          roles: [Role.DataSourceAdmin, Role.Admin, Role.FdpgMember],
         },
       },
       {

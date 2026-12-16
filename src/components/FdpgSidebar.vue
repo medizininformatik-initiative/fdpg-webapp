@@ -185,7 +185,14 @@ const mainMenuMap: Menu = {
       icon: 'bi bi-signpost',
     },
   ],
-  [Role.FdpgMember]: [...fdpgRoleSidebar],
+  [Role.FdpgMember]: [
+    ...fdpgRoleSidebar,
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminPreview,
+      title: 'admin.formPreview_title',
+    },
+  ],
   [Role.DataSourceMember]: [...fdpgRoleSidebar],
   [Role.Researcher]: [
     {

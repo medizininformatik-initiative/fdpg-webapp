@@ -41,7 +41,11 @@ describe('FdpgSidebar.vue', () => {
     ])
   })
 
-  it.each([Role.Admin, Role.FdpgMember, Role.Researcher])('shows %s no preview entry', (role) => {
+  it('leads the FDPG office to the preview, last in the menu (FDPG-17)', () => {
+    expect(menuTargets(Role.FdpgMember).at(-1)).toBe(RouteName.DataSourceAdminPreview)
+  })
+
+  it.each([Role.Admin, Role.DataSourceMember, Role.Researcher])('shows %s no preview entry', (role) => {
     const targets = menuTargets(role)
     expect(targets.length).toBeGreaterThan(0)
     expect(targets).not.toContain(RouteName.DataSourceAdminPreview)
