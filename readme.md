@@ -117,7 +117,8 @@ yarn build --mode dev          # standard application -> dist/
 yarn build:print --mode prod   # print application    -> print-frontend/
 ```
 
-Both scripts run `vue-tsc --noEmit` first, so a type error fails the build. Valid modes for the
+Both scripts run `vue-tsc --noEmit` first, but that call checks no files (see Known
+limitations), so a type error does not fail the build. Run `yarn type-check` before you build. Valid modes for the
 standard build are `dev`, `prelive`, `prod` and `ed.dev`, each matching the `.env.<mode>` file of
 that name. The print build is produced with `--mode prod` in CI.
 
@@ -151,3 +152,29 @@ Run it directly with `npx playwright test` against an already-running dev server
 yarn type-check  # vue-tsc against tsconfig.vitest.json
 yarn lint        # ESLint across .vue, .ts and .js sources, applying fixes
 ```
+
+## Known limitations
+
+These apply to the Phase 1 delivery A build (December 2026).
+
+- Unit tests need Node 22 (22.14.0 works). On Node 25, Vitest stops before the first test with
+  `TypeError: localStorage.getItem is not a function`. The dev server and the build also run on
+  Node 25.
+- `vue-tsc --noEmit` without a project checks no files, because the root `tsconfig.json` lists none
+  (`"files": []`). Use `yarn type-check`, which checks against `tsconfig.vitest.json`. On this
+  revision it reports about 330 errors (16 December 2026), most of them in code older than Phase 1,
+  so judge a change by whether it adds errors.
+- Pictures in the guide page, in a data source's notes and in the template guidance must be PNG or
+  JPEG, at most 2 MB. SVG is refused, because the API does not scan uploads (`AV_ENABLED=false`)
+  and SVG can carry script.
+- Pictures are not printed in the PDF. The print application prints the confirmed final-check
+  statements, not the guide page or the notes.
+- The PDF service does not build the print application. It serves its own copy of the
+  `print-frontend/` output. After a change to `src/print-module` or to a component it uses, run
+  `yarn build:print --mode prod` and give the new output to the PDF service. Until then, PDFs keep
+  the old print layout. Delivery A changed the print page: the configured part, the data holders
+  asked and the statements per data source.
+- The data-holder choice on page 3 shows only for a configured data source with more than one data
+  holder. It sits below the data source's tab, not inside it.
+- MII and old DIfE applications keep their seven steps. Pages 2 (guide) and 9 (final check) appear
+  only for applications to configured data sources, and no setting adds them for MII.
