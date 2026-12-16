@@ -24,7 +24,15 @@
     </div>
 
     <div class="form-container">
-      <el-form v-if="proposalForm" ref="formRef" :model="proposalForm" :rules="rules" @validate="onValidate">
+      <!-- FDPG-7: a configured form's rules change when its version is loaded; that alone must not turn fields red. -->
+      <el-form
+        v-if="proposalForm"
+        ref="formRef"
+        :model="proposalForm"
+        :rules="rules"
+        :validate-on-rule-change="!isConfiguredApplication"
+        @validate="onValidate"
+      >
         <div v-show="activeStep === CreatPrposalSteps.DataSources" :data-step="CreatPrposalSteps.DataSources">
           <div class="form-group">
             <el-row>
@@ -208,6 +216,7 @@
             :platform="platform"
             :is-registering-form="isRegisteringForm"
             :proposal-id="proposalId"
+            :basic-fields="configuredBasicFields"
           />
         </div>
 
@@ -344,6 +353,7 @@
             v-model="proposalForm"
             :step="step"
             :review-mode="isReviewMode || !isProposalEditable()"
+            :show-missing="configuredCheck.wasChecked(step)"
           />
         </template>
         <ShoppingList
@@ -495,6 +505,7 @@ import type {
   IFinalCheckStatement,
   IGuideVersion,
 } from '@/types/guide.types'
+import { useConfiguredFormCheck } from '@/composables/use-configured-form-check'
 import { canHandIn, getFinalCheckBlockers } from '@/utils/final-check.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
@@ -572,6 +583,19 @@ const router = useRouter()
 const { params, query } = useRoute()
 
 const proposalForm = ref<IProposal>()
+/** FDPG-7: the check of a configured data source's part. Finds nothing for MII and DIfE. */
+const configuredCheck = useConfiguredFormCheck(proposalForm)
+/** The basic fields as the configured data source set them; undefined for MII and DIfE, which keep today's. */
+const configuredBasicFields = computed(() =>
+  isConfiguredApplication.value
+    ? { isAsked: configuredCheck.isBasicFieldAsked, isRequired: configuredCheck.isBasicFieldRequired }
+    : undefined,
+)
+/** Today's "Required", or the configured data source's choice (W-4 decision 3). */
+const isBasicFieldRequired = (key: string, today: boolean) =>
+  configuredBasicFields.value ? configuredBasicFields.value.isRequired(key) : today
+const requiredIf = (isRequired: boolean, type: Parameters<typeof requiredValidationFunc>[0]) =>
+  isRequired ? [requiredValidationFunc(type)] : []
 const platform = computed(() => {
   return proposalForm.value?.selectedDataSources ?? [PlatformIdentifier.Mii]
 })
@@ -676,11 +700,17 @@ const rules = computed(() => ({
           trigger: ['blur', 'change'],
         },
       ],
-      projectDuration: [requiredValidationFunc('number'), numberValidationFunc()],
-      projectFunding: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      fundingReferenceNumber: maxLengthValidationFunc(100),
-      desiredStartTimeType: [requiredValidationFunc('string')],
-      keywords: isRegisteringForm.value ? [requiredValidationFunc('array')] : [],
+      projectDuration: [...requiredIf(isBasicFieldRequired('projectDuration', true), 'number'), numberValidationFunc()],
+      projectFunding: [
+        ...requiredIf(isBasicFieldRequired('projectFunding', true), 'string'),
+        maxLengthValidationFunc(10000),
+      ],
+      fundingReferenceNumber: [
+        ...requiredIf(isBasicFieldRequired('fundingReferenceNumber', false), 'string'),
+        maxLengthValidationFunc(100),
+      ],
+      desiredStartTimeType: requiredIf(isBasicFieldRequired('desiredStartTime', true), 'string'),
+      keywords: requiredIf(isBasicFieldRequired('keywords', isRegisteringForm.value), 'array'),
     },
     feasibility: {
       details: [maxLengthValidationFunc(10000)],
@@ -966,6 +996,11 @@ const handleSaveError = (error: unknown) => {
     showErrorMessage(t('proposal.variableSelection_fileReplaced'))
     return
   }
+  const refusalReasons = configuredCheck.refusalReasons(error)
+  if (refusalReasons.length > 0) {
+    showErrorMessage(refusalReasons)
+    return
+  }
   const validationErrors = axios.isAxiosError(error) ? error.response?.data?.errors : undefined
   if (Array.isArray(validationErrors) && validationErrors.length > 0) {
     showErrorMessage(validationErrors.map(translateValidationError))
@@ -1031,16 +1066,19 @@ const buildFinalCheckParts = (): IFinalCheckPart[] => {
   }
   return [
     { key: 'shared', label: t('proposal.finalCheck_sharedPart'), missing },
-    // Stand-in until the configured form's own check exists (FDPG-7): a data source's part lists only the variables
-    // of a Method B data dictionary (FDPG-32), which the server also checks at hand-in.
+    // A data source's part lists the variables of a Method B data dictionary (FDPG-32) and its own questions (FDPG-7);
+    // the server checks both at hand-in.
     ...(proposalForm.value?.configuredDataSources ?? []).map((part) => ({
       key: part.key,
       label: dataSourceName(part.key),
-      missing:
-        isProposalEditable() &&
-        missingWaveSelection(part, offeredDataSourcesStore.configuredByKey[part.key]?.variableMethod)
-          ? missingVariablesOf(part)
-          : [],
+      missing: isProposalEditable()
+        ? [
+            ...(missingWaveSelection(part, offeredDataSourcesStore.configuredByKey[part.key]?.variableMethod)
+              ? missingVariablesOf(part)
+              : []),
+            ...configuredCheck.missingOfPart(part.key),
+          ]
+        : [],
     })),
   ]
 }
@@ -1070,6 +1108,7 @@ const refreshFinalCheck = async () => {
     return
   }
   if (isProposalEditable()) {
+    await configuredCheck.checkAll()
     await formRef.value.validate(() => {})
     await waitForValidation()
     await updateStepStatus()
@@ -1224,6 +1263,10 @@ const nextStep = async () => {
 
   // Validate all steps up to current step
   const hasValidationErrors = await validateSteps(stepsToValidate, allFields)
+  // FDPG-7: the data source's own questions, checked like the page's fields
+  const missingOwnAnswers = isProposalEditable()
+    ? (await Promise.all(stepsToValidate.map((step) => configuredCheck.checkStep(step)))).flat()
+    : []
 
   // Ensure validation states have settled before computing step status
   await waitForValidation()
@@ -1232,7 +1275,11 @@ const nextStep = async () => {
   await updateValidatedStepsStatus(stepsToValidate)
 
   // Don't proceed if there are validation errors
-  if (hasValidationErrors) {
+  if (hasValidationErrors || missingOwnAnswers.length > 0) {
+    const firstHere = missingOwnAnswers.find((answer) => answer.step === activeStep.value)
+    if (!hasValidationErrors && firstHere?.anchorId) {
+      document.getElementById(firstHere.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
     return
   }
 
@@ -1328,7 +1375,7 @@ const updateSingleStepStatus = (stepValue: number, allFields: FormField[]) => {
   }
   const stepFieldPaths = stepFieldsMap[stepValue] || []
   const stepFields = getStepFields(allFields, stepFieldPaths)
-  const isStepValid = isStepValidByFieldStates(stepFields)
+  const isStepValid = isStepValidByFieldStates(stepFields) && !configuredCheck.missingOnStep(stepValue).length
   const stepKey = getStepKey(stepValue)
 
   layoutStore.updateStepStatus(stepKey, isStepValid)
@@ -1625,13 +1672,14 @@ const validateFormSilently = async () => {
   }
   // Do not run silent validation when proposal is not editable
   if (!isProposalEditable()) return
+  await configuredCheck.ready()
 
   const allFields = formRef.value.fields || []
 
   // Validate each step silently
   Object.keys(stepFieldsMap).forEach((step) => {
     const stepNumber = parseInt(step)
-    const isStepValid = validateStepSilently(stepNumber, allFields)
+    const isStepValid = validateStepSilently(stepNumber, allFields) && !configuredCheck.missingOnStep(stepNumber).length
     if (isStepValid) {
       const stepKey = getStepKeyFromNumber(stepNumber)
       layoutStore.updateStepStatus(stepKey, isStepValid)
@@ -1951,6 +1999,9 @@ watch(
       const stepFieldPaths = stepFieldsMap[oldStep] || []
       const oldStepFields = getStepFields(allFields, stepFieldPaths)
       await validateStepFields(oldStepFields)
+      if (isProposalEditable()) {
+        await configuredCheck.checkStep(oldStep)
+      }
       // Wait for validation to settle before updating status
       await waitForValidation()
       // Update step statuses

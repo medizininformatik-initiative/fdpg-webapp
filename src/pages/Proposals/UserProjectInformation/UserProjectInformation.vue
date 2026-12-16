@@ -7,6 +7,7 @@
       :form-ref="formRef"
       :is-registering-form="isRegisteringForm"
       :proposal-id="proposalId"
+      :basic-fields="basicFields"
     />
     <ProjectResources
       v-model="userProjectForm.resourceAndRecontact"
@@ -75,6 +76,12 @@ const props = defineProps({
   },
   proposalId: {
     type: String as PropType<string | undefined>,
+    required: false,
+    default: undefined,
+  },
+  /** FDPG-7: the configured data source's basic-field settings. Absent for MII and DIfE: today's fields and rules. */
+  basicFields: {
+    type: Object as PropType<{ isAsked: (key: string) => boolean; isRequired: (key: string) => boolean } | undefined>,
     required: false,
     default: undefined,
   },
