@@ -1679,8 +1679,7 @@ const validateFormSilently = async () => {
   // Validate each step silently
   Object.keys(stepFieldsMap).forEach((step) => {
     const stepNumber = parseInt(step)
-    const isStepValid =
-      validateStepSilently(stepNumber, allFields) && !configuredCheck.missingOnStep(stepNumber).length
+    const isStepValid = validateStepSilently(stepNumber, allFields) && !configuredCheck.missingOnStep(stepNumber).length
     if (isStepValid) {
       const stepKey = getStepKeyFromNumber(stepNumber)
       layoutStore.updateStepStatus(stepKey, isStepValid)
