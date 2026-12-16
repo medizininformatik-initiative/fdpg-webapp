@@ -36,6 +36,26 @@
         </div>
       </el-form-item>
 
+      <!-- FDPG-10: formatted text with the guide's editor and formats; the API cleans it on save. -->
+      <el-form-item
+        v-if="element.type === FormElementType.FormattedText"
+        :label="t('admin.formEditor_formattedText')"
+        data-testid="form-editor-formatted"
+      >
+        <div class="form-editor-settings__stack">
+          <div v-for="language in LANGUAGES" :key="language">
+            <span class="form-editor-settings__language">{{ languageName(language) }}</span>
+            <FdpgTextEditor
+              :model-value="element.text?.[language] ?? ''"
+              :max-length="FORMATTED_TEXT_MAX_LENGTH"
+              :formats="TEXT_EDITOR_FORMATS"
+              :data-testid="`form-editor-formatted-${language}`"
+              @update:model-value="(value: string) => setText('text', language, value)"
+            />
+          </div>
+        </div>
+      </el-form-item>
+
       <el-form-item v-if="answerable" :label="t('admin.formEditor_help')">
         <div class="form-editor-settings__pair">
           <el-input
@@ -70,7 +90,33 @@
         </div>
       </el-form-item>
 
-      <el-form-item v-if="isChoice" :label="t('admin.formEditor_options')">
+      <el-form-item
+        v-if="element.type === FormElementType.ShortText"
+        :label="t('admin.formEditor_format')"
+        data-testid="form-editor-format-item"
+      >
+        <el-select
+          :model-value="element.format ?? ''"
+          clearable
+          :placeholder="t('admin.formEditor_formatAny')"
+          :aria-label="t('admin.formEditor_format')"
+          data-testid="form-editor-format"
+          @update:model-value="setFormat"
+        >
+          <el-option
+            v-for="format in FORMATS"
+            :key="format"
+            :value="format"
+            :label="t(`admin.formEditor_format_${format}`)"
+          />
+        </el-select>
+        <p class="form-editor-settings__hint">{{ t('admin.formEditor_formatHint') }}</p>
+      </el-form-item>
+
+      <el-form-item
+        v-if="hasOptions"
+        :label="t(isChoice ? 'admin.formEditor_options' : 'admin.formEditor_suggestions')"
+      >
         <div class="form-editor-settings__options">
           <div
             v-for="(option, index) in element.options"
@@ -87,6 +133,7 @@
               :placeholder="languageName(language)"
             />
             <el-checkbox
+              v-if="isChoice"
               :model-value="!!option.specify"
               size="small"
               :data-testid="`form-editor-option-specify-${index}`"
@@ -94,6 +141,7 @@
             >
               {{ t('admin.formEditor_optionSpecify') }}
             </el-checkbox>
+            <span v-if="!isChoice" />
             <el-button
               size="small"
               text
@@ -119,12 +167,52 @@
           <p v-if="fixed" class="form-editor-settings__hint" data-testid="form-editor-option-help-hint">
             {{ t('admin.formEditor_optionHelpHint') }}
           </p>
-          <p class="form-editor-settings__hint">{{ t('admin.formEditor_optionSpecifyHint') }}</p>
+          <p v-if="isChoice" class="form-editor-settings__hint">{{ t('admin.formEditor_optionSpecifyHint') }}</p>
+          <p v-else class="form-editor-settings__hint" data-testid="form-editor-suggestions-hint">
+            {{ t('admin.formEditor_suggestionsHint') }}
+          </p>
           <el-button size="small" text type="primary" data-testid="form-editor-option-add" @click="addOption">
             {{ t('admin.formEditor_optionAdd') }}
           </el-button>
         </div>
       </el-form-item>
+
+      <!-- FDPG-10 basic styles: fixed choices the web app maps to its own classes, never free CSS. -->
+      <el-form-item v-if="WIDTH_TYPES.includes(element.type)" :label="t('admin.formEditor_width')">
+        <el-radio-group
+          :model-value="element.width ?? ElementWidth.Full"
+          size="small"
+          :aria-label="t('admin.formEditor_width')"
+          data-testid="form-editor-width"
+          @update:model-value="setWidth"
+        >
+          <el-radio-button v-for="width in WIDTHS" :key="width" :value="width">
+            {{ t(`admin.formEditor_width_${width}`) }}
+          </el-radio-button>
+        </el-radio-group>
+      </el-form-item>
+
+      <el-form-item v-if="EMPHASIS_TYPES.includes(element.type)" :label="t('admin.formEditor_emphasis')">
+        <el-radio-group
+          :model-value="element.emphasis ?? TextEmphasis.Note"
+          size="small"
+          :aria-label="t('admin.formEditor_emphasis')"
+          data-testid="form-editor-emphasis"
+          @update:model-value="setEmphasis"
+        >
+          <el-radio-button v-for="emphasis in EMPHASES" :key="emphasis" :value="emphasis">
+            {{ t(`admin.formEditor_emphasis_${emphasis}`) }}
+          </el-radio-button>
+        </el-radio-group>
+      </el-form-item>
+
+      <p
+        v-if="element.type === FormElementType.Group"
+        class="form-editor-settings__hint"
+        data-testid="form-editor-group-hint"
+      >
+        {{ t('admin.formEditor_groupHint') }}
+      </p>
 
       <el-form-item v-if="!fixed" :label="t('admin.formEditor_page')">
         <el-select
@@ -150,6 +238,24 @@
           data-testid="form-editor-required"
         />
       </div>
+
+      <el-form-item v-if="groups.length || element.groupId" :label="t('admin.formEditor_inGroup')">
+        <el-select
+          :model-value="element.groupId ?? ''"
+          clearable
+          :placeholder="t('admin.formEditor_inGroupNone')"
+          :aria-label="t('admin.formEditor_inGroup')"
+          data-testid="form-editor-group"
+          @update:model-value="(groupId: string | undefined) => joinGroup(elements, element, groupId || undefined)"
+        >
+          <el-option
+            v-for="group in groups"
+            :key="group.fieldId"
+            :value="group.fieldId!"
+            :label="localizedText(group.label, locale) || t('admin.formEditor_noLabel')"
+          />
+        </el-select>
+      </el-form-item>
 
       <el-form-item v-if="canBeFollowUp(element)" :label="t('admin.formEditor_followUp')">
         <p v-if="opensFollowUps" class="form-editor-settings__hint" data-testid="form-editor-followup-trigger">
@@ -222,30 +328,46 @@
 <script setup lang="ts">
 /**
  * "Field settings" of the element chosen on the canvas (FDPG-13): its texts in German and English, its type's
- * parameters (FDPG-10, FDPG-12, FDPG-23, FDPG-24), its page, "Required" and its follow-up rule (FDPG-11).
+ * parameters (FDPG-10, FDPG-12, FDPG-23, FDPG-24) with the format of a short text, the suggestions of a list with
+ * suggestions and the basic styles (width, emphasis), its page, "Required", its group and its follow-up rule (FDPG-11).
  * Changes go straight into the draft, which the editor saves. Of "Type of use" (FDPG-7) only the options and the
  * help text are the data source's: its label, page and "Required" are shown, never offered, and it is neither
  * moved nor removed.
  */
-import { FormElementType, type IFormElement, type IFormElementOption } from '@/types/form-definition.types'
-import { CHOICE_TYPES, isAnswerable } from '@/utils/configured-form'
+import FdpgTextEditor from '@/components/FdpgTextEditor.vue'
+import {
+  ElementWidth,
+  FormElementType,
+  type IFormElement,
+  type IFormElementOption,
+  ShortTextFormat,
+  TextEmphasis,
+} from '@/types/form-definition.types'
+import { CHOICE_TYPES, EMPHASIS_TYPES, isAnswerable, OPTION_TYPES, WIDTH_TYPES } from '@/utils/configured-form'
 import {
   canBeFollowUp,
   EDITOR_PAGE_TITLE_KEYS,
   EDITOR_PAGES,
   EXAMPLE_MAX_LENGTH,
+  FORMATTED_TEXT_MAX_LENGTH,
+  groupCandidates,
   hasFollowUps,
   isTypeOfUse,
+  joinGroup,
   TEXT_TYPES,
   triggerCandidates,
 } from '@/utils/form-editor.util'
 import { localizedText } from '@/utils/localized-text.util'
+import { TEXT_EDITOR_FORMATS } from '@/utils/text-editor-formats.util'
 import { ArrowDown, ArrowUp, Close } from '@element-plus/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 type Language = 'de' | 'en'
 const LANGUAGES: readonly Language[] = ['de', 'en']
+const FORMATS: readonly ShortTextFormat[] = [ShortTextFormat.Email, ShortTextFormat.Number, ShortTextFormat.Url]
+const WIDTHS: readonly ElementWidth[] = [ElementWidth.Full, ElementWidth.Medium, ElementWidth.Short]
+const EMPHASES: readonly TextEmphasis[] = [TextEmphasis.Note, TextEmphasis.Important, TextEmphasis.Plain]
 
 const element = defineModel<IFormElement>('element', { required: true })
 const props = defineProps<{
@@ -262,12 +384,22 @@ const answerable = computed(() => isAnswerable(element.value))
 /** "Type of use": the API fixes everything but its options and help text. */
 const fixed = computed(() => isTypeOfUse(element.value))
 const isChoice = computed(() => CHOICE_TYPES.includes(element.value.type))
+/** Choice questions and the suggestions of a list with suggestions (FDPG-10). */
+const hasOptions = computed(() => OPTION_TYPES.includes(element.value.type))
 const labelTitleKey = computed(() => {
-  if (element.value.type === FormElementType.Heading) {
-    return 'admin.formEditor_heading'
+  switch (element.value.type) {
+    case FormElementType.Heading:
+      return 'admin.formEditor_heading'
+    case FormElementType.Group:
+      return 'admin.formEditor_groupTitle'
+    case FormElementType.Info:
+    case FormElementType.FormattedText:
+      return 'admin.formEditor_infoTitle'
+    default:
+      return 'admin.formEditor_question'
   }
-  return element.value.type === FormElementType.Info ? 'admin.formEditor_infoTitle' : 'admin.formEditor_question'
 })
+const groups = computed(() => groupCandidates(props.elements, element.value))
 const triggers = computed(() => triggerCandidates(props.elements, element.value))
 const opensFollowUps = computed(() => hasFollowUps(props.elements, element.value))
 const triggerOptions = computed(() => {
@@ -328,6 +460,32 @@ const setOptionHelp = (option: IFormElementOption, language: Language, value: st
   option.help = { ...option.help, [language]: value }
 }
 
+/** The format of a short text (FDPG-10); none: any text. */
+const setFormat = (format: ShortTextFormat | '' | undefined) => {
+  if (format) {
+    element.value.format = format
+  } else {
+    delete element.value.format
+  }
+}
+
+/** Full width and a note box are the defaults, so they are not stored and change nothing against the live version. */
+const setWidth = (width: string | number | boolean | undefined) => {
+  if (width && width !== ElementWidth.Full) {
+    element.value.width = width as ElementWidth
+  } else {
+    delete element.value.width
+  }
+}
+
+const setEmphasis = (emphasis: string | number | boolean | undefined) => {
+  if (emphasis && emphasis !== TextEmphasis.Note) {
+    element.value.emphasis = emphasis as TextEmphasis
+  } else {
+    delete element.value.emphasis
+  }
+}
+
 const setTrigger = (fieldId: string | undefined) => {
   element.value.condition = fieldId ? { fieldId, optionIds: [] } : undefined
 }
@@ -363,6 +521,13 @@ const setTrigger = (fieldId: string | undefined) => {
     gap: 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  &__language {
+    display: block;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    margin-bottom: 4px;
   }
 
   &__stack {

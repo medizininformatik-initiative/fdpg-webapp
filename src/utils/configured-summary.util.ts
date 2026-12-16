@@ -1,6 +1,6 @@
 import type { IConfiguredPrintPart } from '@/types/configured-print-part.types'
 import { FormElementType, type IFormElement } from '@/types/form-definition.types'
-import { type ConfiguredAnswers, chosenOptionIds, specifyKey } from '@/utils/configured-form'
+import { type ConfiguredAnswers, chosenOptionIds, dateRangeOf, specifyKey } from '@/utils/configured-form'
 import { getLocaleDateString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 
@@ -35,7 +35,8 @@ export const withoutHiddenTerms = <T extends { terms?: unknown[] }>(card: T, hid
 
 /**
  * One answer as text, for the read-only summary: the labels of the chosen options with the "please specify" text,
- * the date in the reader's format, or the text as typed. Empty when the question has no answer.
+ * the date in the reader's format, a date range as "from - to", the entries of a list with suggestions (FDPG-10), or
+ * the text as typed. Empty when the question has no answer.
  */
 export const answerText = (element: IFormElement, answers: ConfiguredAnswers, locale: string): string => {
   const value = answers[element.fieldId!]
@@ -55,6 +56,16 @@ export const answerText = (element: IFormElement, answers: ConfiguredAnswers, lo
     }
     case FormElementType.Date:
       return typeof value === 'string' && value ? getLocaleDateString(value, locale) : ''
+    case FormElementType.DateRange: {
+      const { from, to } = dateRangeOf(value)
+      if (!from && !to) {
+        return ''
+      }
+      const date = (text: string) => (text ? getLocaleDateString(text, locale) : '…')
+      return `${date(from)} - ${date(to)}`
+    }
+    case FormElementType.SuggestList:
+      return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string').join(', ') : ''
     default:
       return typeof value === 'string' ? value : ''
   }

@@ -2,7 +2,7 @@
   <div
     :id="questionAnchorId(element.fieldId ?? '')"
     class="configured-question"
-    :class="{ 'is-missing': missing, 'is-specify-missing': specifyMissing }"
+    :class="[{ 'is-missing': missing, 'is-specify-missing': specifyMissing }, widthClass]"
     :data-testid="`configured-question-${element.fieldId}`"
     :data-type="element.type"
   >
@@ -39,12 +39,14 @@
       {{ help }}
     </div>
 
+    <!-- FDPG-10: a format sets the keyboard on phones; the check itself runs at hand-in, here and on the server. -->
     <el-input
       v-if="element.type === FormElementType.ShortText"
       :id="inputId"
       :model-value="textValue"
       :maxlength="textLimit"
       :disabled="readOnly"
+      :inputmode="inputMode"
       :aria-describedby="missing ? errorId : undefined"
       :aria-required="element.required"
       show-word-limit
@@ -182,6 +184,48 @@
       @update:model-value="setValue"
     />
 
+    <!--
+      FDPG-10: a list with suggestions. Researchers pick suggestions or type their own entries (Enter adds one); the
+      answer is the list of texts, as the API stores it.
+    -->
+    <el-select
+      v-else-if="element.type === FormElementType.SuggestList"
+      :id="inputId"
+      :model-value="listValue"
+      multiple
+      filterable
+      allow-create
+      default-first-option
+      :reserve-keyword="false"
+      :multiple-limit="SUGGEST_LIST_MAX_ENTRIES"
+      :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
+      :aria-label="label"
+      :placeholder="t('proposal.configuredForm_suggestListPlaceholder')"
+      data-testid="configured-question-suggest-list"
+      @update:model-value="setEntries"
+    >
+      <el-option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" :label="suggestion" />
+    </el-select>
+
+    <!-- FDPG-10: a date range; the calendar keeps "to" from coming before "from". Stored as { from, to }. -->
+    <el-date-picker
+      v-else-if="element.type === FormElementType.DateRange"
+      :id="[inputId, `${inputId}-to`]"
+      :model-value="rangeValue"
+      type="daterange"
+      format="DD.MM.YYYY"
+      value-format="YYYY-MM-DD"
+      :start-placeholder="t('proposal.configuredForm_rangeFrom')"
+      :end-placeholder="t('proposal.configuredForm_rangeTo')"
+      :range-separator="t('proposal.configuredForm_rangeSeparator')"
+      :disabled="readOnly"
+      :aria-describedby="missing ? errorId : undefined"
+      :aria-label="label"
+      data-testid="configured-question-date-range"
+      @update:model-value="setRange"
+    />
+
     <el-input
       v-if="showSpecify"
       class="configured-question__specify"
@@ -202,7 +246,7 @@
       page 9's check, or clearing it.
     -->
     <p v-if="missing" :id="errorId" class="configured-question__error" data-testid="configured-question-error">
-      {{ specifyMissing ? t('proposal.configuredForm_pleaseSpecify') : t('proposal.answerProblem_ANSWER_REQUIRED') }}
+      {{ errorText }}
     </p>
 
     <!-- FDPG-23: under the field; the example text stays visible while the researcher types; it is not an HTML placeholder. -->
@@ -219,21 +263,40 @@
  * component shows it read-only in the preview (FDPG-17) and in review mode. The server checks every answer
  * again (NF-A18), so the limits here only help the researcher.
  */
-import { FormElementType, type IFormElement, type IFormElementOption } from '@/types/form-definition.types'
-import { isSpecifyChosen, questionAnchorId, SPECIFY_MAX_LENGTH, textLimitOf } from '@/utils/configured-form'
+import {
+  ElementWidth,
+  FormElementType,
+  type IFormElement,
+  type IFormElementOption,
+  ShortTextFormat,
+} from '@/types/form-definition.types'
+import {
+  dateRangeOf,
+  isSpecifyChosen,
+  questionAnchorId,
+  SPECIFY_MAX_LENGTH,
+  SUGGEST_LIST_MAX_ENTRIES,
+  SUGGESTION_MAX_LENGTH,
+  textLimitOf,
+} from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   element: IFormElement
-  /** The answer: text, option id, list of option ids or `YYYY-MM-DD`. */
+  /** The answer: text, option id, list of option ids, `YYYY-MM-DD`, list of texts or `{ from, to }`. */
   modelValue?: unknown
   /** The text of the "Other, please specify" option. */
   specify?: unknown
   readOnly?: boolean
   /** The answer, or the text of its "Other, please specify", is missing and the researcher should see it now (FDPG-7). */
   missing?: boolean
+  /**
+   * Why it is shown as missing (FDPG-10), the text-key suffix of `proposal.answerProblem_`: `ANSWER_REQUIRED` (the
+   * default), `ANSWER_RANGE_ORDER` or `ANSWER_INVALID_FORMAT`.
+   */
+  problem?: string
 }>()
 
 const emit = defineEmits<{
@@ -281,6 +344,69 @@ const toggleOptionHelp = (option: IFormElementOption) => {
 }
 
 const setValue = (value: unknown) => emit('update:modelValue', value)
+
+/** FDPG-10 basic styles: one of two fixed width classes; the DataSourceAdmin never writes CSS. */
+const widthClass = computed(() => {
+  if (props.element.width === ElementWidth.Medium) {
+    return 'configured-question--medium'
+  }
+  return props.element.width === ElementWidth.Short ? 'configured-question--short' : undefined
+})
+
+/** The phone keyboard that fits a short text's format (FDPG-10). */
+const inputMode = computed(() => {
+  switch (props.element.format) {
+    case ShortTextFormat.Email:
+      return 'email'
+    case ShortTextFormat.Number:
+      return 'decimal'
+    case ShortTextFormat.Url:
+      return 'url'
+    default:
+      return undefined
+  }
+})
+
+/** The suggestions of a list with suggestions in the screen language; a suggestion offered twice shows once. */
+const suggestions = computed(() => [
+  ...new Set(options.value.map((option) => optionLabel(option).trim()).filter((text) => text.length > 0)),
+])
+
+/**
+ * The entries of a list with suggestions: trimmed, blank ones and repeats left out, each cut to 500 characters, as
+ * the API takes them. No entry left: no answer.
+ */
+const setEntries = (entries: unknown[]) => {
+  const texts = [
+    ...new Set(
+      entries
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim().slice(0, SUGGESTION_MAX_LENGTH))
+        .filter((entry) => entry.length > 0),
+    ),
+  ].slice(0, SUGGEST_LIST_MAX_ENTRIES)
+  setValue(texts.length ? texts : undefined)
+}
+
+const rangeValue = computed(() => {
+  const { from, to } = dateRangeOf(props.modelValue)
+  return from || to ? [from, to] : undefined
+})
+
+/** The calendar answers both dates or none. */
+const setRange = (value: [string, string] | null | undefined) =>
+  setValue(value?.[0] && value?.[1] ? { from: value[0], to: value[1] } : undefined)
+
+/** The text under a question shown as missing (FDPG-7, FDPG-10). */
+const errorText = computed(() => {
+  if (specifyMissing.value) {
+    return t('proposal.configuredForm_pleaseSpecify')
+  }
+  if (props.problem === 'ANSWER_INVALID_FORMAT' && props.element.format) {
+    return t(`proposal.configuredForm_invalidFormat_${props.element.format}`)
+  }
+  return t(`proposal.answerProblem_${props.problem ?? 'ANSWER_REQUIRED'}`)
+})
 </script>
 
 <style lang="scss" scoped>
@@ -389,6 +515,19 @@ const setValue = (value: unknown) => emit('update:modelValue', value)
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* FDPG-10 basic styles: the answer box narrower than the page; the label, help and example keep the full width. */
+  &--medium > :deep(.el-input),
+  &--medium > :deep(.el-select),
+  &--medium > :deep(.el-date-editor) {
+    max-width: 480px;
+  }
+
+  &--short > :deep(.el-input),
+  &--short > :deep(.el-select),
+  &--short > :deep(.el-date-editor) {
+    max-width: 240px;
   }
 }
 </style>
