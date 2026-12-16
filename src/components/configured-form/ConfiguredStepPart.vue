@@ -1,99 +1,63 @@
 <template>
   <div class="configured-step-part" :data-testid="`configured-step-part-${step}`" :data-step="step">
-    <!-- Page 3 asks for the variables before the data source's own questions. -->
-    <VariableSelectionPart
-      v-for="variablePart in variableParts"
-      :key="variablePart.part.key"
-      :proposal-id="proposal._id"
-      :data-source-key="variablePart.part.key"
-      :variable-method="variablePart.variableMethod"
-      :settings="variablePart.settings"
-      :text="variablePart.part.variableText"
-      :disabled="reviewMode"
-      :show-missing="showMissing"
-      @update:text="(value: string) => setVariableText(variablePart.index, value)"
+    <!--
+      WAI-ARIA tabs (PHASE1-RULES decision 9): one tab per configured data source of the application, with its name
+      and status. On page 3 the variables part stands inside its data source's tab, before the own questions (S3).
+    -->
+    <ConfiguredPartTabs
+      v-if="page && tabs.length"
+      ref="partTabs"
+      :tabs="tabs"
+      :id-prefix="`configured-${step}`"
+      :label="t('proposal.configuredForm_tabs')"
     >
-      <!--
-        FDPG-32: Method B's list of waves and variables, inside its data source's part. The slot is given only for
-        Method B, so the part's heading stays off for a method without a block of its own.
-      -->
-      <template v-if="variablePart.variableMethod === VariableMethod.B" #default>
-        <WaveVariableSelection
-          :selections="variablePart.part.waveSelections"
-          :data-source-key="variablePart.part.key"
-          :review-mode="reviewMode"
-          @update:selections="(value?: IWaveSelection[]) => setWaveSelections(variablePart.index, value)"
-        />
-      </template>
-    </VariableSelectionPart>
-
-    <template v-if="page && tabs.length">
-      <!-- WAI-ARIA tabs (PHASE1-RULES decision 9): one tab per configured data source of the application. -->
-      <div
-        class="configured-step-part__tabs"
-        role="tablist"
-        :aria-label="t('proposal.configuredForm_tabs')"
-        @keydown="onTabKeydown"
-      >
-        <button
-          v-for="tab in tabs"
-          :id="tabId(tab.key)"
-          :key="tab.key"
-          ref="tabButtons"
-          type="button"
-          role="tab"
-          class="configured-step-part__tab"
-          :class="{ 'is-active': tab.key === activeTab?.key }"
-          :aria-selected="tab.key === activeTab?.key"
-          :aria-controls="panelId(tab.key)"
-          :tabindex="tab.key === activeTab?.key ? 0 : -1"
-          :data-testid="`configured-tab-${tab.key}`"
-          @click="activeKey = tab.key"
-        >
-          <span class="configured-step-part__tab-name">{{ tab.shortName }}</span>
-          <el-tag
-            v-if="tab.missing > 0"
-            size="small"
-            type="warning"
-            :data-testid="`configured-tab-missing-${tab.key}`"
+      <template #default="{ tab: shown }">
+        <template v-for="tab in [tabOf(shown.key)]" :key="tab.key">
+          <VariableSelectionPart
+            v-if="isVariablesStep"
+            :proposal-id="proposal._id"
+            :data-source-key="tab.key"
+            :variable-method="tab.variableMethod"
+            :settings="tab.form?.variables"
+            :text="tab.part.variableText"
+            :disabled="reviewMode"
+            :show-missing="showMissing"
+            @update:text="(value: string) => setVariableText(tab.index, value)"
           >
-            {{ t('proposal.configuredForm_fieldsMissing', { count: tab.missing }) }}
-          </el-tag>
-          <el-tag v-else-if="tab.form" size="small" type="success" :data-testid="`configured-tab-complete-${tab.key}`">
-            {{ t('proposal.configuredForm_complete') }}
-          </el-tag>
-        </button>
-      </div>
+            <!--
+            FDPG-32: Method B's list of waves and variables, inside its data source's part. The slot is given only for
+            Method B, so the part's heading stays off for a method without a block of its own.
+          -->
+            <template v-if="tab.variableMethod === VariableMethod.B" #default>
+              <WaveVariableSelection
+                :selections="tab.part.waveSelections"
+                :data-source-key="tab.key"
+                :review-mode="reviewMode"
+                @update:selections="(value?: IWaveSelection[]) => setWaveSelections(tab.index, value)"
+              />
+            </template>
+          </VariableSelectionPart>
 
-      <div
-        v-for="tab in tabs"
-        v-show="tab.key === activeTab?.key"
-        :id="panelId(tab.key)"
-        :key="tab.key"
-        role="tabpanel"
-        class="configured-step-part__panel"
-        tabindex="0"
-        :aria-labelledby="tabId(tab.key)"
-      >
-        <el-alert
-          v-if="tab.failed"
-          type="error"
-          :closable="false"
-          :title="t('proposal.configuredForm_loadError')"
-          :data-testid="`configured-tab-error-${tab.key}`"
-        />
-        <ConfiguredQuestionList
-          v-else-if="tab.form"
-          :elements="tab.form.elements"
-          :page="page"
-          :model-value="tab.part.answers ?? {}"
-          :read-only="reviewMode"
-          :show-missing="showMissing"
-          @update:model-value="(answers: ConfiguredAnswers) => setAnswers(tab.index, answers)"
-        />
-        <el-skeleton v-else :rows="3" animated />
-      </div>
-    </template>
+          <el-alert
+            v-if="tab.failed"
+            type="error"
+            :closable="false"
+            :title="t('proposal.configuredForm_loadError')"
+            :data-testid="`configured-tab-error-${tab.key}`"
+          />
+          <ConfiguredQuestionList
+            v-else-if="tab.form"
+            :elements="tab.form.elements"
+            :page="page"
+            :model-value="tab.part.answers ?? {}"
+            :read-only="reviewMode"
+            :show-missing="showMissing"
+            @update:model-value="(answers: ConfiguredAnswers) => setAnswers(tab.index, answers)"
+          />
+          <el-skeleton v-else :rows="3" animated />
+        </template>
+      </template>
+    </ConfiguredPartTabs>
   </div>
 </template>
 
@@ -106,6 +70,8 @@
  * form version the application holds, one tab per data source, and writes the answers into
  * `configuredDataSources[i].answers`. Keep a single root element: NewPage.vue uses v-show on it.
  */
+import ConfiguredPartTabs from '@/components/configured-form/ConfiguredPartTabs.vue'
+import type { IConfiguredPartTab } from '@/components/configured-form/configured-part-tab.types'
 import ConfiguredQuestionList from '@/components/configured-form/ConfiguredQuestionList.vue'
 import { loadReleasedForm } from '@/components/configured-form/released-forms'
 import VariableSelectionPart from '@/components/configured-variables/VariableSelectionPart.vue'
@@ -122,6 +88,7 @@ import {
   questionsOfPage,
   WIZARD_PAGE_OF_STEP,
 } from '@/utils/configured-form'
+import { isFreeTextRequired } from '@/utils/variable-free-text'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -171,74 +138,65 @@ watch(
   { immediate: true },
 )
 
-interface IPartTab {
-  key: string
+interface IPartTab extends IConfiguredPartTab {
   index: number
   part: IConfiguredDataSourcePart
-  shortName: string
+  variableMethod?: VariableMethod
   form?: IFormDefinition
   failed: boolean
-  missing: number
 }
 
-/** A data source without own questions on this page gets no tab; while its form loads it keeps one. */
+const isVariablesStep = computed(() => props.step === CreatPrposalSteps.Variables)
+
+/**
+ * Page 3's required items of a part beside its own questions: the free text (S3). The marked file and the
+ * waves are not required at the hand-in, so they never count as missing.
+ */
+const missingOfVariables = (part: IConfiguredDataSourcePart, form: IFormDefinition, method?: VariableMethod) =>
+  isVariablesStep.value && isFreeTextRequired(method, form.variables) && !part.variableText?.trim() ? 1 : 0
+
+/**
+ * Page 3 gives every data source a tab: it always asks the variables part. On the other pages a data source
+ * without own questions gets no tab; while its form loads it keeps one.
+ */
 const tabs = computed<IPartTab[]>(() =>
   parts.value
     .map((part, index) => {
       const form = forms[versionId(part)]
+      const variableMethod = offeredStore.configuredByKey[part.key]?.variableMethod
+      const missing = form
+        ? missingAnswersOfPage(form.elements, page.value!, part.answers).length +
+          missingOfVariables(part, form, variableMethod)
+        : 0
       return {
         key: part.key,
+        name: offeredStore.configuredByKey[part.key]?.shortName ?? part.key,
         index,
         part,
-        shortName: offeredStore.configuredByKey[part.key]?.shortName ?? part.key,
+        variableMethod,
         form,
         failed: !!failed[versionId(part)],
-        missing: form ? missingAnswersOfPage(form.elements, page.value!, part.answers).length : 0,
+        missing,
+        complete: !!form && missing === 0,
       }
     })
-    .filter((tab) => !tab.form || questionsOfPage(tab.form.elements, page.value!).length > 0),
+    .filter((tab) => isVariablesStep.value || !tab.form || questionsOfPage(tab.form.elements, page.value!).length > 0),
 )
 
-/** The first tab with missing fields opens first (FDPG-7); a click or the arrow keys change it. */
-const activeKey = ref<string>()
-const activeTab = computed(
-  () =>
-    tabs.value.find((tab) => tab.key === activeKey.value) ??
-    tabs.value.find((tab) => tab.missing > 0) ??
-    tabs.value[0],
-)
+/** The tab's own data: the slot of the shared tabs hands back the tab by its key. */
+const tabOf = (key: string) => tabs.value.find((tab) => tab.key === key)!
+
+const partTabs = ref<InstanceType<typeof ConfiguredPartTabs>>()
 
 // "Next Step" opens the first tab with missing fields (PHASE1-RULES decision 9).
 watch(
   () => props.showMissing,
   (showMissing) => {
-    if (showMissing && !activeTab.value?.missing) {
-      activeKey.value = undefined
+    if (showMissing && !partTabs.value?.activeTab?.missing) {
+      partTabs.value?.resetChoice()
     }
   },
 )
-
-const tabId = (key: string) => `configured-tab-${props.step}-${key}`
-const panelId = (key: string) => `configured-panel-${props.step}-${key}`
-
-const tabButtons = ref<HTMLButtonElement[]>([])
-const onTabKeydown = (event: KeyboardEvent) => {
-  const current = tabs.value.findIndex((tab) => tab.key === activeTab.value?.key)
-  const last = tabs.value.length - 1
-  const next: Record<string, number> = {
-    ArrowRight: current >= last ? 0 : current + 1,
-    ArrowLeft: current <= 0 ? last : current - 1,
-    Home: 0,
-    End: last,
-  }
-  if (!(event.key in next)) {
-    return
-  }
-  event.preventDefault()
-  const target = tabs.value[next[event.key]]
-  activeKey.value = target.key
-  tabButtons.value.find((button) => button.id === tabId(target.key))?.focus()
-}
 
 const setAnswers = (index: number, answers: ConfiguredAnswers) => {
   const updated = [...parts.value]
@@ -248,24 +206,7 @@ const setAnswers = (index: number, answers: ConfiguredAnswers) => {
 
 // A data source that was paused after it was chosen stays in the application but is no longer offered, so its
 // record is read one by one rather than taken from the offered list alone.
-onMounted(() =>
-  (proposal.value.configuredDataSources ?? []).forEach((part) => offeredStore.loadOne(part.key)),
-)
-
-/**
- * The variables part of page 3, one per configured data source of the application and nowhere else. It
- * carries the method's own block and the free-text field, so every method has one.
- */
-const variableParts = computed(() =>
-  props.step !== CreatPrposalSteps.Variables
-    ? []
-    : parts.value.map((part, index) => ({
-        part,
-        index,
-        variableMethod: offeredStore.configuredByKey[part.key]?.variableMethod,
-        settings: forms[versionId(part)]?.variables,
-      })),
-)
+onMounted(() => (proposal.value.configuredDataSources ?? []).forEach((part) => offeredStore.loadOne(part.key)))
 
 const setVariableText = (index: number, variableText: string) => {
   const updated = [...parts.value]
@@ -284,45 +225,5 @@ const setWaveSelections = (index: number, waveSelections: IWaveSelection[] | und
 <style scoped lang="scss">
 .configured-step-part {
   margin-top: 24px;
-}
-
-.configured-step-part__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--el-border-color);
-}
-
-.configured-step-part__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 4px 4px 0 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-
-  &.is-active {
-    border-color: var(--el-border-color);
-    background: var(--el-bg-color);
-    margin-bottom: -1px;
-    font-weight: 600;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 2px;
-  }
-}
-
-.configured-step-part__panel {
-  padding: 16px 0;
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-  }
 }
 </style>

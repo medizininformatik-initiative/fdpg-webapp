@@ -9,7 +9,7 @@ import type { IProposal } from '@/types/proposal.types'
 import { mockProposal } from '@/mocks/proposal.mock'
 import { useRouter } from 'vue-router'
 import { RouteName } from '@/types/route-name.enum'
-import ConfiguredPartSummary from '@/components/configured-form/ConfiguredPartSummary.vue'
+import ConfiguredPartsTabbed from '@/components/configured-form/ConfiguredPartsTabbed.vue'
 import ReviewLabel from '@/components/ReviewLabel.vue'
 import { loadConfiguredSummaryParts } from '@/components/configured-form/configured-summary-parts'
 
@@ -190,7 +190,7 @@ describe('ReviewProposal', () => {
         .mapping.find((card: any) => card.key === 'generalProjectInformation')
         .terms.map((term: any) => term.definitions[0][0].key)
 
-    it("shows each part after today's sections and numbers the appendix after it", async () => {
+    it("shows the parts in one tabbed section after today's sections and numbers the appendix after it", async () => {
       vi.mocked(loadConfiguredSummaryParts).mockResolvedValue([summaryPart] as any)
       const proposal = {
         ...JSON.parse(JSON.stringify(mockProposal)),
@@ -201,9 +201,23 @@ describe('ReviewProposal', () => {
       const mounted = await mountWith(proposal)
 
       expect(loadConfiguredSummaryParts).toHaveBeenCalledWith(proposal._id, proposal.configuredDataSources)
-      const summary = mounted.findComponent(ConfiguredPartSummary)
+      const summary = mounted.findComponent(ConfiguredPartsTabbed)
       expect(summary.props('parts')).toEqual([summaryPart])
-      expect(summary.props('numberFrom')).toBe(visibleCount(mounted) + 1)
+      expect(summary.props('number')).toBe(visibleCount(mounted) + 1)
+      expect(mounted.findComponent(ReviewLabel).props('number')).toBe(`${visibleCount(mounted) + 2}`)
+    })
+
+    it('numbers the appendix after the one tabbed section, whatever the number of parts (decision 9)', async () => {
+      vi.mocked(loadConfiguredSummaryParts).mockResolvedValue([summaryPart, { ...summaryPart, key: 'DIFE' }] as any)
+      const mounted = await mountWith({
+        ...JSON.parse(JSON.stringify(mockProposal)),
+        selectedDataSources: [],
+        configuredDataSources: [
+          { key: 'GEMTEX', formVersion: 2 },
+          { key: 'DIFE', formVersion: 1 },
+        ],
+      })
+
       expect(mounted.findComponent(ReviewLabel).props('number')).toBe(`${visibleCount(mounted) + 2}`)
     })
 
@@ -224,7 +238,7 @@ describe('ReviewProposal', () => {
       const mounted = await mountWith(JSON.parse(JSON.stringify(mockProposal)))
 
       expect(loadConfiguredSummaryParts).not.toHaveBeenCalled()
-      expect(mounted.findComponent(ConfiguredPartSummary).exists()).toBe(false)
+      expect(mounted.findComponent(ConfiguredPartsTabbed).exists()).toBe(false)
       expect(mounted.findComponent(ReviewLabel).props('number')).toBe(`${visibleCount(mounted) + 1}`)
       expect(mounted.vm.sections.find((section: any) => section.key === 'projectResponsible').shouldHide).toBeFalsy()
       expect(generalTermKeys(mounted)).toContain('projectDuration')

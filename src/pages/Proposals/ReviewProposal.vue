@@ -81,27 +81,30 @@
       </template>
     </template>
 
-    <!-- B4: each configured data source's own part, read-only; MII and DIfE applications have none. -->
-    <ConfiguredPartSummary
+    <!--
+      B4: each configured data source's own part, read-only; MII and DIfE applications have none. Decision 9 (T-16):
+      one tab per data source, with FDPG-32's waves and variables of a Method B data dictionary in its tab.
+    -->
+    <ConfiguredPartsTabbed
       v-if="configuredParts.length"
       :parts="configuredParts"
-      :number-from="getVisibleSections(sections).length + 1"
-    />
-
-    <!-- FDPG-32: the variables chosen from a Method B data dictionary, with the wave and the file version. -->
-    <WaveSelectionSummary
-      v-for="part in methodBParts"
-      :key="part.key"
-      :data-source-key="part.key"
-      :selections="part.waveSelections ?? []"
-    />
+      :number="getVisibleSections(sections).length + 1"
+    >
+      <template #extra="{ part }">
+        <WaveSelectionSummary
+          v-if="waveSelectionsOf(part.key)"
+          :data-source-key="part.key"
+          :selections="waveSelectionsOf(part.key) ?? []"
+        />
+      </template>
+    </ConfiguredPartsTabbed>
 
     <ReviewLabel
       class="form-label-mt-4"
       title="proposal.appendix"
       headline="h2"
       :counter="uploadsForType.length"
-      :number="`${getVisibleSections(sections).length + configuredParts.length + 1}`"
+      :number="`${getVisibleSections(sections).length + (configuredParts.length ? 1 : 0) + 1}`"
     />
     <DocumentList
       :documents="uploadsForType"
@@ -152,7 +155,7 @@ import { useI18n } from 'vue-i18n'
 import { biosampleSection } from '@/constants/print-structure/biosample-section'
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
 import WaveSelectionSummary from '@/components/data-dictionary/WaveSelectionSummary.vue'
-import ConfiguredPartSummary from '@/components/configured-form/ConfiguredPartSummary.vue'
+import ConfiguredPartsTabbed from '@/components/configured-form/ConfiguredPartsTabbed.vue'
 import type { ConfiguredSummaryPart } from '@/types/configured-print-part.types'
 import { loadConfiguredSummaryParts } from '@/components/configured-form/configured-summary-parts'
 import { hiddenBasicFieldKeys, withoutHiddenBasicFields } from '@/utils/configured-summary.util'
@@ -185,10 +188,9 @@ const sections = computed(() =>
 const proposalData = ref<IProposal>()
 /** B4: the configured parts with their released form versions; empty for MII and DIfE applications. */
 const configuredParts = ref<ConfiguredSummaryPart[]>([])
-/** FDPG-32: the configured parts that hold variables chosen from a Method B data dictionary. */
-const methodBParts = computed(() =>
-  (proposalData.value?.configuredDataSources ?? []).filter((part) => part.waveSelections !== undefined),
-)
+/** FDPG-32: the variables a configured part chose from a Method B data dictionary; none for Method A and C. */
+const waveSelectionsOf = (key: string) =>
+  (proposalData.value?.configuredDataSources ?? []).find((part) => part.key === key)?.waveSelections
 
 const layoutStore = useLayoutStore()
 const router = useRouter()

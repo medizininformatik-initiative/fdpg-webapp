@@ -109,8 +109,9 @@ describe('ConfiguredStepPart.vue, the variables part', () => {
   })
 
   // The TMF pin of the workshops: page 3 asks for the variables, then the free text, then the data source's
-  // own questions.
-  it('stands before the question tabs', async () => {
+  // own questions. Decision 9 (review finding S3): all of it inside the data source's tab, which names it.
+  it("stands inside its data source's tab, before the own questions", async () => {
+    offered.configuredByKey = { GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.A } }
     getVersion.mockResolvedValue({
       ...emptyForm,
       elements: [{ fieldId: 'f1', page: 3, order: 1, type: FormElementType.ShortText, label: { en: 'Cohort' } }],
@@ -118,11 +119,79 @@ describe('ConfiguredStepPart.vue, the variables part', () => {
 
     const { container } = await renderPart(CreatPrposalSteps.Variables)
 
-    const rendered = container.querySelectorAll('[data-testid="part-GEMTEX"], [role="tablist"]')
-    expect([...rendered].map((node) => node.getAttribute('data-testid') ?? 'tablist')).toEqual([
-      'part-GEMTEX',
-      'tablist',
-    ])
+    const panel = container.querySelector('[role="tabpanel"]')!
+    expect(panel.querySelector('[data-testid="part-GEMTEX"]')).not.toBeNull()
+    const order = [...panel.querySelectorAll('[data-testid="part-GEMTEX"], [data-testid="configured-question-f1"]')]
+    expect(order.map((node) => node.getAttribute('data-testid'))).toEqual(['part-GEMTEX', 'configured-question-f1'])
+    expect(screen.getByRole('tab')).toHaveTextContent('GeMTeX')
+  })
+
+  it('gives page 3 a tab even when the form asks no own question there', async () => {
+    await renderPart(CreatPrposalSteps.Variables)
+
+    expect(screen.getByRole('tab')).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('part-GEMTEX'))
+  })
+
+  describe("the tab's status on page 3", () => {
+    const withText = (variableText?: string) =>
+      ({
+        _id: 'p1',
+        configuredDataSources: [{ key: 'GEMTEX', formVersion: 1, answers: {}, variableText }],
+      }) as unknown as IProposal
+
+    it('counts the required free text without an answer', async () => {
+      getVersion.mockResolvedValue({ ...emptyForm, variables: { freeTextRequired: true } })
+
+      await renderPart(CreatPrposalSteps.Variables, false, 'GEMTEX', withText('  '))
+
+      expect(screen.getByTestId('configured-tab-missing-GEMTEX')).toBeInTheDocument()
+      expect(screen.queryByTestId('configured-tab-complete-GEMTEX')).not.toBeInTheDocument()
+    })
+
+    it('reads complete once the required free text is answered', async () => {
+      getVersion.mockResolvedValue({ ...emptyForm, variables: { freeTextRequired: true } })
+
+      await renderPart(CreatPrposalSteps.Variables, false, 'GEMTEX', withText('Age and sex'))
+
+      expect(screen.getByTestId('configured-tab-complete-GEMTEX')).toBeInTheDocument()
+    })
+
+    it("counts Method C's free text, which is always required", async () => {
+      offered.configuredByKey = { GEMTEX: { key: 'GEMTEX', variableMethod: VariableMethod.C } }
+
+      await renderPart(CreatPrposalSteps.Variables, false, 'GEMTEX', withText())
+
+      expect(screen.getByTestId('configured-tab-missing-GEMTEX')).toBeInTheDocument()
+    })
+
+    it('does not count an optional free text, the marked file or the waves', async () => {
+      await renderPart(CreatPrposalSteps.Variables, false, 'GEMTEX', withText())
+
+      expect(screen.getByTestId('configured-tab-complete-GEMTEX')).toBeInTheDocument()
+    })
+
+    it('adds the free text to the missing own questions', async () => {
+      getVersion.mockResolvedValue({
+        ...emptyForm,
+        variables: { freeTextRequired: true },
+        elements: [
+          {
+            fieldId: 'f1',
+            page: 3,
+            order: 1,
+            type: FormElementType.ShortText,
+            label: { en: 'Cohort' },
+            required: true,
+          },
+        ],
+      })
+
+      await renderPart(CreatPrposalSteps.Variables, false, 'GEMTEX', withText())
+
+      // The i18n mock returns the key, so the count is checked through the element's presence only.
+      expect(screen.getByTestId('configured-tab-missing-GEMTEX')).toBeInTheDocument()
+    })
   })
 
   // A data source paused after it was chosen is not on the offered list any more, so page 3 would show nothing

@@ -26,6 +26,33 @@ export const requiredValidationFunc = (
   message: t('general.requiredField'),
 })
 
+/** A field's rules in the wizard's nested rules object: a list of rules, or one rule. */
+const isRuleLeaf = (value: object): boolean => Array.isArray(value) || 'trigger' in value || 'validator' in value
+
+/**
+ * Review finding S4, our reply to TMF row Z-3: in an application to a configured data source, a page's red hints
+ * appear only after its first "Next Step". For every field whose path `isQuiet` names, its rules lose their blur and
+ * change triggers, so typing or leaving a field checks nothing; the wizard's own check (`validateField` on "Next
+ * Step" and on leaving the page) still runs every rule. The other rules are kept as they are. Returns a copy.
+ * @param rules the wizard's rules, nested as the application's fields
+ * @param isQuiet whether the field with this dotted path shows no hint yet
+ */
+export const quietRules = <T>(rules: T, isQuiet: (path: string) => boolean, path = ''): T => {
+  if (rules === null || typeof rules !== 'object') {
+    return rules
+  }
+  if (isRuleLeaf(rules)) {
+    if (!isQuiet(path)) {
+      return rules
+    }
+    const silence = (rule: unknown) => (rule && typeof rule === 'object' ? { ...rule, trigger: [] } : rule)
+    return (Array.isArray(rules) ? rules.map(silence) : silence(rules)) as T
+  }
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, value]) => [key, quietRules(value, isQuiet, path ? `${path}.${key}` : key)]),
+  ) as T
+}
+
 export const maxLengthValidationFunc = (length: number) => ({
   validator: (_rule: FormRules[string], value: string, callback: (error?: Error) => void) => {
     if (!value) {

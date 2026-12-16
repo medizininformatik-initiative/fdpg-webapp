@@ -24,6 +24,7 @@ const release = vi.fn()
 const sendBack = vi.fn()
 const getDataSource = vi.fn()
 const getBasicFields = vi.fn()
+const getVersion = vi.fn()
 const push = vi.fn()
 const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
@@ -38,7 +39,7 @@ vi.mock('@/services/data-source-config/data-source-config.service', () => ({
   DataSourceConfigService: vi.fn().mockImplementation(() => ({ getOne: getDataSource })),
 }))
 vi.mock('@/services/form-definition/form-definition.service', () => ({
-  FormDefinitionService: vi.fn().mockImplementation(() => ({ getBasicFields })),
+  FormDefinitionService: vi.fn().mockImplementation(() => ({ getBasicFields, getVersion })),
 }))
 vi.mock('@/services/config-template/config-template.service', () => ({
   ConfigTemplateService: vi.fn().mockImplementation(() => ({ download: downloadTemplate })),
@@ -187,19 +188,110 @@ const renderPage = async () => {
   await flushPromises()
 }
 
+describe('AdminReleaseDetail.vue, the "Changes" tab (FDPG-17)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getBasicFields.mockResolvedValue(basicFields)
+    getDataSource.mockResolvedValue({ key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.A })
+  })
+
+  const released = (overrides: Partial<IFormDefinition> = {}): IFormDefinition => ({
+    ...formVersion,
+    state: FormDefinitionState.Released,
+    version: 3,
+    ...overrides,
+  })
+
+  it('compares the requested version with the last released one', async () => {
+    getOne.mockResolvedValue(formRequest())
+    getVersion.mockResolvedValue(released({ elements: [] }))
+    await renderPage()
+
+    expect(getVersion).toHaveBeenCalledWith('GEMTEX', 3)
+    const tab = screen.getByTestId('release-changes')
+    expect(tab).toHaveTextContent('admin.releases_changesLead 4 3')
+    const row = tab.querySelector('tr[data-change="added"]')!
+    expect(row).toHaveTextContent('admin.releases_changesType_added')
+    expect(row).toHaveTextContent('Which ward?')
+    expect(row).toHaveTextContent('6. sidebar.ProjectDetails')
+    expect(row).toHaveTextContent('admin.releases_changes_added')
+    expect(screen.getByRole('tab', { name: 'admin.releases_changesTabCount 1' })).toBeInTheDocument()
+  })
+
+  it('names a switched basic field with the label researchers see', async () => {
+    getOne.mockResolvedValue(formRequest())
+    getVersion.mockResolvedValue(
+      released({
+        basicFields: [
+          { key: 'projectTitle', enabled: true, required: true },
+          { key: 'keywords', enabled: true, required: false },
+        ],
+      }),
+    )
+    await renderPage()
+
+    const row = screen.getByTestId('release-changes').querySelector('tr[data-kind="basicField"]')!
+    expect(row).toHaveTextContent('proposal.keywords')
+    expect(row).toHaveTextContent('admin.releases_changes_switchedOff')
+  })
+
+  it('compares a released request with the version before it', async () => {
+    getOne.mockResolvedValue(formRequest({ status: ConfigReleaseStatus.Released, releasedVersion: 4, nextVersion: 5 }))
+    await renderPage()
+
+    expect(getVersion).toHaveBeenCalledWith('GEMTEX', 3)
+  })
+
+  it('says "No change" when the versions ask the same', async () => {
+    getOne.mockResolvedValue(formRequest())
+    getVersion.mockResolvedValue(released())
+    await renderPage()
+
+    expect(screen.getByTestId('release-changes-none')).toHaveTextContent('admin.releases_changesNone 3')
+  })
+
+  it('says "First version" for version 1 and reads nothing', async () => {
+    getOne.mockResolvedValue(formRequest({ nextVersion: 1 }))
+    await renderPage()
+
+    expect(getVersion).not.toHaveBeenCalled()
+    expect(screen.getByTestId('release-changes-first')).toHaveTextContent('admin.releases_changesFirst')
+  })
+
+  it('keeps the review usable when the version before cannot be read', async () => {
+    getOne.mockResolvedValue(formRequest())
+    getVersion.mockRejectedValue(httpError(500))
+    await renderPage()
+
+    expect(screen.getByTestId('release-changes-error')).toHaveTextContent('general.errorFetchingData')
+    expect(screen.getByTestId('release-release')).toBeInTheDocument()
+  })
+
+  it("shows the free text's info text of a Method A version (FDPG-61)", async () => {
+    getOne.mockResolvedValue(
+      formRequest({ formVersion: { ...formVersion, variables: { freeTextInfo: { en: 'Name the waves.' } } } }),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('release-free-text-info')).toHaveTextContent('Name the waves.')
+  })
+})
+
 describe('AdminReleaseDetail.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getBasicFields.mockResolvedValue(basicFields)
     getDataSource.mockResolvedValue({ key: 'GEMTEX', shortName: 'GeMTeX' })
     getOne.mockResolvedValue(formRequest())
+    getVersion.mockResolvedValue({ ...formVersion, state: FormDefinitionState.Released, version: 3 })
   })
 
   it('shows the field list with a basic field the version switched off marked "Not asked"', async () => {
     await renderPage()
 
     const list = screen.getByTestId('release-field-list')
-    expect(list).toHaveTextContent('D2 1.2 admin.releases_basicField_projectTitle')
+    // N5: the label researchers see in the preview, not a second name.
+    expect(list).toHaveTextContent('D2 1.2 proposal.projectTitle')
     expect(list).toHaveTextContent('Which ward?')
     expect(screen.getByTestId('release-not-asked')).toHaveTextContent('admin.releases_notAsked')
   })
@@ -223,10 +315,11 @@ describe('AdminReleaseDetail.vue', () => {
     expect(abbreviation).not.toHaveClass('not-asked')
   })
 
-  it('opens on the field list and previews the version under review in a tab of its own', async () => {
+  it('opens on the changes and previews the version under review in a tab of its own', async () => {
     await renderPage()
 
-    expect(screen.getByTestId('release-field-list')).toBeVisible()
+    expect(screen.getByTestId('release-changes')).toBeVisible()
+    expect(screen.getByTestId('release-field-list')).not.toBeVisible()
     expect(screen.getByTestId('release-preview')).not.toBeVisible()
 
     await fireEvent.click(screen.getByRole('tab', { name: 'admin.releases_previewSlot' }))

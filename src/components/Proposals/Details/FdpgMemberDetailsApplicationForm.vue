@@ -3,6 +3,7 @@
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
     <ProjectComponents />
+    <ConfiguredPartsDetails />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos :project-todos="projectTodos"></ProjectTodos>
@@ -90,6 +91,7 @@
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
 import ProjectComponents from '@/components/ProjectComponents.vue'
+import ConfiguredPartsDetails from '@/components/Proposals/Details/ConfiguredPartsDetails.vue'
 import ContractParticipants from '@/components/ContractParticipants.vue'
 import DetailActionRow from '@/components/DetailActionRow.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'

@@ -3,6 +3,7 @@
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
     <ProjectComponents />
+    <ConfiguredPartsDetails />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos
@@ -75,6 +76,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppendixInfo from '../../AppendixInfo.vue'
 import ProjectComponents from '@/components/ProjectComponents.vue'
+import ConfiguredPartsDetails from '@/components/Proposals/Details/ConfiguredPartsDetails.vue'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
 import useDraftDownload from '@/composables/use-draft-download'
 import { useLocationStore } from '@/stores/locations/location.store'

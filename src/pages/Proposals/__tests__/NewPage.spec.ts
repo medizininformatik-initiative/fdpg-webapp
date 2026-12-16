@@ -28,7 +28,9 @@ import { useMockLocationStore } from '@/stores/locations/__mocks__/location.stor
 import { VariableMethod } from '@/types/data-source-config.types'
 import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
 
-vi.mock('@/validations', () => ({
+vi.mock('@/validations', async (importOriginal) => ({
+  // S4: the real helper that keeps a configured application's checks quiet until its first "Next Step".
+  quietRules: (await importOriginal<typeof import('@/validations')>()).quietRules,
   checkValueShouldBeTrue: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
   maxLengthValidationFunc: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
   numberValidationFunc: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
