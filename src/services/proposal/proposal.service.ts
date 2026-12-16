@@ -26,6 +26,7 @@ import {
   type IDeliveryInfo,
   type ISubDelivery,
   type IProposalStatistics,
+  type IProjectComponentDataAmount,
 } from '@/types/proposal.types'
 import type { DeepPartial } from '@/types/deep-partial.type'
 import type { DirectUpload } from '@/types/upload.types'
@@ -114,6 +115,13 @@ export class ProposalService {
 
   async setDizConditionApproval(id: string, vote: DizConditionApprovalDecision): Promise<void> {
     await this.apiClient.post(`${this.basePath}/${id}/dizConditionApproval`, vote)
+  }
+
+  async setLocationProjectComponents(
+    id: string,
+    projectComponentDataAmounts: IProjectComponentDataAmount[],
+  ): Promise<void> {
+    await this.apiClient.put(`${this.basePath}/${id}/location-project-components`, { projectComponentDataAmounts })
   }
 
   async signContract(id: string, decision: ContractDecision): Promise<IProposal> {
