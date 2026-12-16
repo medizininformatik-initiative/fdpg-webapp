@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { AxiosError, type AxiosResponse } from 'axios'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { clearReleasedForms } from '@/components/configured-form/released-forms'
 import { useConfiguredFormCheck } from '@/composables/use-configured-form-check'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
@@ -15,6 +15,14 @@ vi.mock('vue-i18n', () => ({
 const getVersion = vi.fn()
 vi.mock('@/services/form-definition/form-definition.service', () => ({
   FormDefinitionService: vi.fn().mockImplementation(() => ({ getVersion })),
+}))
+
+const offered = reactive({
+  configuredByKey: {} as Record<string, { variableMethod: string }>,
+  loadOne: vi.fn(),
+})
+vi.mock('@/stores/offered-data-sources/offered-data-sources.store', () => ({
+  useOfferedDataSourcesStore: () => offered,
 }))
 
 const form = (overrides: Partial<IFormDefinition> = {}) =>
@@ -47,6 +55,7 @@ describe('useConfiguredFormCheck (FDPG-7)', () => {
     vi.clearAllMocks()
     clearReleasedForms()
     getVersion.mockResolvedValue(form())
+    offered.configuredByKey = { GEMTEX: { variableMethod: 'A' }, DIFE: { variableMethod: 'C' } }
   })
 
   it('finds the missing required questions of one page and marks only that page as checked', async () => {
@@ -74,6 +83,44 @@ describe('useConfiguredFormCheck (FDPG-7)', () => {
 
     proposal.value.configuredDataSources![0].answers = { texts: 'Letters', cases: '500' }
     expect(check.missingOfPart('GEMTEX')).toEqual([])
+  })
+
+  describe("page 3's free text", () => {
+    const missingText = (key: string, label: string) => ({
+      step: CreatPrposalSteps.Variables,
+      prop: `configuredDataSources.${key}.variableText`,
+      anchorId: `variable-free-text-${key}`,
+      label,
+    })
+
+    it('is always required with Method C, first on page 3 and on no other page', async () => {
+      const proposal = application({}, ['DIFE'])
+      const check = useConfiguredFormCheck(proposal)
+      const missing = await check.checkStep(CreatPrposalSteps.Variables)
+      expect(missing[0]).toEqual(missingText('DIFE', 'proposal.variables_freeTextLabelC'))
+      expect(missing).toHaveLength(2)
+      expect(await check.checkStep(CreatPrposalSteps.Casesohort)).toHaveLength(1)
+
+      proposal.value.configuredDataSources![0].variableText = '  '
+      expect(check.missingOfPart('DIFE')).toHaveLength(3)
+      proposal.value.configuredDataSources![0].variableText = 'Blood pressure'
+      expect(check.missingOfPart('DIFE')).toHaveLength(2)
+    })
+
+    it('is required with Method A and B only when the form version says so', async () => {
+      getVersion.mockResolvedValue(
+        form({ variables: { freeTextRequired: true, freeTextLabel: { en: 'More wishes' } } }),
+      )
+      const check = useConfiguredFormCheck(application({ texts: 'Letters' }))
+      expect(await check.checkStep(CreatPrposalSteps.Variables)).toEqual([missingText('GEMTEX', 'More wishes')])
+    })
+
+    it('does not call a part complete while the method is unknown', async () => {
+      offered.configuredByKey = {}
+      const check = useConfiguredFormCheck(application({ texts: 'Letters', cases: '5' }))
+      await check.checkAll()
+      expect(check.missingOfPart('GEMTEX').map((answer) => answer.label)).toEqual(['proposal.configuredForm_loadError'])
+    })
   })
 
   it('follows the switches of the form for the basic fields', async () => {

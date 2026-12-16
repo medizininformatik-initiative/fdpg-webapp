@@ -155,6 +155,7 @@
       :model-value="text"
       :disabled="disabled"
       :id-suffix="dataSourceKey"
+      :show-missing="showMissing"
       @update:model-value="(value: string) => emit('update:text', value)"
     />
   </section>
@@ -186,6 +187,8 @@ const slots = useSlots()
 const props = defineProps<{
   /** The application; without one nothing can be stored yet. */
   proposalId?: string
+  /** Marks the required free text without an answer in red (FDPG-7). */
+  showMissing?: boolean
   /** The configured data source this part belongs to. */
   dataSourceKey: string
   /** Its variable method: Method A brings the template block, Method B its own part in the slot. */

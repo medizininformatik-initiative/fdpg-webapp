@@ -1,4 +1,5 @@
 import { loadReleasedForm } from '@/components/configured-form/released-forms'
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import type { IFormDefinition, IFormProblem } from '@/types/form-definition.types'
 import type { IFinalCheckMissingAnswer } from '@/types/guide.types'
@@ -10,11 +11,15 @@ import {
   WIZARD_PAGE_OF_STEP,
 } from '@/utils/configured-form'
 import { localizedText } from '@/utils/localized-text.util'
+import { freeTextInputId, freeTextLabel, isFreeTextRequired } from '@/utils/variable-free-text'
 import axios from 'axios'
 import { computed, reactive, type Ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const versionId = (part: IConfiguredDataSourcePart) => `${part.key}@${part.formVersion}`
+
+/** The server's field id of page 3's free text, which is no question of the form. */
+const FREE_TEXT_FIELD_ID = 'variableText'
 
 /** The steps with own questions, in page order. */
 const CHECKED_STEPS = (Object.keys(WIZARD_PAGE_OF_STEP).map(Number) as CreatPrposalSteps[]).sort(
@@ -31,19 +36,21 @@ const CHECKED_STEPS = (Object.keys(WIZARD_PAGE_OF_STEP).map(Number) as CreatPrpo
  */
 export const useConfiguredFormCheck = (proposal: Ref<IProposal | undefined>) => {
   const { t, locale } = useI18n()
+  const offeredStore = useOfferedDataSourcesStore()
 
   const parts = computed<IConfiguredDataSourcePart[]>(() => proposal.value?.configuredDataSources ?? [])
   const forms = reactive<Record<string, IFormDefinition>>({})
   const failed = reactive<Record<string, boolean>>({})
   const checked = reactive(new Set<CreatPrposalSteps>())
 
+  const methodOf = (part: IConfiguredDataSourcePart) => offeredStore.configuredByKey[part.key]?.variableMethod
+
   const loadForm = async (part: IConfiguredDataSourcePart): Promise<void> => {
     const id = versionId(part)
-    if (forms[id]) {
-      return
-    }
     try {
-      forms[id] = await loadReleasedForm(part.key, part.formVersion)
+      // The variable method decides whether page 3's free text is required. The store catches its own errors.
+      await offeredStore.loadOne(part.key)
+      forms[id] ??= await loadReleasedForm(part.key, part.formVersion)
       delete failed[id]
     } catch (error) {
       console.warn(error)
@@ -88,28 +95,48 @@ export const useConfiguredFormCheck = (proposal: Ref<IProposal | undefined>) => 
     if (!page || !form) {
       return []
     }
-    return missingAnswersOfPage(form.elements, page, part.answers).map((element) => ({
+    const questions = missingAnswersOfPage(form.elements, page, part.answers).map((element) => ({
       step,
       prop: `configuredDataSources.${part.key}.${element.fieldId}`,
       anchorId: questionAnchorId(element.fieldId!),
       label: localizedText(element.label, locale.value),
     }))
+    const isTextMissing =
+      step === CreatPrposalSteps.Variables &&
+      isFreeTextRequired(methodOf(part), form.variables) &&
+      !part.variableText?.trim()
+    if (!isTextMissing) {
+      return questions
+    }
+    // Page 3 asks for the free text before the data source's own questions.
+    return [
+      {
+        step,
+        prop: `configuredDataSources.${part.key}.${FREE_TEXT_FIELD_ID}`,
+        anchorId: freeTextInputId(part.key),
+        label: freeTextLabel(methodOf(part), form.variables, locale.value, t),
+      },
+      ...questions,
+    ]
   }
 
-  /** The required own questions of one page without an answer, of every configured data source. */
+  /**
+   * The required own questions of one page without an answer, of every configured data source; on page 3 also the
+   * required free text (FDPG-61).
+   */
   const missingOnStep = (step: CreatPrposalSteps): IFinalCheckMissingAnswer[] =>
     parts.value.flatMap((part) => missingOf(part, step))
 
   /**
-   * The required own questions of one data source without an answer, over all pages, for its line on page 9. A form
-   * that could not be loaded is reported too: its questions are unknown, so the part must not read "Complete".
+   * The same for one data source over all pages, for its line on page 9. A form or method
+   * that could not be loaded is reported too: what it requires is unknown, so the part must not read "Complete".
    */
   const missingOfPart = (key: string): IFinalCheckMissingAnswer[] => {
     const part = parts.value.find((candidate) => candidate.key === key)
     if (!part) {
       return []
     }
-    if (failed[versionId(part)]) {
+    if (failed[versionId(part)] || (forms[versionId(part)] && !methodOf(part))) {
       return [
         {
           step: CHECKED_STEPS[0],
