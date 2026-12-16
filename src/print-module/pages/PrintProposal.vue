@@ -1,7 +1,7 @@
 <template>
   <h1 class="title">{{ t('proposal.mIIUsageApplicationForm') }}</h1>
   <h2>1. {{ t(overviewSection.sectionLabel) }}</h2>
-  <section v-for="(card, cardIdx) in overviewSection.mapping" :key="'card' + cardIdx" role="region">
+  <section v-for="(card, cardIdx) in overviewCards" :key="'card' + cardIdx" role="region">
     <PrintCard
       class="print-region"
       :dto="overview"
@@ -53,19 +53,26 @@
     </template>
   </template>
 
-  <h2>{{ getVisibleSections(sections).length + 2 }}. {{ t(dataPrivacySection.sectionLabel) }}</h2>
+  <!-- B4: each configured data source's own part, read-only; MII and DIfE applications have none. -->
+  <ConfiguredPartSummary
+    v-if="configuredParts.length"
+    :parts="configuredParts"
+    :number-from="getVisibleSections(sections).length + 2"
+  />
+
+  <h2>{{ numberAfterSections + 2 }}. {{ t(dataPrivacySection.sectionLabel) }}</h2>
   <section v-for="(card, cardIdx) in dataPrivacySection.mapping" :key="'privacy-card' + cardIdx" role="region">
     <PrintCard
       class="print-region"
       :dto="dataPrivacyOverview"
       :card="card"
-      :number="`${getVisibleSections(sections).length + 2}.${cardIdx + 1}`"
+      :number="`${numberAfterSections + 2}.${cardIdx + 1}`"
     ></PrintCard>
   </section>
 
   <!-- FDPG-6: the final-check statements confirmed at the latest hand-in, with the texts as they were then. -->
   <template v-if="lastConfirmation">
-    <h2>{{ getVisibleSections(sections).length + 3 }}. {{ t('proposal.finalCheck_statementsTitle') }}</h2>
+    <h2>{{ numberAfterSections + 3 }}. {{ t('proposal.finalCheck_statementsTitle') }}</h2>
     <section role="region" class="print-region" data-testid="print-final-check">
       <p>
         {{
@@ -86,7 +93,7 @@
   <!-- FDPG-32: the variables chosen from a Method B data dictionary: wave, file version and names, as stored. -->
   <template v-if="waveSelections.length">
     <h2>
-      {{ getVisibleSections(sections).length + (lastConfirmation ? 4 : 3) }}.
+      {{ numberAfterSections + (lastConfirmation ? 4 : 3) }}.
       {{ t('proposal.variableSelection_title') }}
     </h2>
     <section
@@ -116,6 +123,9 @@ import { projectUserSection } from '@/constants/print-structure/project-user-sec
 import { requestedDataSection } from '@/constants/print-structure/requested-data-section'
 import { userProjectSection } from '@/constants/print-structure/user-project-section'
 import PrintCard from '@/print-module/components/PrintCard.vue'
+import ConfiguredPartSummary from '@/components/configured-form/ConfiguredPartSummary.vue'
+import type { ConfiguredSummaryPart, IConfiguredPrintPart } from '@/types/configured-print-part.types'
+import { hiddenBasicFieldKeys, withoutHiddenBasicFields, withoutHiddenTerms } from '@/utils/configured-summary.util'
 import { useLocationStore } from '@/stores/locations/location.store'
 import type { DataPrivacyTextsContentKeys } from '@/types/data-privacy.types'
 import type { ILocationKeyLabel } from '@/types/location.types'
@@ -137,7 +147,8 @@ class FailedStateError extends Error {
 }
 
 type extendedWindow = typeof window & {
-  data: IProposal
+  /** `printConfiguredParts`: sent by the API with a configured application only (review finding B4). */
+  data: IProposal & { printConfiguredParts?: IConfiguredPrintPart[] }
   dataPrivacyTexts: any
   dataSources: PlatformIdentifier[]
   locationLookupMap: Record<string, ILocationKeyLabel>
@@ -147,8 +158,22 @@ const proposalData = ref<IProposal>()
 const dataPrivacyTexts = ref<DataPrivacyTextsContentKeys[]>()
 const assignedDataSources = ref<PlatformIdentifier[]>()
 const locationLookupMap = ref<Record<string, ILocationKeyLabel>>({})
+/** B4: the configured parts with their released form versions and answers; empty for MII and DIfE applications. */
+const configuredParts = ref<ConfiguredSummaryPart[]>([])
+const hiddenBasicFields = computed(() => hiddenBasicFieldKeys(configuredParts.value))
 
-const sections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() => [
+const overviewCards = computed(() =>
+  overviewSection.mapping.map((card) => withoutHiddenTerms(card, hiddenBasicFields.value)),
+)
+
+const sections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() =>
+  withoutHiddenBasicFields(allSections.value, hiddenBasicFields.value),
+)
+
+/** The number of the last section before data privacy; the configured parts come right before it. */
+const numberAfterSections = computed(() => getVisibleSections(sections.value).length + configuredParts.value.length)
+
+const allSections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() => [
   applicantSection(locationLookupMap.value),
   projectResponsibilitySection(locationLookupMap.value),
   projectUserSection,
@@ -214,6 +239,10 @@ const setUp = async () => {
     throw new FailedStateError('No Data')
   } else {
     proposalData.value = transformForm(data) as IProposal
+    configuredParts.value = (data.printConfiguredParts ?? []).map((part) => {
+      const stored = data.configuredDataSources?.find((candidate) => candidate.key === part.key)
+      return { ...part, answers: stored?.answers, variableText: stored?.variableText }
+    })
   }
 }
 

@@ -81,6 +81,13 @@
       </template>
     </template>
 
+    <!-- B4: each configured data source's own part, read-only; MII and DIfE applications have none. -->
+    <ConfiguredPartSummary
+      v-if="configuredParts.length"
+      :parts="configuredParts"
+      :number-from="getVisibleSections(sections).length + 1"
+    />
+
     <!-- FDPG-32: the variables chosen from a Method B data dictionary, with the wave and the file version. -->
     <WaveSelectionSummary
       v-for="part in methodBParts"
@@ -94,7 +101,7 @@
       title="proposal.appendix"
       headline="h2"
       :counter="uploadsForType.length"
-      :number="`${getVisibleSections(sections).length + 1}`"
+      :number="`${getVisibleSections(sections).length + configuredParts.length + 1}`"
     />
     <DocumentList
       :documents="uploadsForType"
@@ -110,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import DocumentList from '@/components/Proposals/Details/DocumentList.vue'
 import ReviewLabel from '@/components/ReviewLabel.vue'
 import ReviewAreaLabel from '@/components/ReviewAreaLabel.vue'
@@ -144,14 +152,18 @@ import { useI18n } from 'vue-i18n'
 import { biosampleSection } from '@/constants/print-structure/biosample-section'
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
 import WaveSelectionSummary from '@/components/data-dictionary/WaveSelectionSummary.vue'
+import ConfiguredPartSummary from '@/components/configured-form/ConfiguredPartSummary.vue'
+import type { ConfiguredSummaryPart } from '@/types/configured-print-part.types'
+import { loadConfiguredSummaryParts } from '@/components/configured-form/configured-summary-parts'
+import { hiddenBasicFieldKeys, withoutHiddenBasicFields } from '@/utils/configured-summary.util'
 import { useLocationStore } from '@/stores/locations/location.store'
 import type { ILocationKeyLabel } from '@/types/location.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 
 const authStore = useAuthStore()
 
-const sections = computed(
-  () =>
+const sections = computed(() =>
+  withoutHiddenBasicFields(
     [
       applicantSection(locationMapRef.value),
       projectResponsibilitySection(locationMapRef.value),
@@ -166,9 +178,13 @@ const sections = computed(
       requestedDataSection,
       biosampleSection(authStore.assignedDataSources, proposalData.value?.selectedDataSources),
     ] as DefinitionSection<IProposal, keyof IProposal>[],
+    hiddenBasicFieldKeys(configuredParts.value),
+  ),
 )
 
 const proposalData = ref<IProposal>()
+/** B4: the configured parts with their released form versions; empty for MII and DIfE applications. */
+const configuredParts = ref<ConfiguredSummaryPart[]>([])
 /** FDPG-32: the configured parts that hold variables chosen from a Method B data dictionary. */
 const methodBParts = computed(() =>
   (proposalData.value?.configuredDataSources ?? []).filter((part) => part.waveSelections !== undefined),
@@ -209,6 +225,9 @@ const fetchProposal = async () => {
   try {
     const data = await proposalStore.setCurrentProposal(params.id as string)
     proposalData.value = transformForm(data) as IProposal
+    if (data.configuredDataSources?.length) {
+      configuredParts.value = await loadConfiguredSummaryParts(proposalId.value, data.configuredDataSources)
+    }
 
     const lastDashboard = layoutStore.lastDashboard
     layoutStore.setBreadcrumbs([
@@ -219,7 +238,7 @@ const fetchProposal = async () => {
       {
         name: RouteName.ProposalDetails,
         params: data._id ? { id: data._id } : undefined,
-        displayName: data.projectAbbreviation,
+        displayName: projectDisplayName(data),
       },
     ])
   } catch (error) {
