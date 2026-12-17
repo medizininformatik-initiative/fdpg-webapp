@@ -34,7 +34,9 @@
         <template #default="{ row }">
           <template v-if="row.kind === ConfigReleaseKind.WaveFile && !row.targetMissing">
             <span class="mono">{{ row.targetName }}</span>
-            <small class="muted block">{{ t('admin.releases_variables', { n: row.targetVariables ?? 0 }) }}</small>
+            <small class="muted block">{{
+              t('admin.releases_variables', { n: row.targetVariables ?? 0 }, row.targetVariables ?? 0)
+            }}</small>
           </template>
           <template v-else-if="row.kind === ConfigReleaseKind.Template && !row.targetMissing">
             <span class="mono">{{ row.targetName }}</span>
@@ -141,11 +143,14 @@ const note = (request: IConfigRelease) => localizedText(request.changeNote, loca
 const waveText = (request: IConfigRelease) =>
   request.wave ? t('admin.releases_wave', { wave: request.wave }) : t('admin.releases_noWave')
 
-/** The version a wave file brings with it; for a form version or a template, the number the release gives. */
+/**
+ * The version a wave file brings with it; for a form version or a template, the number the release gives, gave or
+ * would have given before the send-back. A request sent back before the API kept that number has none.
+ */
 const versionText = (request: IConfigRelease) =>
   request.kind === ConfigReleaseKind.WaveFile
     ? (request.targetVersion ?? '?')
-    : (request.releasedVersion ?? request.nextVersion ?? '?')
+    : (request.releasedVersion ?? request.sentBackVersion ?? request.nextVersion)
 
 const requestTitle = (request: IConfigRelease) => {
   const params = {
@@ -154,9 +159,10 @@ const requestTitle = (request: IConfigRelease) => {
     version: versionText(request),
     wave: waveText(request),
   }
-  return request.kind === ConfigReleaseKind.WaveFile
-    ? t('admin.releases_titleWave', params)
-    : t('admin.releases_title', params)
+  if (request.kind === ConfigReleaseKind.WaveFile) {
+    return t('admin.releases_titleWave', params)
+  }
+  return t(params.version === undefined ? 'admin.releases_titleNoVersion' : 'admin.releases_title', params)
 }
 
 const open = (request: IConfigRelease) => {

@@ -34,6 +34,8 @@ export interface IConfigRelease {
   decidedAt?: string
   sendBackReason?: string
   releasedVersion?: number
+  /** The number a release would have given a form version or a template that Admin sent back. */
+  sentBackVersion?: number
   /** The number a release would give now. Form versions and templates only. */
   nextVersion?: number
   /** A wave file's own version, which a release does not change; a template's version once it is released. */

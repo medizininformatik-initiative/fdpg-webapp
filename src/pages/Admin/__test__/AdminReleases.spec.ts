@@ -24,8 +24,7 @@ vi.mock('vue-router', () => ({ useRouter: vi.fn(() => ({ push })) }))
 // because a reviewer has to see who asked and what changed.
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn(() => ({
-    t: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key,
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${Object.values(params).join(' ')}` : key),
     locale: ref('en'),
   })),
 }))
@@ -152,6 +151,28 @@ describe('AdminReleases.vue', () => {
     await renderPage()
 
     expect(screen.getByTestId('releases-waiting')).toHaveTextContent('admin.releases_targetReplaced')
+  })
+
+  it('keeps the version a sent-back form version would have got in its title (feedback 2, point 2)', async () => {
+    const formSentBack = { ...released, _id: 'r5', status: ConfigReleaseStatus.SentBack, releasedVersion: undefined }
+    getAll.mockResolvedValue([{ ...formSentBack, sentBackVersion: 1 }])
+
+    await renderPage()
+
+    const history = screen.getByTestId('releases-history')
+    expect(history).toHaveTextContent('admin.releases_title')
+    expect(history).toHaveTextContent(/admin\.releases_title GeMTeX admin\.releases_kind_FORM_VERSION 1/)
+    expect(history).not.toHaveTextContent('?')
+  })
+
+  it('leaves the number out of a form version sent back before the API kept it', async () => {
+    getAll.mockResolvedValue([{ ...released, status: ConfigReleaseStatus.SentBack, releasedVersion: undefined }])
+
+    await renderPage()
+
+    const history = screen.getByTestId('releases-history')
+    expect(history).toHaveTextContent('admin.releases_titleNoVersion')
+    expect(history).not.toHaveTextContent('?')
   })
 
   it('opens the review of a request', async () => {

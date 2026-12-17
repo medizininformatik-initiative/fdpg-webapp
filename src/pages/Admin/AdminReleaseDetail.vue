@@ -248,7 +248,13 @@
             </dd>
             <dt>{{ t('admin.releases_variablesLabel') }}</dt>
             <dd data-testid="release-variable-count">
-              {{ t('admin.releases_variables', { n: request.waveFile.summary.variables }) }}
+              {{
+                t(
+                  'admin.releases_variables',
+                  { n: request.waveFile.summary.variables },
+                  request.waveFile.summary.variables,
+                )
+              }}
             </dd>
           </dl>
 
@@ -444,15 +450,20 @@ const waveText = computed(() =>
   request.value?.wave ? t('admin.releases_wave', { wave: request.value.wave }) : t('admin.releases_noWave'),
 )
 
-/** A wave file brings its own version; a form version or a template gets its number from the release. */
-const targetVersionText = computed(() => {
+/**
+ * A wave file brings its own version; a form version or a template gets its number from the release. A request
+ * sent back keeps the number it would have got; one sent back before the API kept that number has none.
+ */
+const knownVersion = computed(() => {
   if (!request.value) {
-    return ''
+    return undefined
   }
   return request.value.kind === ConfigReleaseKind.WaveFile
     ? (request.value.targetVersion ?? '?')
-    : String(request.value.releasedVersion ?? request.value.nextVersion ?? '?')
+    : (request.value.releasedVersion ?? request.value.sentBackVersion ?? request.value.nextVersion)
 })
+
+const targetVersionText = computed(() => String(knownVersion.value ?? '?'))
 
 const decidedVersion = computed(() =>
   request.value?.kind === ConfigReleaseKind.WaveFile
@@ -470,9 +481,10 @@ const requestTitle = computed(() => {
     version: targetVersionText.value,
     wave: waveText.value,
   }
-  return request.value.kind === ConfigReleaseKind.WaveFile
-    ? t('admin.releases_titleWave', params)
-    : t('admin.releases_title', params)
+  if (request.value.kind === ConfigReleaseKind.WaveFile) {
+    return t('admin.releases_titleWave', params)
+  }
+  return t(knownVersion.value === undefined ? 'admin.releases_titleNoVersion' : 'admin.releases_title', params)
 })
 
 const statusText = computed(() =>

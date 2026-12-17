@@ -242,6 +242,28 @@ describe('AdminReleaseDetail.vue, the "Changes" tab (FDPG-17)', () => {
     expect(getVersion).toHaveBeenCalledWith('GEMTEX', 3)
   })
 
+  it('names the version a sent-back request would have got in its title (feedback 2, point 2)', async () => {
+    getOne.mockResolvedValue(
+      formRequest({
+        status: ConfigReleaseStatus.SentBack,
+        sendBackReason: 'Zu wenig',
+        nextVersion: undefined,
+        sentBackVersion: 1,
+      }),
+    )
+    await renderPage()
+
+    const title = screen.getByRole('heading', { level: 2 })
+    expect(title.textContent).toMatch(/^admin\.releases_title \S+ admin\.releases_kind_FORM_VERSION 1 /)
+  })
+
+  it('leaves the number out of the title of a request sent back before the API kept it', async () => {
+    getOne.mockResolvedValue(formRequest({ status: ConfigReleaseStatus.SentBack, nextVersion: undefined }))
+    await renderPage()
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/^admin\.releases_titleNoVersion /)
+  })
+
   it('says "No change" when the versions ask the same', async () => {
     getOne.mockResolvedValue(formRequest())
     getVersion.mockResolvedValue(released())
