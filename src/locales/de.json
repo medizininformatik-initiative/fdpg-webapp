@@ -1008,7 +1008,6 @@
     "configuredForm_previewLead": "Das Formular, wie Forschende es sehen. Was Sie hier eingeben, wird nicht gespeichert.",
     "configuredForm_notAsked": "Nicht gefragt",
     "configuredForm_emptyPage": "Diese Seite fragt für diese Datenquelle nichts ab.",
-    "configuredForm_institution": "Einrichtung",
     "configuredForm_help": "Hilfe zu \"{label}\"",
     "configuredForm_tabs": "Datenquellen",
     "configuredForm_fieldsMissing": "Fehlende Angaben: {count}",
