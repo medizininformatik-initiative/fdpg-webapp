@@ -1,7 +1,8 @@
 <template>
-  <!-- FDPG-6, FDPG-28: "Add a picture". PNG or JPEG up to 2 MB, with its alternative text in German and English.
-       The API checks the type again from the file's bytes and refuses anything else, SVG included. -->
+  <!-- FDPG-6, FDPG-28: "Add a picture". PNG, JPEG or SVG up to 2 MB, with its alternative text in German and
+       English. The API checks the type again from the file's content, refuses anything else and cleans an SVG. -->
   <el-dialog
+    class="fdpg-input-frame"
     :model-value="modelValue"
     :title="t('textImage.dialogTitle')"
     width="600px"
@@ -60,7 +61,7 @@
 import {
   TEXT_IMAGE_ACCEPT,
   TEXT_IMAGE_LIMITS,
-  TEXT_IMAGE_TYPES,
+  isTextImageFile,
   type ITextImage,
   type ITextImageUploaded,
 } from '@/types/text-image.types'
@@ -123,7 +124,7 @@ const onFileChange = (event: Event) => {
   if (!chosen) {
     return
   }
-  if (!TEXT_IMAGE_TYPES.includes(chosen.type)) {
+  if (!isTextImageFile(chosen)) {
     fileError.value = t('textImage.wrongType')
     return
   }

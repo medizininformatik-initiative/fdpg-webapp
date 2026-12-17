@@ -43,7 +43,7 @@ export class FormDefinitionService {
     return response.data
   }
 
-  /** FDPG-6: "Add picture" in the notes. PNG or JPEG, at most 2 MB. */
+  /** FDPG-6: "Add picture" in the notes. PNG, JPEG or SVG, at most 2 MB. */
   async uploadNotesImage(key: string, file: File): Promise<ITextImageUploaded> {
     const formData = new FormData()
     formData.append('file', file)

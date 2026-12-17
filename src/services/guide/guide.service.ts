@@ -37,7 +37,7 @@ export class GuideService {
     return response.data
   }
 
-  /** Admin uploads a picture for an image block of the draft (PNG or JPEG, at most 2 MB). */
+  /** Admin uploads a picture for an image block of the draft (PNG, JPEG or SVG, at most 2 MB). */
   async uploadImage(file: File): Promise<ITextImageUploaded> {
     const formData = new FormData()
     formData.append('file', file)

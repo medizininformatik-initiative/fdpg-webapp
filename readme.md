@@ -164,9 +164,10 @@ These apply to the Phase 1 delivery A build (December 2026).
   (`"files": []`). Use `yarn type-check`, which checks against `tsconfig.vitest.json`. On this
   revision it reports about 330 errors (16 December 2026), most of them in code older than Phase 1,
   so judge a change by whether it adds errors.
-- Pictures in the guide page, in a data source's notes and in the template guidance must be PNG or
-  JPEG, at most 2 MB. SVG is refused, because the API does not scan uploads (`AV_ENABLED=false`)
-  and SVG can carry script.
+- Pictures in the guide page, in a data source's notes and in the template guidance must be PNG,
+  JPEG or SVG, at most 2 MB. SVG is accepted and sanitized by the API before it is stored, and the
+  web app shows every picture through `<img>` only. Uploads are still not scanned
+  (`AV_ENABLED=false`).
 - Pictures are not printed in the PDF. The print application prints the confirmed final-check
   statements, not the guide page or the notes.
 - The PDF service does not build the print application. It serves its own copy of the

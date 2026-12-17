@@ -26,9 +26,23 @@ export const TEXT_IMAGE_LIMITS = {
   guidanceImages: 20,
 } as const
 
-/** PNG and JPEG only. SVG is refused because it can carry script. The API reads the real type from the bytes. */
-export const TEXT_IMAGE_ACCEPT = 'image/png,image/jpeg'
-export const TEXT_IMAGE_TYPES = ['image/png', 'image/jpeg']
+/**
+ * PNG, JPEG and SVG. The API reads the real type from the content and removes script, event handlers and external
+ * references from an SVG before it stores it. Pictures are only ever shown through `<img>` (`FdpgTextImage.vue`).
+ */
+export const TEXT_IMAGE_ACCEPT = 'image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg'
+export const TEXT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml']
+/** File endings checked when the browser reports no type for a file. */
+export const TEXT_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'svg']
+
+/** A first check in the browser: the declared type, or the file ending when the browser declares none. */
+export const isTextImageFile = (file: Pick<File, 'name' | 'type'>): boolean => {
+  if (file.type) {
+    return TEXT_IMAGE_TYPES.includes(file.type)
+  }
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+  return file.name.includes('.') && TEXT_IMAGE_EXTENSIONS.includes(extension)
+}
 
 /** Whether both alternative texts are given. */
 export const hasBothAltTexts = (image: Pick<ITextImage, 'alt'>): boolean =>
