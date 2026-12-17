@@ -49,8 +49,8 @@
 <script setup lang="ts">
 /**
  * "Basic fields on this page" (FDPG-13, FDPG-7): one row per basic field of the page, with its switch and
- * "Required" as the catalogue allows. The texts are the shared D2 names; the data source only switches. A basic
- * field the form asks as a question ("Type of use", FDPG-7) is shown with the questions, not here.
+ * "Required" as the catalogue allows. The texts are the shared labels researchers see; the data source only
+ * switches. A basic field the form asks as a question ("Type of use", FDPG-7) is shown with the questions, not here.
  */
 import {
   BasicFieldRequired,
@@ -85,7 +85,7 @@ const rowsByKey = computed(() => new Map(props.rows.map((row) => [row.key, row])
 const rowOf = (key: string): IBasicFieldSetting => rowsByKey.value.get(key) ?? { key, enabled: false, required: false }
 const parentOff = (field: IBasicField) => !!field.parent && !rowOf(field.parent).enabled
 
-/** The D2 names, shared with Admin's field list (FDPG-60). */
+/** The labels researchers see, as in the preview and Admin's field list (review N5). */
 const nameOf = (key: string) => t(basicFieldNameKey(key))
 
 const setRow = (key: string, change: Partial<IBasicFieldSetting>) => {

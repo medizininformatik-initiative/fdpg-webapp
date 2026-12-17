@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FormElementType, type IFormElement } from '@/types/form-definition.types'
 import {
+  BASIC_FIELD_LABEL_KEYS,
   basicFieldNameKey,
   chosenOptionIds,
   isSpecifyChosen,
@@ -55,11 +56,16 @@ describe('configured-form utils (FDPG-10)', () => {
     expect(questionsOfPage(elements, 4).map((question) => question.fieldId)).toEqual(['a', 'b'])
   })
 
-  it('names the three basic fields added later as researchers see them, the others by their D2 name (FDPG-7)', () => {
+  it('names every basic field as researchers see it, as the preview does (FDPG-7, review N5)', () => {
     expect(basicFieldNameKey('projectAbbreviation')).toBe('proposal.projectAbbreviation')
     expect(basicFieldNameKey('projectDuration')).toBe('proposal.projectDuration')
     expect(basicFieldNameKey('projectResponsible')).toBe('proposal.projectResponsible')
-    expect(basicFieldNameKey('projectTitle')).toBe('admin.releases_basicField_projectTitle')
-    expect(basicFieldNameKey('typeOfUse')).toBe('admin.releases_basicField_typeOfUse')
+    expect(basicFieldNameKey('projectTitle')).toBe('proposal.projectTitle')
+    expect(basicFieldNameKey('projectFunding')).toBe('proposal.projectFunding')
+    expect(basicFieldNameKey('typeOfUse')).toBe('proposal.typeOfUse')
+    for (const key of Object.keys(BASIC_FIELD_LABEL_KEYS)) {
+      expect(basicFieldNameKey(key)).toBe(BASIC_FIELD_LABEL_KEYS[key])
+    }
+    expect(basicFieldNameKey('unknownField')).toBe('unknownField')
   })
 })

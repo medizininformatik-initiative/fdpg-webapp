@@ -69,20 +69,12 @@ export const BASIC_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   projectResponsible: 'proposal.projectResponsible',
 }
 
-/** The basic fields added to the catalogue later (FDPG-7). They have no D2 name of their own. */
-const FIELDS_NAMED_AS_RESEARCHERS_SEE_THEM: ReadonlySet<string> = new Set([
-  'projectAbbreviation',
-  'projectDuration',
-  'projectResponsible',
-])
-
 /**
- * The text key of a basic field's name in the form editor, the release dialog and Admin's field list: the D2 name
- * (`admin.releases_basicField_<key>`, FDPG-60), or, for the three fields added later (FDPG-7), the label researchers
- * see, so they read the same everywhere.
+ * The text key of a basic field's name in the form editor, the release dialog and Admin's field list: the label
+ * researchers see, as in the preview, so a field reads the same everywhere (review N5, Maria's finding C1,
+ * 17 December 2026). A key the web app does not know yet shows as itself.
  */
-export const basicFieldNameKey = (key: string): string =>
-  FIELDS_NAMED_AS_RESEARCHERS_SEE_THEM.has(key) ? BASIC_FIELD_LABEL_KEYS[key]! : `admin.releases_basicField_${key}`
+export const basicFieldNameKey = (key: string): string => BASIC_FIELD_LABEL_KEYS[key] ?? key
 
 /** The id of a question's block on its page, which page 9's link to a missing answer scrolls to (FDPG-7). */
 export const questionAnchorId = (fieldId: string): string => `configured-question-${fieldId}`

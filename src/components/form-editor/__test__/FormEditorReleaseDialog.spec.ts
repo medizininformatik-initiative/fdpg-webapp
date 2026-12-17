@@ -63,7 +63,7 @@ describe('FormEditorReleaseDialog.vue (FDPG-13)', () => {
     expect(list).toContain('Edited')
     expect(list).toContain('Back')
     expect(list).toContain('Gone')
-    expect(list).toContain('admin.releases_basicField_keywords: admin.formEditor_basicStateOff')
+    expect(list).toContain('proposal.keywords: admin.formEditor_basicStateOff')
     expect(list).not.toContain('admin.formEditor_noChanges')
     expect(screen.getByText('admin.formEditor_changesAgainst{"version":1}')).toBeTruthy()
   })

@@ -128,6 +128,7 @@
               v-for="language in LANGUAGES"
               :key="language"
               v-model="option.label[language]"
+              class="form-editor-settings__option-label"
               size="small"
               :aria-label="t('admin.formEditor_optionLabel', { n: index + 1, language: languageName(language) })"
               :placeholder="languageName(language)"
@@ -135,14 +136,15 @@
             <el-checkbox
               v-if="isChoice"
               :model-value="!!option.specify"
+              class="form-editor-settings__option-specify"
               size="small"
               :data-testid="`form-editor-option-specify-${index}`"
               @update:model-value="(on: string | number | boolean) => setSpecify(index, !!on)"
             >
               {{ t('admin.formEditor_optionSpecify') }}
             </el-checkbox>
-            <span v-if="!isChoice" />
             <el-button
+              class="form-editor-settings__option-remove"
               size="small"
               text
               :icon="Close"
@@ -507,20 +509,32 @@ const setTrigger = (fieldId: string | undefined) => {
     width: 100%;
   }
 
+  // C2 (Maria, 17 December 2026): the settings panel is narrow, so each language of an option gets a line of its own,
+  // with the remove button beside the first and "+ text" below.
   &__option {
     display: grid;
-    grid-template-columns: 1fr 1fr auto auto;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
     align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  &__option-label,
+  &__option-specify {
+    grid-column: 1;
+  }
+
+  &__option-remove {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   &__option-help {
-    grid-column: 1 / -1;
+    grid-column: 1;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
   &__language {

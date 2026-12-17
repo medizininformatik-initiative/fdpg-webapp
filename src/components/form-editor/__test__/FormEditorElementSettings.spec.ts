@@ -282,7 +282,8 @@ describe('FormEditorBasicFields.vue (FDPG-13)', () => {
     expect(wrapper.find('[data-testid="form-editor-basic-fundingReferenceNumber"]').text()).toContain(
       'admin.formEditor_withParent',
     )
-    expect(wrapper.text()).toContain('admin.releases_basicField_projectFunding')
+    expect(wrapper.text()).toContain('proposal.projectFunding')
+    expect(wrapper.text()).not.toContain('admin.releases_basicField_')
   })
 
   it('switching the funding question off takes "Required" off it and switches the reference number off', async () => {
