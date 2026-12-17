@@ -128,6 +128,15 @@ describe('ConfigTemplateVersions.vue', () => {
     expect(screen.getByTestId('template-empty')).toBeInTheDocument()
   })
 
+  it('keeps a space between the version and the file name (feedback 2, point 6)', async () => {
+    getAll.mockResolvedValue([template({ _id: 'r', version: 2, status: TemplateStatus.Released })])
+    await renderPart()
+
+    expect(screen.getByTestId('template-r').textContent).toContain(
+      'admin.template_version {"version":2} variables.xlsx',
+    )
+  })
+
   it("says whether a version is in FDPG's format or the data source's own layout", async () => {
     getAll.mockResolvedValue([
       template({ _id: 'own', fdpgFormat: false, columns: ['Variable', 'Comment'] }),

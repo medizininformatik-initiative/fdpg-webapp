@@ -41,7 +41,10 @@
       <div class="version__top">
         <div class="version__main">
           <div>
-            <strong v-if="template.version">{{ t('admin.template_version', { version: template.version }) }}</strong>
+            <template v-if="template.version">
+              <strong>{{ t('admin.template_version', { version: template.version }) }}</strong
+              >{{ ' ' }}
+            </template>
             <span class="mono">{{ template.fileName }}</span> · {{ fileSize(template.fileSize) }}
           </div>
           <small class="muted">

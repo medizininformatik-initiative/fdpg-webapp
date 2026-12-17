@@ -53,10 +53,13 @@
         <div class="file__top">
           <div class="file__main">
             <div>
-              <strong v-if="file.version">{{ t('dataDictionary.version', { version: file.version }) }}</strong>
+              <template v-if="file.version">
+                <strong>{{ t('dataDictionary.version', { version: file.version }) }}</strong
+                >{{ ' ' }}
+              </template>
               <span class="mono">{{ file.fileName }}</span> · {{ fileSize(file.fileSize) }}
               <template v-if="file.readable">
-                · {{ t('dataDictionary.variables', { n: file.summary.variables }) }}
+                · {{ t('dataDictionary.variables', { n: file.summary.variables }, file.summary.variables) }}
               </template>
             </div>
             <small class="muted">
@@ -68,11 +71,11 @@
               {{ t(`dataDictionary.status_${file.status}`) }}
             </el-tag>
             <el-tag v-if="file.summary.errors" size="small" type="danger" data-testid="wave-file-errors">
-              {{ t('dataDictionary.errorCount', { n: file.summary.errors }) }}
+              {{ t('dataDictionary.errorCount', { n: file.summary.errors }, file.summary.errors) }}
             </el-tag>
             <el-tag v-else size="small" type="success">{{ t('dataDictionary.noErrors') }}</el-tag>
             <el-tag v-if="file.summary.warnings" size="small" type="warning" data-testid="wave-file-warnings">
-              {{ t('dataDictionary.warningCount', { n: file.summary.warnings }) }}
+              {{ t('dataDictionary.warningCount', { n: file.summary.warnings }, file.summary.warnings) }}
             </el-tag>
           </span>
         </div>

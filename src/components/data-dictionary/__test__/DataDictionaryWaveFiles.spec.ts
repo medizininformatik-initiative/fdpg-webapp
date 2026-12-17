@@ -123,6 +123,13 @@ describe('DataDictionaryWaveFiles.vue', () => {
     expect(screen.getByTestId('wave-files-empty')).toBeInTheDocument()
   })
 
+  it('keeps a space between the version and the file name (feedback 2, point 6)', async () => {
+    getAll.mockResolvedValue([file({ _id: 'r', status: WaveFileStatus.Released })])
+    await renderPart()
+
+    expect(screen.getByTestId('wave-file-r').textContent).toContain('dataDictionary.version {"version":"1.0.0"} ')
+  })
+
   it('groups the files by wave, says what researchers see, and lists replaced versions', async () => {
     getAll.mockResolvedValue([
       file({ _id: 'd', version: '1.1.0', status: WaveFileStatus.Draft }),
