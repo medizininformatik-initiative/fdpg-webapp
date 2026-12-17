@@ -2082,7 +2082,12 @@
     "freeText_infoDe": "Info text (German)",
     "freeText_infoEn": "Info text (English)",
     "freeText_infoHint": "Optional. Researchers open it with the \"?\" next to the field.",
-    "template_refusedMacros": "Files with macros are not accepted. Save the file again as .xlsx or .csv without macros and upload it."
+    "template_refusedMacros": "Files with macros are not accepted. Save the file again as .xlsx or .csv without macros and upload it.",
+    "dsHome_visible": "Visible to researchers",
+    "dsHome_notVisible": "Not visible to researchers yet",
+    "dsHome_visibleHint": "Researchers can choose {name} on page 1 of a new application.",
+    "dsHome_noRecord": "Admin has not created this data source in the registry yet.",
+    "dsHome_activeByAdmin": "Admin switches it on in the registry when everything else is done."
   },
   "dataDictionary": {
     "files": "Files of the data dictionary",
@@ -2161,7 +2166,7 @@
   },
   "textImage": {
     "dialogTitle": "Add a picture",
-    "rules": "PNG or JPEG, at most 2 MB. Other formats, SVG included, are not accepted.",
+    "rules": "PNG, JPEG or SVG, at most 2 MB. Other formats are not accepted.",
     "chooseFile": "Picture file",
     "altDe": "Alternative text, German",
     "altEn": "Alternative text, English",
@@ -2169,7 +2174,7 @@
     "altHint": "Describe what the picture shows, for people who cannot see it.",
     "altRequired": "Enter the alternative text of every picture in German and English.",
     "upload": "Upload",
-    "wrongType": "Only PNG and JPEG pictures are accepted.",
+    "wrongType": "Only PNG, JPEG and SVG pictures are accepted.",
     "tooLarge": "The picture is larger than 2 MB.",
     "uploadFailed": "The picture could not be uploaded. Try again.",
     "notLoaded": "The picture could not be loaded.",

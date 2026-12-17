@@ -2080,7 +2080,12 @@
     "freeText_infoDe": "Infotext (Deutsch)",
     "freeText_infoEn": "Infotext (Englisch)",
     "freeText_infoHint": "Optional. Forschende öffnen ihn mit dem „?“ neben dem Feld.",
-    "template_refusedMacros": "Dateien mit Makros werden nicht angenommen. Speichern Sie die Datei erneut als .xlsx oder .csv ohne Makros und laden Sie sie hoch."
+    "template_refusedMacros": "Dateien mit Makros werden nicht angenommen. Speichern Sie die Datei erneut als .xlsx oder .csv ohne Makros und laden Sie sie hoch.",
+    "dsHome_visible": "Für Forschende sichtbar",
+    "dsHome_notVisible": "Noch nicht für Forschende sichtbar",
+    "dsHome_visibleHint": "Forschende können {name} auf Seite 1 eines neuen Antrags wählen.",
+    "dsHome_noRecord": "Admin hat diese Datenquelle noch nicht im Register angelegt.",
+    "dsHome_activeByAdmin": "Admin schaltet sie im Register ein, wenn alles andere erledigt ist."
   },
   "dataDictionary": {
     "files": "Dateien des Datenkatalogs",
@@ -2159,7 +2164,7 @@
   },
   "textImage": {
     "dialogTitle": "Bild hinzufügen",
-    "rules": "PNG oder JPEG, höchstens 2 MB. Andere Formate, auch SVG, werden nicht angenommen.",
+    "rules": "PNG, JPEG oder SVG, höchstens 2 MB. Andere Formate werden nicht angenommen.",
     "chooseFile": "Bilddatei",
     "altDe": "Alternativtext, Deutsch",
     "altEn": "Alternativtext, Englisch",
@@ -2167,7 +2172,7 @@
     "altHint": "Beschreiben Sie, was das Bild zeigt, für Menschen, die es nicht sehen können.",
     "altRequired": "Geben Sie für jedes Bild den Alternativtext auf Deutsch und Englisch ein.",
     "upload": "Hochladen",
-    "wrongType": "Nur PNG- und JPEG-Bilder werden angenommen.",
+    "wrongType": "Nur PNG-, JPEG- und SVG-Bilder werden angenommen.",
     "tooLarge": "Das Bild ist größer als 2 MB.",
     "uploadFailed": "Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
     "notLoaded": "Das Bild konnte nicht geladen werden.",
