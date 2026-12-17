@@ -11,6 +11,7 @@ import {
   type IFdpgChecklist,
   type IParticipant,
   type IProjectAssignee,
+  type IProjectComponentUpdate,
   type IProposal,
   type IProposalDetail,
   type IProposalMarkConditionAcceptedReturnDto,
@@ -25,6 +26,7 @@ import {
   type IDeliveryInfo,
   type ISubDelivery,
   type IProposalStatistics,
+  type IProjectComponentDataAmount,
 } from '@/types/proposal.types'
 import type { DeepPartial } from '@/types/deep-partial.type'
 import type { DirectUpload } from '@/types/upload.types'
@@ -113,6 +115,13 @@ export class ProposalService {
 
   async setDizConditionApproval(id: string, vote: DizConditionApprovalDecision): Promise<void> {
     await this.apiClient.post(`${this.basePath}/${id}/dizConditionApproval`, vote)
+  }
+
+  async setLocationProjectComponents(
+    id: string,
+    projectComponentDataAmounts: IProjectComponentDataAmount[],
+  ): Promise<void> {
+    await this.apiClient.put(`${this.basePath}/${id}/location-project-components`, { projectComponentDataAmounts })
   }
 
   async signContract(id: string, decision: ContractDecision): Promise<IProposal> {
@@ -305,6 +314,10 @@ export class ProposalService {
 
   async updateDeadlines(proposalId: string, deadlines: Deadlines): Promise<void> {
     await this.apiClient.put(`${this.basePath}/${proposalId}/deadlines`, deadlines)
+  }
+
+  async updateProjectComponents(proposalId: string, projectComponents: IProjectComponentUpdate[]): Promise<void> {
+    await this.apiClient.put(`${this.basePath}/${proposalId}/project-components`, { projectComponents })
   }
 
   async uploadManualCohort(

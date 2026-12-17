@@ -79,8 +79,10 @@ const locationMap = computed(() => Object.fromEntries(props.allLocations.map((lo
 watch(
   () => props.modelValue,
   (newVal) => {
-    checkAll.value = newVal.length === props.allLocations.length
-    indeterminate.value = newVal.length > 0 && newVal.length < props.allLocations.length
+    // A new registration form has no locations yet, so the value can be undefined
+    const selectedCount = newVal?.length ?? 0
+    checkAll.value = selectedCount === props.allLocations.length
+    indeterminate.value = selectedCount > 0 && selectedCount < props.allLocations.length
   },
   { deep: true, immediate: true },
 )
@@ -94,8 +96,8 @@ const handleCheckAll = (val: CheckboxValueType) => {
 }
 
 const setMinimumSelection = () => {
-  if (vModel.value.length <= 0 && props.minimumSelection.length > 0) {
-    vModel.value.push(...props.minimumSelection)
+  if ((vModel.value?.length ?? 0) <= 0 && props.minimumSelection.length > 0) {
+    vModel.value = [...props.minimumSelection]
   }
 }
 

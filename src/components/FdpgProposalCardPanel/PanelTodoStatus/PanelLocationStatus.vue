@@ -1,19 +1,17 @@
 <template>
-  <PanelTodoStatus
-    :icon-class="stateMap[proposal.locationState].icon"
-    :style-class="stateMap[proposal.locationState].styleClass"
-    :message="stateMap[proposal.locationState].message"
-  />
+  <PanelTodoStatus :icon-class="status.icon" :style-class="status.styleClass" :message="status.message" />
 </template>
 
 <script setup lang="ts">
 import type { TranslationSchema } from '@/plugins/i18n'
 import type { IProposalDetail } from '@/types/proposal.types'
 import { LocationState } from '@/types/proposal.types'
+import { isFinishedBeforeLocationSigned } from '@/utils/project-status-handling/finished-before-signature.util'
 import type { PropType } from 'vue'
+import { computed } from 'vue'
 import PanelTodoStatus from './PanelTodoStatus.vue'
 
-defineProps({
+const props = defineProps({
   proposal: {
     type: Object as PropType<IProposalDetail>,
     required: true,
@@ -24,6 +22,13 @@ interface ILocationState {
   message: TranslationSchema
   icon: string
   styleClass: string
+}
+
+// Same text as the project page for a site that had not signed when FDPG finished the project.
+const finishedBeforeSigning: ILocationState = {
+  message: 'projectStatus.LOC_PROJECT_FINISHED_BEFORE_SIGNATURE',
+  icon: 'fa-solid fa-ban',
+  styleClass: 'pending',
 }
 
 const stateMap: Record<LocationState, ILocationState> = {
@@ -93,4 +98,10 @@ const stateMap: Record<LocationState, ILocationState> = {
     styleClass: 'pending',
   },
 }
+
+const status = computed(() =>
+  isFinishedBeforeLocationSigned(props.proposal.status, props.proposal.locationState)
+    ? finishedBeforeSigning
+    : stateMap[props.proposal.locationState],
+)
 </script>

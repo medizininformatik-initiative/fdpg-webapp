@@ -366,6 +366,7 @@ export enum ProjectHistoryType {
   ContractSystemRejected = 'CONTRACT_SYSTEM_REJECTED',
   ContractingSkipped = 'CONTRACTING_SKIPPED',
   FdpgLocationVoteReverted = 'FDPG_LOCATION_VOTE_REVERTED',
+  LocationProjectComponentsChange = 'LOCATION_PROJECT_COMPONENTS_CHANGE',
   ParticipantAdded = 'PARTICIPANT_ADDED',
   ParticipantRemoved = 'PARTICIPANT_REMOVED',
   ParticipantUpdated = 'PARTICIPANT_UPDATED',
@@ -501,6 +502,12 @@ export interface IIsDoneOverview {
   fields: IsDoneDetail[]
 }
 
+// The patient number a location gives for one ticked project component (FDPG-48 follow-up)
+export interface IProjectComponentDataAmount {
+  projectComponentId: string
+  dataAmount: number
+}
+
 export interface IConditionalApproval {
   location: string
   isAccepted: boolean
@@ -508,6 +515,10 @@ export interface IConditionalApproval {
   dataAmount: number
   uploadId?: string
   conditionReasoning?: string
+  // Ids of the project components the location ticked; absent for answers given before FDPG-48
+  projectComponentIds?: string[]
+  // Patient number per ticked project component; absent for answers given before the FDPG-48 follow-up
+  projectComponentDataAmounts?: IProjectComponentDataAmount[]
   _id: string
   createdAt: Date
   reviewedAt?: string
@@ -519,6 +530,10 @@ export interface IUacApproval {
   location: string
   dataAmount: number
   isContractSigned?: boolean
+  // Ids of the project components the location ticked; absent for answers given before FDPG-48
+  projectComponentIds?: string[]
+  // Patient number per ticked project component; absent for answers given before the FDPG-48 follow-up
+  projectComponentDataAmounts?: IProjectComponentDataAmount[]
   _id: string
   createdAt: Date
   signedAt?: string
@@ -605,6 +620,8 @@ export interface IProposal {
   selectedDataSources: PlatformIdentifier[]
   registerInfo?: IRegisterInfo
   registerFormId?: string
+  // The status FINISHED_PROJECT was entered from; sent to FDPG only.
+  statusBeforeFinish?: ProposalStatus
   // LOCATION Tasks --->
   // The following arrays should be used as a flow.
   // One location should only be in one state at the same time
@@ -639,7 +656,21 @@ export interface IProposal {
   type: ProposalType
   dataDelivery?: IDataDelivery
   projectAssignee?: IProjectAssignee
+  // Stored from LOCATION_CHECK on, derived from the types of use before (entries without _id)
+  projectComponents?: IProjectComponent[]
   contractingSkipped: boolean
+}
+
+export interface IProjectComponent {
+  _id?: string
+  name: string
+  crossedOut: boolean
+}
+
+export interface IProjectComponentUpdate {
+  _id?: string
+  name: string
+  crossedOut?: boolean
 }
 
 export enum FdpgTaskType {
@@ -803,6 +834,8 @@ export interface IDeliveryInfo {
   forwardedOnDate?: Date // forwarded or canceled date
   fetchedResultsOn?: Date
   dms: string
+  deliveredLocationCount?: number // sent only to DIZ members
+  locationCount?: number // sent only to DIZ members: rows that are not CANCELED
 }
 
 export interface ISubDelivery {

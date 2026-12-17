@@ -2,6 +2,7 @@
   <el-container class="diz-proposal-details-page">
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
+    <ProjectComponents />
     <AppendixInfo></AppendixInfo>
     <ReviewMemberCohortSelection
       v-if="proposalStore.currentProposal?.selectedDataSources?.includes?.(PlatformIdentifier.Mii)"
@@ -15,6 +16,7 @@
     <DIZDetailSection editable :project-todos="locationTodos" :is-disabled="proposalStore.currentProposal?.isLocked" />
     <ContractParticipants v-if="showContractingParticipants" />
     <LocationVotePanel v-if="showLocationVotePanel" />
+    <ProjectDMSOverview v-if="showDeliverySection" />
     <ProjectPublications v-if="showPublications"></ProjectPublications>
 
     <ProjectHistory />
@@ -45,6 +47,7 @@
 
 <script setup lang="ts">
 import AppendixInfo from '@/components/AppendixInfo.vue'
+import ProjectComponents from '@/components/ProjectComponents.vue'
 import DeclineDialog from '@/components/DeclineDialog.vue'
 import FdpgCheckNotes from '@/components/FdpgCheckNotes.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
@@ -57,6 +60,7 @@ import QuickInfo from '@/components/QuickInfo.vue'
 import SignDialog from '@/components/SignDialog.vue'
 import ContractParticipants from '@/components/ContractParticipants.vue'
 import LocationVotePanel from '@/components/LocationVotePanel.vue'
+import ProjectDMSOverview from '@/components/DataDelivery/ProjectDMSOverview.vue'
 import useNotifications from '@/composables/use-notifications'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
@@ -64,15 +68,29 @@ import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { IButtonConfig } from '@/types/button-config.interface'
 import { CommentType } from '@/types/comment.interface'
 import type { DizApprovalDecision } from '@/types/diz-approval.types'
+import {
+  CONDITION_ANSWER_SENT_KEY,
+  CONDITION_ANSWER_SETTLE_KEY,
+  type ConditionAnswerHooks,
+  type ConditionLockReason,
+  type ConditionReviewMode,
+} from '@/types/diz-condition-approval.types'
 import type { IProjectTodo } from '@/types/project-todo.interface'
-import { LocationState, ProposalStatus, type IEditAdditionalLocationProposalInformation } from '@/types/proposal.types'
+import {
+  LocationState,
+  ProposalStatus,
+  type IEditAdditionalLocationProposalInformation,
+  type IProjectComponentDataAmount,
+} from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import type { IQuickInfo } from '@/types/quick-info.interface'
 import { RouteName } from '@/types/route-name.enum'
 import type { ContractDecision } from '@/types/sign-contract.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import type { UploadFile } from 'element-plus'
-import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import axios from 'axios'
+import { BadRequestError } from '@/types/bad-request-error.enum'
+import { computed, onMounted, provide, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
@@ -113,6 +131,19 @@ const currentProposalStatus = [
   ProposalStatus.FinishedProject,
   ProposalStatus.ReadyToArchive,
 ]
+
+// Statuses in which a location sees the data delivery section: the same as on the FDPG page.
+// The API sends the delivery data to DIZ members only in these statuses.
+const DELIVERY_SECTION_STATUSES: readonly ProposalStatus[] = [
+  ProposalStatus.ExpectDataDelivery,
+  ProposalStatus.DataResearch,
+  ProposalStatus.DataCorrupt,
+  ProposalStatus.FinishedProject,
+  ProposalStatus.ReadyToArchive,
+  ProposalStatus.Archived,
+]
+
+const showDeliverySection = computed(() => DELIVERY_SECTION_STATUSES.includes(status.value))
 const router = useRouter()
 
 const layoutStore = useLayoutStore()
@@ -121,6 +152,16 @@ const { showErrorMessage, showSuccessMessage } = useNotifications()
 const locationStore = useLocationStore()
 
 const locationMapRef: Ref<Record<string, ILocation>> = ref({})
+
+// True once the answer to the UAC conditions was sent; the step then lets the page go without the unsent-answer
+// warning (decision D6)
+const isConditionAnswerSent = ref(false)
+provide(CONDITION_ANSWER_SENT_KEY, isConditionAnswerSent)
+// The step's component auto-save is settled before ✓ or ✗ sends the answer, so the two never run at the same time
+let conditionAnswerHooks: ConditionAnswerHooks | undefined
+provide(CONDITION_ANSWER_SETTLE_KEY, (hooks) => {
+  conditionAnswerHooks = hooks
+})
 
 const possibleLocations = computed(() =>
   (proposalStore?.currentProposal?.userProject?.addressees?.desiredLocations ?? [])
@@ -138,6 +179,7 @@ const rejectConditionCheck = async (declineReason: string) => {
       value: false,
       declineReason,
     })
+    isConditionAnswerSent.value = true
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
@@ -145,23 +187,61 @@ const rejectConditionCheck = async (declineReason: string) => {
   }
 }
 
-const acceptConditionCheck = async (dataAmount: number, conditionReasoning?: string) => {
+const hasErrorCode = (error: unknown, code: BadRequestError): boolean =>
+  axios.isAxiosError(error) &&
+  (error.response?.data?.errors ?? []).some((apiError: { code?: string }) => apiError.code === code)
+
+// Loads the stored state again after an error. A failed reload (for example, the network is down) keeps the screen;
+// the error message is already shown.
+const reloadAfterError = async () => {
+  try {
+    await proposalStore.setCurrentProposal(proposalId.value)
+  } catch {
+    // keep the screen
+  }
+}
+
+// The same error handling for both routes of the answer: the selection error means the list changed in the
+// meantime, 403 means the answer can no longer be changed this way. Both reload the page to the stored state.
+const showComponentAnswerError = async (error: unknown) => {
+  if (hasErrorCode(error, BadRequestError.ProjectComponentSelectionInvalid)) {
+    showErrorMessage(t('proposal.projectComponentsChangedMeanwhile'))
+    await reloadAfterError()
+  } else if (axios.isAxiosError(error) && error.response?.status === 403) {
+    showErrorMessage(t('proposal.componentAnswerNotChangeable'))
+    await reloadAfterError()
+  } else {
+    showErrorMessage(t('general.failedSubmit'))
+  }
+}
+
+// Returns whether the answer was sent
+const acceptConditionCheck = async (
+  dataAmount: number,
+  conditionReasoning?: string,
+  projectComponentDataAmounts?: IProjectComponentDataAmount[],
+): Promise<boolean> => {
   try {
     await proposalStore.setDizConditionApproval(proposalId.value, {
       value: true,
       dataAmount,
       conditionReasoning,
+      projectComponentDataAmounts: projectComponentDataAmounts ?? [],
     })
-    showSuccessMessage(t('general.submitted'))
-    await router.push({ name: RouteName.Dashboard })
   } catch (error) {
-    showErrorMessage(t('general.failedSubmit'))
+    await showComponentAnswerError(error)
+    return false
   }
+  isConditionAnswerSent.value = true
+  showSuccessMessage(t('general.submitted'))
+  await router.push({ name: RouteName.Dashboard })
+  return true
 }
 
 const setDizApproval = async (decision: DizApprovalDecision) => {
   try {
     await proposalStore.setDizApproval(proposalId.value, decision)
+    isConditionAnswerSent.value = true
     showSuccessMessage(t('general.submitted'))
     await router.push({ name: RouteName.Dashboard })
   } catch (error) {
@@ -298,7 +378,7 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
   ]
 
   const [conditionalApproval] = currentProposal.conditionalApprovals
-  const isConditionFdpgAccepted = conditionalApproval?.isAccepted && conditionalApproval?.reviewedAt
+  const isConditionFdpgAccepted = !!(conditionalApproval?.isAccepted && conditionalApproval?.reviewedAt)
 
   const isEditable =
     !isConditionFdpgAccepted &&
@@ -315,12 +395,53 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
       return []
     }
 
+    // The API sends a DIZ member only its own location in these lists.
+    const isExcluded = (currentProposal.requestedButExcludedLocations ?? []).length > 0
+    const hasSigned =
+      (currentProposal.signedContracts ?? []).length > 0 ||
+      !!conditionalApproval?.isContractSigned ||
+      !!uacVote?.isContractSigned
+    // Once FDPG has accepted the condition or the location has signed, the answer is read-only (decisions D2, D3)
+    const getMode = (): ConditionReviewMode => {
+      if (!afterLocationCheck) {
+        return isEditable ? 'full' : 'readonly'
+      }
+      if (currentProposal.status !== ProposalStatus.Contracting || isExcluded) {
+        return 'readonly'
+      }
+      return hasSigned || isConditionFdpgAccepted ? 'readonly' : 'full'
+    }
+    const mode = getMode()
+    // The step names these two reasons for a read-only answer; other read-only states show no reason
+    const getLockReason = (): ConditionLockReason | undefined => {
+      if (mode !== 'readonly') {
+        return undefined
+      }
+      const isLockableState =
+        !isExcluded &&
+        currentProposal.status === (afterLocationCheck ? ProposalStatus.Contracting : ProposalStatus.LocationCheck)
+      if (!isLockableState) {
+        return undefined
+      }
+      if (hasSigned) {
+        return 'signed'
+      }
+      return isConditionFdpgAccepted ? 'accepted' : undefined
+    }
+    // A positive answer that FDPG has not declined: its ticks and numbers then save themselves (decision D6)
+    const hasPositiveAnswer =
+      !!uacVote || !!(conditionalApproval && !(conditionalApproval.reviewedAt && !conditionalApproval.isAccepted))
+
     return [
       {
         title: t('proposal.reviewUacConditionTitle'),
         description: t('proposal.reviewUacConditionDescription'),
-        action: (decision: boolean, dataAmount?: number, updatedConditionReasoning?: string) =>
-          handleConditionDecision(decision, dataAmount, updatedConditionReasoning),
+        action: (
+          decision: boolean,
+          dataAmount?: number,
+          updatedConditionReasoning?: string,
+          projectComponentDataAmounts?: IProjectComponentDataAmount[],
+        ) => handleConditionDecision(decision, dataAmount, updatedConditionReasoning, projectComponentDataAmounts),
         type: 'condition-check',
         testId: 'todo__button__review__uac__condition',
         condition: (conditionalApproval
@@ -328,9 +449,19 @@ const getCheckContractTodo = (afterLocationCheck = false): IProjectTodo[] => {
               ...conditionDraft,
               dataAmount: conditionalApproval.dataAmount,
               conditionReasoning: conditionalApproval.conditionReasoning,
+              projectComponentIds: conditionalApproval.projectComponentIds,
+              projectComponentDataAmounts: conditionalApproval.projectComponentDataAmounts,
             }
-          : conditionDraft) ?? { conditionReasoning: '', dataAmount: uacVote.dataAmount },
-        readonly: afterLocationCheck ? currentProposal.status !== ProposalStatus.Contracting : !isEditable,
+          : conditionDraft) ?? {
+          conditionReasoning: '',
+          dataAmount: uacVote.dataAmount,
+          projectComponentIds: uacVote.projectComponentIds,
+          projectComponentDataAmounts: uacVote.projectComponentDataAmounts,
+        },
+        readonly: mode === 'readonly',
+        conditionMode: mode,
+        autoSaveComponents: mode === 'full' && hasPositiveAnswer,
+        conditionLockReason: getLockReason(),
         additionalData: { isDraft: !!conditionDraft },
       },
     ]
@@ -348,15 +479,28 @@ const updateAdditionalInformation = async (additionalInformation: IEditAdditiona
   }
 }
 
-const handleConditionDecision = async (decision: boolean, dataAmount?: number, updatedConditionReasoning?: string) => {
-  if (decision === true) {
-    if (!dataAmount) {
-      showErrorMessage(t('general.failedSubmit'))
-      return
-    }
-    await acceptConditionCheck(dataAmount, updatedConditionReasoning)
-  } else {
+const handleConditionDecision = async (
+  decision: boolean,
+  dataAmount?: number,
+  updatedConditionReasoning?: string,
+  projectComponentDataAmounts?: IProjectComponentDataAmount[],
+) => {
+  const hooks = conditionAnswerHooks
+  if (decision !== true) {
+    await hooks?.settleBeforeAnswer(false)
     isDeclineDialogOpen.value = true
+    return
+  }
+  // ✓ sends the components as they are once the auto-save has settled, not as they were at the click
+  const componentsToSend = (await hooks?.settleBeforeAnswer(true)) ?? projectComponentDataAmounts
+  if (!dataAmount) {
+    showErrorMessage(t('general.failedSubmit'))
+    hooks?.answerFailed()
+    return
+  }
+  const isSent = await acceptConditionCheck(dataAmount, updatedConditionReasoning, componentsToSend)
+  if (!isSent) {
+    hooks?.answerFailed()
   }
 }
 

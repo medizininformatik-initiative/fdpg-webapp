@@ -81,6 +81,10 @@ describe('UacMemberDetailsApplicationForm', () => {
       expect(wrapper).toBeTruthy()
     })
 
+    it('renders the project components area', () => {
+      expect(wrapper.findComponent({ name: 'ProjectComponents' }).exists()).toBe(true)
+    })
+
     beforeEach(() => {
       vi.clearAllMocks()
 
