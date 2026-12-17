@@ -91,10 +91,12 @@
         data-testid="form-editor-waiting"
       >
         {{
-          t('admin.formEditor_waitingText', {
-            version: editor.pendingRequest.value?.nextVersion ?? '',
-            live: editor.live.value?.version ?? '-',
-          })
+          editor.live.value
+            ? t('admin.formEditor_waitingText', {
+                version: editor.pendingRequest.value?.nextVersion ?? '',
+                live: editor.live.value.version,
+              })
+            : t('admin.formEditor_waitingTextFirst', { version: editor.pendingRequest.value?.nextVersion ?? '' })
         }}
       </el-alert>
       <el-alert

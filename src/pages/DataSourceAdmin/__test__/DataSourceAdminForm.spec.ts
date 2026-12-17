@@ -222,6 +222,34 @@ describe('DataSourceAdminForm.vue (FDPG-13)', () => {
     expect(screen.queryByTestId('form-editor-request')).toBeNull()
   })
 
+  it('does not name a live version while the first version waits (feedback 2, point 3)', async () => {
+    getAll.mockResolvedValue([request(ConfigReleaseStatus.Pending, { nextVersion: 1 })])
+    getOne.mockResolvedValue({
+      ...request(ConfigReleaseStatus.Pending),
+      formVersion: form(FormDefinitionState.Pending),
+    })
+    await renderPage()
+    const banner = screen.getByTestId('form-editor-waiting').textContent ?? ''
+    expect(banner).toContain('admin.formEditor_waitingTextFirst')
+    expect(banner).not.toContain('"live"')
+  })
+
+  it('names the live version while a later version waits', async () => {
+    getAll.mockResolvedValue([
+      request(ConfigReleaseStatus.Released, { releasedVersion: 1 }),
+      request(ConfigReleaseStatus.Pending, { _id: 'r2', nextVersion: 2 }),
+    ])
+    getVersion.mockResolvedValue(released)
+    getOne.mockResolvedValue({
+      ...request(ConfigReleaseStatus.Pending, { _id: 'r2', nextVersion: 2 }),
+      formVersion: form(FormDefinitionState.Pending),
+    })
+    await renderPage()
+    expect(screen.getByTestId('form-editor-waiting').textContent).toContain(
+      'admin.formEditor_waitingText{"version":2,"live":1}',
+    )
+  })
+
   it("shows Admin's reason on a draft that was sent back", async () => {
     getDraft.mockResolvedValue(form(FormDefinitionState.SentBack))
     getAll.mockResolvedValue([
