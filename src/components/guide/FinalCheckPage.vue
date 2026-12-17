@@ -28,16 +28,18 @@
                     {{ t('proposal.finalCheck_answersMissing', { count: part.missing.length }) }}
                   </span>
                   <ul class="final-check__missing">
+                    <!-- The question first, then the page it is on (Maria, 17 December 2026: no leading colon). -->
                     <li v-for="answer in part.missing" :key="answer.prop">
-                      <el-link
+                      <span>{{ answer.label }}</span
+                      >{{ ' ('
+                      }}<el-link
                         type="primary"
                         :data-testid="`final-check-missing-${answer.prop}`"
                         @click="emit('goToAnswer', answer)"
                       >
                         {{ t('proposal.finalCheck_pageNumber', { page: pageNumberOf(answer.step) }) }} ·
-                        {{ t(stepTitleKey(answer.step)) }}
-                      </el-link>
-                      <span>: {{ answer.label }}</span>
+                        {{ t(stepTitleKey(answer.step)) }} </el-link
+                      >{{ ')' }}
                     </li>
                   </ul>
                 </template>

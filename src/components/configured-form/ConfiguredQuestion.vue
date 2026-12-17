@@ -457,10 +457,16 @@ const errorText = computed(() => {
     gap: 8px;
   }
 
+  /*
+   * An option's help box sits inside Element Plus's choice group, which sets its font size (and the checkbox
+   * group's line height) to 0: without its own, the box opens empty (Maria, 17 December 2026).
+   */
   &__help {
     background: var(--el-fill-color-light);
     padding: 8px 12px;
     white-space: pre-wrap;
+    font-size: var(--el-font-size-base);
+    line-height: 1.5;
   }
 
   &__required {

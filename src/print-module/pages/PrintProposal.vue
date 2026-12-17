@@ -185,19 +185,35 @@ const sections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() =>
 /** The number of the last section before data privacy; the configured parts come right before it. */
 const numberAfterSections = computed(() => getVisibleSections(sections.value).length + configuredParts.value.length)
 
+/** The application holds a configured data source, and so never MII (FDPG-26: never both). */
+const isConfiguredApplication = computed(() => (proposalData.value?.configuredDataSources?.length ?? 0) > 0)
+
+/**
+ * The data sources the MII-only parts are shown for. A PDF is also made for whoever downloads it, with that
+ * person's data sources, and a researcher holds MII; a configured application must still print none of MII's
+ * parts, which its wizard never asked (Maria, 17 December 2026).
+ */
+const miiRuleDataSources = computed(() => (isConfiguredApplication.value ? [] : assignedDataSources.value))
+
+/** MII's requested data (wizard page 4) is asked only when MII is chosen. */
+const requestedData = computed<DefinitionSection<IProposal, 'requestedData'>>(() => ({
+  ...requestedDataSection,
+  shouldHide: isConfiguredApplication.value,
+}))
+
 const allSections = computed<DefinitionSection<IProposal, keyof IProposal>[]>(() => [
   applicantSection(locationLookupMap.value),
   projectResponsibilitySection(locationLookupMap.value),
   projectUserSection,
   participantSection(locationLookupMap.value),
   userProjectSection(
-    assignedDataSources.value,
+    miiRuleDataSources.value,
     locationLookupMap.value,
     proposalData.value?.selectedDataSources,
-    (proposalData.value?.configuredDataSources?.length ?? 0) > 0,
+    isConfiguredApplication.value,
   ),
-  requestedDataSection,
-  biosampleSection(assignedDataSources.value, proposalData.value?.selectedDataSources),
+  requestedData.value,
+  biosampleSection(miiRuleDataSources.value, proposalData.value?.selectedDataSources),
 ])
 
 const { t, locale } = useI18n()

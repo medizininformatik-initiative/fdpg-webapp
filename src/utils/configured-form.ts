@@ -61,12 +61,13 @@ export const BASIC_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   projectFunding: 'proposal.projectFunding',
   fundingReferenceNumber: 'proposal.fundingReferenceNumber',
   personalDetails: 'proposal.personalDetails',
-  institution: 'proposal.configuredForm_institution',
+  institution: 'proposal.detailsOfTheInstitutionFacility',
   participants: 'proposal.participatingScientists',
   projectDetails: 'proposal.projectDetails',
   projectAbbreviation: 'proposal.projectAbbreviation',
   projectDuration: 'proposal.projectDuration',
   projectResponsible: 'proposal.projectResponsible',
+  projectUser: 'proposal.projectUser',
 }
 
 /**

@@ -80,6 +80,7 @@ const cohortsCard = (
 const projectDetailsCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'projectDetails',
   cardLabel: 'proposal.projectDetails',
@@ -126,6 +127,8 @@ const projectDetailsCard = (
       label: 'proposal.biometric',
       size: 24,
       definitions: [[{ key: 'biometric' }]],
+      // Asked with MII only; a configured application's wizard never shows it (Maria, 17 December 2026).
+      shouldHide: isConfiguredApplication,
     },
   ],
 })
@@ -413,12 +416,13 @@ const userProjectCards = (
 ) =>
   [
     generalProjectInformationCard,
-    projectDetailsCard(assignedDataSources, selectedDataSources),
+    projectDetailsCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
     ethicVoteCard(assignedDataSources, selectedDataSources),
     recontactCard(assignedDataSources, selectedDataSources),
     propertyRightsCard(assignedDataSources, selectedDataSources),
-    plannedPublicationCardEmpty,
-    plannedPublicationCard,
+    // MII asks for planned publications; a configured application's wizard does not (FDPG-26).
+    { ...plannedPublicationCardEmpty, shouldHide: isConfiguredApplication },
+    { ...plannedPublicationCard, shouldHide: isConfiguredApplication },
     addresseesCard(assignedDataSources, locationMap, selectedDataSources),
     typeOfUseCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
     cohortsCard(assignedDataSources, selectedDataSources),

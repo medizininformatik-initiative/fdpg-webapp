@@ -179,6 +179,45 @@ describe('PrintProposal', () => {
       expect(mounted.findComponent(ConfiguredPartSummary).exists()).toBe(true)
     })
 
+    it("prints none of MII's parts, also when a researcher who holds MII downloads it", async () => {
+      ;(window as any).dataSources = ['MII']
+      const mounted = await mountWith(configured())
+      const vm = mounted.vm as any
+
+      const titles = headings(mounted)
+      expect(titles.some((title) => title.endsWith('proposal.informationOnTheRequestedData'))).toBe(false)
+      expect(titles.some((title) => title.endsWith('proposal.selectedBioSamples'))).toBe(false)
+      const userProject = vm.sections.find((section: any) => section.key === 'userProject')
+      const visible = userProject.mapping.filter((card: any) => !card.shouldHide)
+      const cardKeys = visible.map((card: any) => card.key)
+      expect(cardKeys).not.toContain('plannedPublication')
+      expect(cardKeys).not.toContain('ethicVote')
+      const details = userProject.mapping.find((card: any) => card.key === 'projectDetails')
+      const shown = details.terms.filter((term: any) => !term.shouldHide).map((term: any) => term.label)
+      expect(shown).not.toContain('proposal.biometric')
+      expect(shown).not.toContain('proposal.simpleProjectDescription')
+      expect(shown).toContain('proposal.literature')
+      ;(window as any).dataSources = undefined
+    })
+
+    it("still prints MII's parts of an MII application for a researcher who holds MII", async () => {
+      ;(window as any).dataSources = ['MII']
+      const mounted = await mountWith(mockProposal)
+      const vm = mounted.vm as any
+
+      expect(headings(mounted).some((title) => title.endsWith('proposal.informationOnTheRequestedData'))).toBe(true)
+      const userProject = vm.sections.find((section: any) => section.key === 'userProject')
+      const details = userProject.mapping.find((card: any) => card.key === 'projectDetails')
+      const shown = details.terms.filter((term: any) => !term.shouldHide).map((term: any) => term.label)
+      expect(shown).toEqual(expect.arrayContaining(['proposal.biometric', 'proposal.simpleProjectDescription']))
+      expect(
+        userProject.mapping
+          .filter((card: any) => card.key === 'plannedPublication')
+          .every((card: any) => !card.shouldHide),
+      ).toBe(true)
+      ;(window as any).dataSources = undefined
+    })
+
     it('prints an MII application exactly as today', async () => {
       const mounted = await mountWith(mockProposal)
 

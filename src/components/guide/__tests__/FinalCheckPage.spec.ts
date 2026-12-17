@@ -62,6 +62,8 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
     const link = screen.getByTestId('final-check-missing-userProject.title')
     expect(link).toHaveTextContent('proposal.finalCheck_pageNumber{"page":4}')
     expect(screen.getByTestId('final-check-part-shared')).toHaveTextContent('Project title')
+    // The question first, then its page in brackets: no line starts with a colon (Maria, 17 December 2026).
+    expect(link.closest('li')!.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/^Project title \(.+\)$/)
 
     await fireEvent.click(link)
     expect(emitted().goToAnswer[0]).toEqual([parts[0].missing[0]])
@@ -105,7 +107,7 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
     expect(screen.getByText('An older statement.')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
-  it('lists each chosen data source\'s statements under its own heading next to the shared ones', async () => {
+  it("lists each chosen data source's statements under its own heading next to the shared ones", async () => {
     const dataSources: IDataSourceGuideTexts[] = [
       {
         key: 'GEMTEX',
