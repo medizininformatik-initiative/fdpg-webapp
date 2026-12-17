@@ -1,7 +1,7 @@
 <template>
   <!-- FDPG-57: Admin's "Change data holders and people" of one data source (prototype #/admin/registry/:key/holders).
     The same component as the DataSourceAdmin's page: Admin can make the same changes (TMF, 4 December 2026). -->
-  <div class="admin-registry-holders" data-testid="admin-registry-holders">
+  <div class="admin-registry-holders fdpg-input-frame" data-testid="admin-registry-holders">
     <router-link
       class="back"
       :to="{ name: RouteName.AdminRegistryDetail, params: { key: dataSourceKey } }"

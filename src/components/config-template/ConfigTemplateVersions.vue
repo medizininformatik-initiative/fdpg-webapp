@@ -181,7 +181,13 @@
 
     <TextImageDialog v-model="isImageDialogOpen" :upload="uploadGuidanceImage" @added="guidanceImages.push($event)" />
 
-    <el-dialog v-model="request.open" :title="t('admin.template_requestRelease')" width="560px" append-to-body>
+    <el-dialog
+      class="fdpg-input-frame"
+      v-model="request.open"
+      :title="t('admin.template_requestRelease')"
+      width="560px"
+      append-to-body
+    >
       <p>{{ t('admin.template_requestLead') }}</p>
       <el-form label-position="top" @submit.prevent="sendRequest">
         <el-form-item :label="t('admin.template_changeNoteDe')">

@@ -1,7 +1,7 @@
 <template>
   <!-- F1: one data source in the registry: settings, key change while in setup, the "Active" switch
     (prototype #/admin/registry/:key). FDPG-26 adds "Before researchers see it". -->
-  <div class="admin-registry-detail" data-testid="admin-registry-detail" v-loading="isLoading">
+  <div class="admin-registry-detail fdpg-input-frame" data-testid="admin-registry-detail" v-loading="isLoading">
     <div class="header">
       <h2 class="title">{{ t('sidebar.registry') }} · {{ dataSource?.key ?? dataSourceKey }}</h2>
       <div v-if="dataSource" class="switch">
@@ -208,6 +208,7 @@
     </template>
 
     <el-dialog
+      class="fdpg-input-frame"
       v-model="isKeyChangeOpen"
       :title="t('admin.registryDetail_changeKey')"
       width="600px"

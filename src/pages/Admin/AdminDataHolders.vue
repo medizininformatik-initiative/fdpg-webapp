@@ -1,6 +1,6 @@
 <template>
   <!-- F1: FDPG's one shared list of data holders, kept by Admin (prototype #/admin/holders). -->
-  <div class="admin-data-holders" data-testid="admin-data-holders">
+  <div class="admin-data-holders fdpg-input-frame" data-testid="admin-data-holders">
     <div class="header">
       <h2 class="title">{{ t('sidebar.dataHolders') }}</h2>
       <div class="header-actions">
@@ -87,7 +87,13 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="isAddOpen" :title="t('admin.holders_add')" width="560px" append-to-body>
+    <el-dialog
+      class="fdpg-input-frame"
+      v-model="isAddOpen"
+      :title="t('admin.holders_add')"
+      width="560px"
+      append-to-body
+    >
       <el-form label-position="top" @submit.prevent="add">
         <el-form-item :label="t('admin.holders_nameEn')">
           <el-input v-model="newHolder.en" maxlength="300" data-testid="holder-name-en" />
@@ -109,6 +115,7 @@
     </el-dialog>
 
     <el-dialog
+      class="fdpg-input-frame"
       v-model="importState.open"
       :title="t('admin.holders_importTitle')"
       width="760px"

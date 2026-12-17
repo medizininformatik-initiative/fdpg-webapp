@@ -329,7 +329,13 @@
         </div>
       </div>
 
-      <el-dialog v-model="sendBack.open" :title="t('admin.releases_sendBack')" width="560px" append-to-body>
+      <el-dialog
+        class="fdpg-input-frame"
+        v-model="sendBack.open"
+        :title="t('admin.releases_sendBack')"
+        width="560px"
+        append-to-body
+      >
         <p>{{ t('admin.releases_sendBackLead', { request: requestTitle, user: requesterOf(request) }) }}</p>
         <el-form label-position="top" @submit.prevent>
           <el-form-item :label="t('admin.releases_reason')">

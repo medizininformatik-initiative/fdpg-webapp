@@ -1,6 +1,6 @@
 <template>
   <!-- F1: Admin synchronises and approves Health Study Hub records (prototype #/admin/hub). -->
-  <div class="admin-records" data-testid="admin-records">
+  <div class="admin-records fdpg-input-frame" data-testid="admin-records">
     <div class="header">
       <h2 class="title">{{ t('sidebar.records') }}</h2>
       <p class="lead">{{ t('admin.records_lead') }}</p>

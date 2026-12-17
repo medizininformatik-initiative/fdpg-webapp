@@ -1,7 +1,7 @@
 <template>
   <!-- FDPG-6: Admin edits and releases the guide page (page 2) and the final-check statements (page 9). Prototype
        #/admin/guide. A picture is a block of its own, with its alternative text in German and English. -->
-  <div class="admin-guide" data-testid="admin-guide" v-loading="isLoading">
+  <div class="admin-guide fdpg-input-frame" data-testid="admin-guide" v-loading="isLoading">
     <div class="admin-guide__header">
       <h2 class="title">{{ t('sidebar.guidePage') }}</h2>
       <div class="admin-guide__state">

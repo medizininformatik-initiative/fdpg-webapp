@@ -169,7 +169,13 @@
       </p>
     </div>
 
-    <el-dialog v-model="request.open" :title="t('dataDictionary.requestRelease')" width="560px" append-to-body>
+    <el-dialog
+      class="fdpg-input-frame"
+      v-model="request.open"
+      :title="t('dataDictionary.requestRelease')"
+      width="560px"
+      append-to-body
+    >
       <p>{{ t('dataDictionary.requestLead') }}</p>
       <el-form label-position="top" @submit.prevent="sendRequest">
         <el-form-item :label="t('dataDictionary.changeNoteDe')">

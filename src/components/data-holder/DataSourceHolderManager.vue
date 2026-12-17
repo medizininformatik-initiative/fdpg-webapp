@@ -111,6 +111,7 @@
     </section>
 
     <el-dialog
+      class="fdpg-input-frame"
       v-model="add.open"
       :title="t('admin.dsHolders_add')"
       width="640px"
@@ -152,6 +153,7 @@
     </el-dialog>
 
     <el-dialog
+      class="fdpg-input-frame"
       v-model="remove.open"
       :title="t('admin.dsHolders_removeTitle')"
       width="560px"
@@ -177,6 +179,7 @@
     </el-dialog>
 
     <el-dialog
+      class="fdpg-input-frame"
       v-model="people.open"
       :title="people.holder ? `${t('admin.dsHolders_assignPeople')}: ${holderName(people.holder.name)}` : ''"
       width="640px"

@@ -1,6 +1,6 @@
 <template>
   <!-- Page-3 settings. Prototype #/ds/variables. Each part shows itself only for its own variable method. -->
-  <div class="data-source-admin-variables" data-testid="data-source-admin-variables">
+  <div class="data-source-admin-variables fdpg-input-frame" data-testid="data-source-admin-variables">
     <h2 class="title">{{ t('sidebar.variables') }}</h2>
     <ConfigTemplateVersions />
     <DataDictionaryWaveFiles />

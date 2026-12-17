@@ -1,5 +1,5 @@
 <template>
-  <div class="form-editor" v-loading="editor.isLoading.value" data-testid="data-source-admin-form">
+  <div class="form-editor fdpg-input-frame" v-loading="editor.isLoading.value" data-testid="data-source-admin-form">
     <header class="form-editor__header">
       <div>
         <h2 class="form-editor__title">

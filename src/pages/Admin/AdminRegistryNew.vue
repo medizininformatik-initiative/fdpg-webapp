@@ -1,6 +1,6 @@
 <template>
   <!-- F1: create a data source from an approved Hub record or by hand (prototype #/admin/registry/new). -->
-  <div class="admin-registry-new" data-testid="admin-registry-new" v-loading="isLoading">
+  <div class="admin-registry-new fdpg-input-frame" data-testid="admin-registry-new" v-loading="isLoading">
     <h2 class="title">{{ t('admin.newDataSource') }}</h2>
 
     <el-form label-position="top" class="form" @submit.prevent="save">

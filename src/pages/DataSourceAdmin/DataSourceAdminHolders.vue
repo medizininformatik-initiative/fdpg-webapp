@@ -1,7 +1,7 @@
 <template>
   <!-- FDPG-57: the DataSourceAdmin's page "Data holders" (prototype #/ds/holders). It works on the data source chosen
     on "My data source". There is no separate page "People": people are assigned here. -->
-  <div class="data-source-admin-holders" data-testid="data-source-admin-holders" v-loading="isLoading">
+  <div class="data-source-admin-holders fdpg-input-frame" data-testid="data-source-admin-holders" v-loading="isLoading">
     <DataSourceHolderManager v-if="dataSourceKey" :data-source-key="dataSourceKey" />
     <template v-else-if="!isLoading">
       <h2 class="title">{{ t('admin.dsHolders_title') }}</h2>

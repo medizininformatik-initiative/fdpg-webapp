@@ -1,5 +1,6 @@
 <template>
   <el-dialog
+    class="fdpg-input-frame"
     v-model="open"
     :title="t('admin.formEditor_requestTitle', { version: nextVersion })"
     width="680px"
