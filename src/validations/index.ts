@@ -87,7 +87,13 @@ export const emailValidationFunc = () => ({
 })
 
 export const specialCharactersValidationFunc = () => ({
-  validator: (_rule, value: string, callback) => {
+  validator: (_rule, value: string | undefined, callback) => {
+    // An empty value is the `required` rule's concern. Where that rule is absent (an optional field), an empty value
+    // must pass, and `undefined` would otherwise reach indexOf.
+    if (!value) {
+      callback()
+      return
+    }
     const valid: boolean = /^[\u00C0-\u017Fa-zA-Z0-9&/\\?.:#*+-_|@ ]+$/.test(value) && value.indexOf('  ') === -1
     if (!valid) {
       callback(new Error(t('general.invalidField')))
