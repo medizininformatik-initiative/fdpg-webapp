@@ -107,7 +107,8 @@
     "uploadVirusDetected": "Die Datei wurde abgelehnt, weil die Prüfung auf Schadsoftware eine Bedrohung gefunden hat.",
     "uploadScannerUnavailable": "Der Schadsoftware-Scanner ist nicht erreichbar. Bitte versuchen Sie es später erneut.",
     "uploadFileTooLarge": "Die Datei ist zu groß.",
-    "uploadInternalError": "Die Datei konnte nicht hochgeladen werden. Bitte versuchen Sie es später erneut."
+    "uploadInternalError": "Die Datei konnte nicht hochgeladen werden. Bitte versuchen Sie es später erneut.",
+    "uploadLegacyWorkbook": "Das alte Excel-Format (.xls) wird nicht angenommen. Speichern Sie die Datei in einem der angenommenen Formate und laden Sie sie erneut hoch."
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -247,7 +248,7 @@
     "archived": "Abgelegt",
     "pending": "Ausstehend",
     "noDataSourceAccessTitle": "Sie haben noch keinen Zugriff auf eine Datenquelle",
-    "noDataSourceAccessText": "Sie arbeiten an einer Datenquelle, sobald ihr Schlüssel in Ihren assignedDataSources in Keycloak steht und Admin sie im Register angelegt hat."
+    "noDataSourceAccessText": "Sie können an einer Datenquelle arbeiten, sobald die TMF-IT Ihnen Zugriff gegeben und Admin sie im Register angelegt hat."
   },
   "proposal": {
     "mIIUsageApplicationForm": "Nutzungsantragsformular und Studienprotokoll",
@@ -1089,7 +1090,8 @@
     "yourSelection_foot": "Die Datenquelle hat auf den nächsten Seiten ihren eigenen Teil. Die FDPG-Geschäftsstelle prüft jeden Antrag zuerst.",
     "dataHolderChoice_title": "Datenhalter",
     "dataHolderChoice_info": "Alle Datenhalter dieser Datenquelle werden angefragt. Um nur einige anzufragen, entfernen Sie das Häkchen bei den anderen. Mindestens einer bleibt ausgewählt.",
-    "configuredSummary_dataHolders": "Angefragte Datenhalter"
+    "configuredSummary_dataHolders": "Angefragte Datenhalter",
+    "variables_refusedLegacyTitle": "Diese Datei hat das alte .xls-Format"
   },
   "roles": {
     "FdpgMember": "FDPG Mitarbeiter",
@@ -1648,7 +1650,6 @@
     "releases_version": "Version",
     "releases_uploadedOn": "hochgeladen {date}",
     "releases_checkResults": "Prüfergebnisse",
-    "releases_noProblems": "Die Prüfung fand kein Problem.",
     "releases_unreadableFile": "Die Datei kann nicht gelesen werden.",
     "releases_changedAgainst": "Geändert gegenüber Version {version}",
     "releases_template": "Variablenvorlage",
@@ -1895,7 +1896,7 @@
     "registry_moreDataHolders": "und {count} weitere",
     "registry_noDataHolder": "Kein Datenhalter",
     "dsHolders_title": "Datenhalter",
-    "dsHolders_lead": "Die Datenhalter dieser Datenquelle und die Personen, die für sie arbeiten. Den Zugriff auf die Datenquelle erhalten Personen über assignedDataSources in Keycloak; die Zuordnung hier hält nur fest, wer zu welchem Datenhalter gehört.",
+    "dsHolders_lead": "Die Datenhalter dieser Datenquelle und die Personen, die für sie arbeiten. Den Zugriff auf die Datenquelle vergibt die TMF-IT. Diese Seite hält nur fest, wer zu welchem Datenhalter gehört.",
     "dsHolders_add": "Datenhalter hinzufügen",
     "dsHolders_addCount": "{count} hinzufügen",
     "dsHolders_added": "{count} Datenhalter hinzugefügt.",
@@ -1923,8 +1924,8 @@
     "dsHolders_noMatch": "Kein Datenhalter passt zur Suche.",
     "dsHolders_nobodyMapped": "Noch niemand zugeordnet",
     "dsHolders_peopleAdded": "Hinzugefügt: {names}",
-    "dsHolders_peopleIntro": "DataSource-Member-Konten mit {key} in assignedDataSources. Wählen Sie, wer für diesen Datenhalter arbeitet.",
-    "dsHolders_peopleNone": "Noch kein Konto hat diesen Schlüssel in assignedDataSources. Die TMF-IT setzt ihn in Keycloak.",
+    "dsHolders_peopleIntro": "Personen mit Zugriff auf diese Datenquelle. Wählen Sie, wer für diesen Datenhalter arbeitet.",
+    "dsHolders_peopleNone": "Noch niemand hat Zugriff auf diese Datenquelle. Den Zugriff vergibt die TMF-IT.",
     "dsHolders_peopleOfHolder": "Personen dieses Datenhalters",
     "dsHolders_peopleRefused": "Eines der gewählten Konten hat diesen Schlüssel nicht mehr. Laden Sie die Seite neu und wählen Sie erneut.",
     "dsHolders_peopleRemoved": "Entfernt: {names}",
@@ -2076,7 +2077,10 @@
     "dsHome_noRecord": "Admin hat diese Datenquelle noch nicht im Register angelegt.",
     "dsHome_activeByAdmin": "Admin schaltet sie im Register ein, wenn alles andere erledigt ist.",
     "releases_titleNoVersion": "{source} {kind}",
-    "formEditor_waitingTextFirst": "Version {version} wartet auf Admin. Forschende sehen noch keine Version dieses Formulars. Sie können sie hier ansehen, aber nicht ändern."
+    "formEditor_waitingTextFirst": "Version {version} wartet auf Admin. Forschende sehen noch keine Version dieses Formulars. Sie können sie hier ansehen, aber nicht ändern.",
+    "releases_changeCount": "{n} Änderung | {n} Änderungen",
+    "releases_firstVersion": "Erste Version",
+    "basicField_filledOnPage": "Forschende füllen dies auf Seite {page} aus"
   },
   "dataDictionary": {
     "files": "Dateien des Datenkatalogs",
@@ -2106,7 +2110,7 @@
     "error": "Fehler",
     "warning": "Warnung",
     "place": "Stelle in der Datei:",
-    "noProblems": "Die Prüfung hat nichts zu korrigieren gefunden.",
+    "noProblems": "Die Prüfung hat keine Fehler und keine Warnungen gefunden.",
     "changes": "Änderungen gegenüber der freigegebenen Version {version}",
     "noChanges": "Keine Variable hat sich geändert.",
     "changes_added": "{n} hinzugefügt",

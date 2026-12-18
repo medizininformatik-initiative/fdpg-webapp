@@ -107,7 +107,8 @@
     "uploadVirusDetected": "The file was refused because the malware scan found a threat.",
     "uploadScannerUnavailable": "The malware scanner cannot be reached. Please try again later.",
     "uploadFileTooLarge": "The file is too large.",
-    "uploadInternalError": "The file could not be uploaded. Please try again later."
+    "uploadInternalError": "The file could not be uploaded. Please try again later.",
+    "uploadLegacyWorkbook": "The old Excel format (.xls) is not accepted. Save the file in one of the accepted formats and upload it again."
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -247,7 +248,7 @@
     "archived": "Archived",
     "pending": "Pending",
     "noDataSourceAccessTitle": "You have no access to a data source yet",
-    "noDataSourceAccessText": "You work on a data source once its key is in your assignedDataSources in Keycloak and Admin has created it in the registry."
+    "noDataSourceAccessText": "You can work on a data source once TMF IT has given you access and Admin has created it in the registry."
   },
   "proposal": {
     "mIIUsageApplicationForm": "Application form and study protocol",
@@ -1089,7 +1090,8 @@
     "yourSelection_foot": "The data source has its own part on the next pages. The FDPG office checks every application first.",
     "dataHolderChoice_title": "Data holders",
     "dataHolderChoice_info": "Every data holder of this data source is asked. To ask only some, untick the others. At least one stays ticked.",
-    "configuredSummary_dataHolders": "Data holders asked"
+    "configuredSummary_dataHolders": "Data holders asked",
+    "variables_refusedLegacyTitle": "This file is in the old .xls format"
   },
   "roles": {
     "FdpgMember": "FDPG Employee",
@@ -1650,7 +1652,6 @@
     "releases_version": "Version",
     "releases_uploadedOn": "uploaded {date}",
     "releases_checkResults": "Check results",
-    "releases_noProblems": "The check found no problem.",
     "releases_unreadableFile": "The file cannot be read.",
     "releases_changedAgainst": "Changed against version {version}",
     "releases_template": "Variable template",
@@ -1897,7 +1898,7 @@
     "registry_moreDataHolders": "and {count} more",
     "registry_noDataHolder": "No data holder",
     "dsHolders_title": "Data holders",
-    "dsHolders_lead": "The data holders of this data source and the people who work for each. People get access to the data source through assignedDataSources in Keycloak; the mapping here only records who belongs to which data holder.",
+    "dsHolders_lead": "The data holders of this data source and the people who work for each. TMF IT gives people access to the data source. This page only records who belongs to which data holder.",
     "dsHolders_add": "Add data holder",
     "dsHolders_addCount": "Add {count}",
     "dsHolders_added": "{count} data holder(s) added.",
@@ -1925,8 +1926,8 @@
     "dsHolders_noMatch": "No data holder matches the search.",
     "dsHolders_nobodyMapped": "Nobody mapped yet",
     "dsHolders_peopleAdded": "Added: {names}",
-    "dsHolders_peopleIntro": "DataSource Member accounts with {key} in assignedDataSources. Choose who works for this data holder.",
-    "dsHolders_peopleNone": "No account has this key in assignedDataSources yet. TMF IT sets it in Keycloak.",
+    "dsHolders_peopleIntro": "People who have access to this data source. Choose who works for this data holder.",
+    "dsHolders_peopleNone": "Nobody has access to this data source yet. TMF IT gives access.",
     "dsHolders_peopleOfHolder": "People of this data holder",
     "dsHolders_peopleRefused": "One of the chosen accounts no longer holds this key. Reload the page and choose again.",
     "dsHolders_peopleRemoved": "Removed: {names}",
@@ -2078,7 +2079,10 @@
     "dsHome_noRecord": "Admin has not created this data source in the registry yet.",
     "dsHome_activeByAdmin": "Admin switches it on in the registry when everything else is done.",
     "releases_titleNoVersion": "{source} {kind}",
-    "formEditor_waitingTextFirst": "Version {version} waits for Admin. Researchers see no version of this form yet. You can look at it here but not change it."
+    "formEditor_waitingTextFirst": "Version {version} waits for Admin. Researchers see no version of this form yet. You can look at it here but not change it.",
+    "releases_changeCount": "{n} change | {n} changes",
+    "releases_firstVersion": "First version",
+    "basicField_filledOnPage": "Researchers fill this in on page {page}"
   },
   "dataDictionary": {
     "files": "Files of the data dictionary",
@@ -2108,7 +2112,7 @@
     "error": "Error",
     "warning": "Warning",
     "place": "Place in the file:",
-    "noProblems": "The check found nothing to correct.",
+    "noProblems": "The check found no errors and no warnings.",
     "changes": "Changes against the released version {version}",
     "noChanges": "No variable changed.",
     "changes_added": "{n} added",
