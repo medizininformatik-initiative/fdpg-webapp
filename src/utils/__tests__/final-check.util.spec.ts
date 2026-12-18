@@ -1,6 +1,12 @@
 import { GuideState, type IFinalCheckPart, type IGuideVersion } from '@/types/guide.types'
 import { describe, expect, it } from 'vitest'
-import { canHandIn, countOpenStatements, getFinalCheckBlockers, plainTextOf } from '../final-check.util'
+import {
+  canHandIn,
+  countOpenStatements,
+  getFinalCheckBlockers,
+  plainTextOf,
+  visibleLabelText,
+} from '../final-check.util'
 
 const guide: IGuideVersion = {
   state: GuideState.Released,
@@ -69,5 +75,13 @@ describe('final-check.util (FDPG-6)', () => {
     )
     expect(plainTextOf('<p>  two   spaces </p>')).toBe('two spaces')
     expect(plainTextOf('<p>one<br />two</p>')).toBe('one two')
+  })
+})
+
+describe('visibleLabelText (page 9, 18 December 2026)', () => {
+  it('leaves out the required marker, which screen readers skip as well', () => {
+    const label = document.createElement('label')
+    label.innerHTML = '<span class="label-name"> Project title <i aria-hidden="true">*</i></span>'
+    expect(visibleLabelText(label)).toBe('Project title')
   })
 })

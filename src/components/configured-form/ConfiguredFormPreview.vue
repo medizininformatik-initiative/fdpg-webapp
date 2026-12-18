@@ -83,6 +83,10 @@
             *
           </span>
           <el-tag v-if="!field.enabled" size="small" type="info">{{ t('proposal.configuredForm_notAsked') }}</el-tag>
+          <!-- Set here with the project details, but researchers fill it in on page 1 (18 December 2026). -->
+          <small v-if="field.filledOn" class="muted" :data-testid="`configured-form-preview-filled-on-${field.key}`">
+            ({{ t('admin.basicField_filledOnPage', { page: field.filledOn }) }})
+          </small>
         </li>
       </ul>
 
@@ -216,6 +220,8 @@ const basicFieldsOfPage = computed(() => {
       key: field.key,
       enabled: settings.get(field.key)?.enabled ?? false,
       required: settings.get(field.key)?.required ?? false,
+      filledOn:
+        field.researcherPage !== undefined && field.researcherPage !== field.page ? field.researcherPage : undefined,
     }))
 })
 

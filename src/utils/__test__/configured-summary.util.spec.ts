@@ -142,6 +142,12 @@ describe('configured-summary.util (review finding B4)', () => {
       const date = { fieldId: 'd', type: FormElementType.Date } as IFormElement
       expect(answerText(date, { d: '2026-12-18' }, 'de-DE')).toBe('18.12.2026')
       expect(answerText(date, {}, 'de-DE')).toBe('')
+      // As the form shows it, whatever the screen language (18 December 2026: "02/01/2027").
+      expect(answerText(date, { d: '2027-02-01' }, 'en-US')).toBe('01.02.2027')
+      const range = { fieldId: 'r', type: FormElementType.DateRange } as IFormElement
+      expect(answerText(range, { r: { from: '2027-02-01', to: '2027-03-31' } }, 'en-US')).toBe(
+        '01.02.2027 - 31.03.2027',
+      )
     })
 
     it('gives text answers as typed and ignores values of the wrong kind', () => {

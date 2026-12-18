@@ -408,9 +408,15 @@ const comparable = (element: IFormElement) =>
     key === 'order' ? undefined : value,
   )
 
+/**
+ * @param catalogue the basic-field catalogue. With it, the live rows are read as the API reads them
+ *   (`normalizeBasicRows`), so a field the catalogue added after the live version was stored is not reported as
+ *   the data source's change, exactly as Admin's "Changes" tab does (18 December 2026: "User: required").
+ */
 export const draftChanges = (
   draft: Pick<IFormDraftSave, 'basicFields' | 'elements'>,
   live?: Pick<IFormDraftSave, 'basicFields' | 'elements'>,
+  catalogue?: IBasicField[],
 ): IDraftChanges => {
   const liveById = new Map((live?.elements ?? []).map((element) => [element.fieldId, element]))
   const changes: IDraftChanges = { added: [], changed: [], retired: [], askedAgain: [], basicFields: [] }
@@ -431,9 +437,12 @@ export const draftChanges = (
     }
   }
   if (live) {
-    const liveRows = new Map(live.basicFields.map((row) => [row.key, row]))
+    const liveRows = new Map(
+      (catalogue ? normalizeBasicRows(catalogue, live.basicFields) : live.basicFields).map((row) => [row.key, row]),
+    )
     changes.basicFields = draft.basicFields.filter((row) => {
-      // A live version stored before a basic field joined the catalogue asks it and does not require it (FDPG-7).
+      // A live version stored before a basic field joined the catalogue asks it, and requires it only where the
+      // catalogue always requires it (FDPG-7); without the catalogue, it is read as not required.
       const before = liveRows.get(row.key) ?? { enabled: true, required: false }
       return before.enabled !== row.enabled || before.required !== row.required
     })

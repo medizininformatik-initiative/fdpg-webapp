@@ -240,7 +240,7 @@ describe('the FDPG-10 types in the wizard, the preview and the summary', () => {
       const page = wrapper.find('[data-testid="configured-part-summary-page-RKI-4"]')
       expect(page.find('.configured-part-summary__heading').text()).toBe('Study period')
       expect(page.text()).not.toContain('Read me')
-      expect(wrapper.find('[data-testid="configured-part-summary-answer-r"] dd').text()).toBe('01/02/2027 - 03/04/2027')
+      expect(wrapper.find('[data-testid="configured-part-summary-answer-r"] dd').text()).toBe('02.01.2027 - 04.03.2027')
       expect(wrapper.find('[data-testid="configured-part-summary-answer-l"] dd').text()).toBe('Diabetes, own')
     })
   })

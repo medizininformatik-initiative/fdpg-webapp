@@ -63,7 +63,7 @@ describe('configured-form utils (FDPG-10)', () => {
     expect(basicFieldNameKey('projectTitle')).toBe('proposal.projectTitle')
     expect(basicFieldNameKey('projectFunding')).toBe('proposal.projectFunding')
     expect(basicFieldNameKey('typeOfUse')).toBe('proposal.typeOfUse')
-    // The names researchers see on page 7 (Maria, 17 December 2026).
+    // The names researchers see on page 7 (17 December 2026).
     expect(basicFieldNameKey('institution')).toBe('proposal.detailsOfTheInstitutionFacility')
     expect(basicFieldNameKey('projectUser')).toBe('proposal.projectUser')
     for (const key of Object.keys(BASIC_FIELD_LABEL_KEYS)) {

@@ -55,13 +55,14 @@ export const answerText = (element: IFormElement, answers: ConfiguredAnswers, lo
         .join(', ')
     }
     case FormElementType.Date:
-      return typeof value === 'string' && value ? getLocaleDateString(value, locale) : ''
+      // Dates read DD.MM.YYYY in every screen language, as the form and MII's details page show them (18 December 2026).
+      return typeof value === 'string' && value ? getLocaleDateString(value) : ''
     case FormElementType.DateRange: {
       const { from, to } = dateRangeOf(value)
       if (!from && !to) {
         return ''
       }
-      const date = (text: string) => (text ? getLocaleDateString(text, locale) : '…')
+      const date = (text: string) => (text ? getLocaleDateString(text) : '…')
       return `${date(from)} - ${date(to)}`
     }
     case FormElementType.SuggestList:

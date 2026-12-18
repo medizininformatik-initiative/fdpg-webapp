@@ -509,7 +509,7 @@ const setTrigger = (fieldId: string | undefined) => {
     width: 100%;
   }
 
-  // C2 (Maria, 17 December 2026): the settings panel is narrow, so each language of an option gets a line of its own,
+  // C2 (17 December 2026): the settings panel is narrow, so each language of an option gets a line of its own,
   // with the remove button beside the first and "+ text" below.
   &__option {
     display: grid;

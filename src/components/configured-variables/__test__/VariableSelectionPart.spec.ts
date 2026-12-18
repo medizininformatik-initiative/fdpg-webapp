@@ -18,9 +18,7 @@ const showErrorMessage = vi.fn()
 const showSuccessMessage = vi.fn()
 
 vi.mock('@/services/config-template/variable-selection.service', () => ({
-  VariableSelectionService: vi
-    .fn()
-    .mockImplementation(() => ({ get, downloadTemplate, upload, download, remove })),
+  VariableSelectionService: vi.fn().mockImplementation(() => ({ get, downloadTemplate, upload, download, remove })),
 }))
 
 const getOfferedGuidanceImage = vi.fn()
@@ -146,6 +144,14 @@ describe('VariableSelectionPart.vue', () => {
     expect(getOfferedGuidanceImage).toHaveBeenCalledWith('GEMTEX', 'img-1')
   })
 
+  it('separates the template version from the file name', async () => {
+    const { container } = await renderPart()
+    const line = container.querySelector('.template')!.textContent!.replace(/\s+/g, ' ')
+    // 18 December 2026: "Template version 4A_template.xlsx" had no space.
+    expect(line).toMatch(/\S variables\.xlsx/)
+    expect(line.indexOf(' variables.xlsx')).toBeGreaterThan(0)
+  })
+
   it('downloads the released template under its own name', async () => {
     const blob = new Blob(['x'])
     downloadTemplate.mockResolvedValue(blob)
@@ -249,6 +255,8 @@ describe('VariableSelectionPart.vue', () => {
     ['400-022', 'proposal.variables_refusedMacrosTitle', 'proposal.variables_refusedMacros'],
     ['400-023', 'proposal.variables_refusedColumnsTitle', 'proposal.variables_refusedColumns'],
     ['400-024', 'proposal.variables_refusedNothingTitle', 'proposal.variables_refusedNothing'],
+    // 18 December 2026: .xls had no reason and only "400".
+    ['400-025', 'proposal.variables_refusedLegacyTitle', 'general.uploadLegacyWorkbook'],
   ])('names the problem beside the upload field (%s)', async (code, title, message) => {
     upload.mockRejectedValue(httpError(400, code))
     const { container } = await renderPart()
@@ -269,6 +277,10 @@ describe('VariableSelectionPart.vue', () => {
     [503, undefined, 'proposal.variables_refusedTitle', 'proposal.variables_scannerDown', '503'],
     [500, undefined, 'proposal.variables_refusedTitle', 'proposal.variables_uploadFailed', '500'],
     [422, '422-001', 'proposal.variables_refusedTitle', 'general.uploadVirusDetected', '422-001'],
+    // The API's own size refusal names the limit too, not only "too large".
+    [413, '413-001', 'proposal.variables_refusedSizeTitle', 'proposal.variables_tooLarge', '413-001'],
+    // The shared "format not supported" text has no full stop; page 3 says which formats to use instead.
+    [400, '400-009', 'proposal.variables_refusedTitle', 'proposal.variables_uploadRefused', '400-009'],
   ])('explains every other refusal in the same place (%i)', async (status, code, title, message, reference) => {
     upload.mockRejectedValue(httpError(status, code))
     const { container } = await renderPart()
@@ -278,6 +290,32 @@ describe('VariableSelectionPart.vue', () => {
     expect(refusalText()).toContain(title)
     expect(refusalText()).toContain(message)
     expect(screen.getByTestId('variable-refused-code').textContent).toBe(reference)
+  })
+
+  it('refuses a file over 10 MB before sending it (17 December 2026)', async () => {
+    const { container } = await renderPart()
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const big = new File(['x'], 'A_too_large_11MB.csv')
+    Object.defineProperty(big, 'size', { value: 11_534_386 })
+    Object.defineProperty(input, 'files', { value: [big], configurable: true })
+    await fireEvent.change(input)
+    await flushPromises()
+
+    expect(upload).not.toHaveBeenCalled()
+    expect(refusalText()).toContain('proposal.variables_refusedSizeTitle')
+    expect(refusalText()).toContain('A_too_large_11MB.csv')
+    expect(refusalText()).toContain('proposal.variables_tooLarge')
+    expect(screen.getByTestId('variable-refused-code').textContent).toBe('413-001')
+  })
+
+  it('gives a reference code also when no answer came back', async () => {
+    upload.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'))
+    const { container } = await renderPart()
+
+    await chooseFile(container)
+
+    expect(refusalText()).toContain('proposal.variables_uploadFailed')
+    expect(screen.getByTestId('variable-refused-code').textContent).toBe('ERR_NETWORK')
   })
 
   it('takes the message away again when the next file is accepted', async () => {
@@ -439,9 +477,7 @@ describe('VariableSelectionPart.vue', () => {
         settings: { methodCDescription: { en: 'Name the measurements you need' } },
       })
 
-      expect(screen.getByTestId('variable-free-text-description')).toHaveTextContent(
-        'Name the measurements you need',
-      )
+      expect(screen.getByTestId('variable-free-text-description')).toHaveTextContent('Name the measurements you need')
       expect(screen.getByTestId('variable-free-text')).toHaveTextContent('proposal.variables_freeTextLabelC')
     })
 

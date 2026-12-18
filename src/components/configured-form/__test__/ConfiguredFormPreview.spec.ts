@@ -101,6 +101,7 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
         page: WizardPage.ProjectDetails,
         switch: BasicFieldSwitch.OnOff,
         required: BasicFieldRequired.Never,
+        researcherPage: WizardPage.DataSources,
       },
       {
         key: 'projectDuration',
@@ -113,7 +114,10 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
     const wrapper = mount(ConfiguredFormPreview, {
       props: {
         // An older version without a row for the abbreviation, and the duration switched off.
-        form: { ...form, basicFields: [...form.basicFields, { key: 'projectDuration', enabled: false, required: false }] },
+        form: {
+          ...form,
+          basicFields: [...form.basicFields, { key: 'projectDuration', enabled: false, required: false }],
+        },
         catalogue: added,
       },
       global: { plugins: [ElementPlus] },
@@ -127,6 +131,11 @@ describe('ConfiguredFormPreview.vue (FDPG-17)', () => {
     expect(duration.text()).toContain('proposal.projectDuration')
     expect(duration.classes()).toContain('is-off')
     expect(duration.text()).toContain('proposal.configuredForm_notAsked')
+    // 18 December 2026: researchers find no abbreviation on page 6, so the preview says where it is.
+    expect(abbreviation.find('[data-testid="configured-form-preview-filled-on-projectAbbreviation"]').text()).toContain(
+      'admin.basicField_filledOnPage',
+    )
+    expect(duration.find('[data-testid^="configured-form-preview-filled-on"]').exists()).toBe(false)
   })
 
   it('asks "Type of use" once, as a question with the data source\'s own options (FDPG-7)', async () => {

@@ -9,12 +9,22 @@ import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getAll = vi.fn()
+const getOne = vi.fn()
+const getBasicFields = vi.fn()
+const getVersion = vi.fn()
 const getMine = vi.fn()
 const push = vi.fn()
 const showErrorMessage = vi.fn()
 
 vi.mock('@/services/config-release/config-release.service', () => ({
-  ConfigReleaseService: vi.fn().mockImplementation(() => ({ getAll })),
+  ConfigReleaseService: vi.fn().mockImplementation(() => ({ getAll, getOne })),
+}))
+vi.mock('@/services/form-definition/form-definition.service', () => ({
+  FormDefinitionService: vi.fn().mockImplementation(() => ({ getBasicFields, getVersion })),
+}))
+const compareFormVersions = vi.fn()
+vi.mock('@/utils/form-version-changes', () => ({
+  compareFormVersions: (...args: unknown[]) => compareFormVersions(...args),
 }))
 vi.mock('@/services/data-source-config/data-source-config.service', () => ({
   DataSourceConfigService: vi.fn().mockImplementation(() => ({ getMine })),
@@ -189,5 +199,38 @@ describe('AdminReleases.vue', () => {
     await renderPage()
 
     expect(showErrorMessage).toHaveBeenCalledWith('general.errorFetchingData')
+  })
+
+  describe('the number of changes of a waiting form version (18 December 2026)', () => {
+    it('counts them as the "Changes" tab does, against the version before', async () => {
+      const catalogue = [{ key: 'projectUser' }]
+      const base = { version: 3 }
+      const requested = { version: 4 }
+      getAll.mockResolvedValue([pendingForm])
+      getBasicFields.mockResolvedValue(catalogue)
+      getVersion.mockResolvedValue(base)
+      getOne.mockResolvedValue({ ...pendingForm, formVersion: requested })
+      compareFormVersions.mockReturnValue([{}, {}, {}, {}, {}])
+      await renderPage()
+
+      expect(getVersion).toHaveBeenCalledWith('GEMTEX', 3)
+      expect(compareFormVersions).toHaveBeenCalledWith(base, requested, catalogue, 'en')
+      expect(screen.getByTestId('release-change-count-r1')).toHaveTextContent('admin.releases_changeCount 5')
+    })
+
+    it('says "first version" for version 1, and keeps "-" when the count cannot be read', async () => {
+      getAll.mockResolvedValue([
+        { ...pendingForm, _id: 'first', nextVersion: 1 },
+        { ...pendingForm, _id: 'unread' },
+      ])
+      getBasicFields.mockResolvedValue([])
+      getOne.mockRejectedValue(new Error('offline'))
+      getVersion.mockResolvedValue({})
+      await renderPage()
+
+      expect(screen.getByTestId('release-change-count-first')).toHaveTextContent('admin.releases_firstVersion')
+      expect(screen.queryByTestId('release-change-count-unread')).not.toBeInTheDocument()
+      expect(showErrorMessage).not.toHaveBeenCalled()
+    })
   })
 })

@@ -20,6 +20,7 @@ export const UPLOAD_ERROR_MESSAGE_KEYS: Record<string, string> = {
   [BadRequestError.VariableFileHasMacros]: 'proposal.variables_refusedMacros',
   [BadRequestError.VariableFileColumnsDoNotMatch]: 'proposal.variables_refusedColumns',
   [BadRequestError.VariableFileNothingMarked]: 'proposal.variables_refusedNothing',
+  [BadRequestError.UploadLegacyWorkbook]: 'general.uploadLegacyWorkbook',
 }
 
 /**
@@ -30,6 +31,7 @@ export const VARIABLE_FILE_REFUSAL_TITLE_KEYS: Record<string, string> = {
   [BadRequestError.VariableFileHasMacros]: 'proposal.variables_refusedMacrosTitle',
   [BadRequestError.VariableFileColumnsDoNotMatch]: 'proposal.variables_refusedColumnsTitle',
   [BadRequestError.VariableFileNothingMarked]: 'proposal.variables_refusedNothingTitle',
+  [BadRequestError.UploadLegacyWorkbook]: 'proposal.variables_refusedLegacyTitle',
 }
 
 export const getVariableFileRefusalTitleKey = (code: string | undefined): string | undefined =>

@@ -72,7 +72,7 @@ export const BASIC_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
 
 /**
  * The text key of a basic field's name in the form editor, the release dialog and Admin's field list: the label
- * researchers see, as in the preview, so a field reads the same everywhere (review N5, Maria's finding C1,
+ * researchers see, as in the preview, so a field reads the same everywhere (review N5, test finding C1,
  * 17 December 2026). A key the web app does not know yet shows as itself.
  */
 export const basicFieldNameKey = (key: string): string => BASIC_FIELD_LABEL_KEYS[key] ?? key

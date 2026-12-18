@@ -83,6 +83,8 @@ export interface IBasicField {
   switch: BasicFieldSwitch
   required: BasicFieldRequired
   parent?: string
+  /** Where researchers fill the field in, when that is not `page` ("Project abbreviation": page 1). */
+  researcherPage?: WizardPage
 }
 
 export interface IBasicFieldSetting {

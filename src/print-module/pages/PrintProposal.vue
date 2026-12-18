@@ -78,7 +78,7 @@
         {{
           t('proposal.finalCheck_confirmedAt', {
             version: handedInVersionLabel(lastConfirmation.proposalVersion),
-            date: getLocaleDateString(lastConfirmation.confirmedAt),
+            date: getLocaleDateTimeString(lastConfirmation.confirmedAt),
           })
         }}
       </p>
@@ -145,7 +145,7 @@ import { ProposalTypeOfUse } from '@/types/proposal.types'
 import type { IProposal } from '@/types/proposal.types'
 import type { IWaveSelection } from '@/types/data-dictionary.types'
 import { transformForm } from '@/utils/form-transform'
-import { getLocaleDateString } from '@/utils/date.util'
+import { getLocaleDateTimeString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { handedInVersionLabel } from '@/utils/hand-in-version.util'
 import { computed, onMounted, ref } from 'vue'
@@ -191,7 +191,7 @@ const isConfiguredApplication = computed(() => (proposalData.value?.configuredDa
 /**
  * The data sources the MII-only parts are shown for. A PDF is also made for whoever downloads it, with that
  * person's data sources, and a researcher holds MII; a configured application must still print none of MII's
- * parts, which its wizard never asked (Maria, 17 December 2026).
+ * parts, which its wizard never asked (17 December 2026).
  */
 const miiRuleDataSources = computed(() => (isConfiguredApplication.value ? [] : assignedDataSources.value))
 

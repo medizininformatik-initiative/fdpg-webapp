@@ -62,7 +62,7 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
     const link = screen.getByTestId('final-check-missing-userProject.title')
     expect(link).toHaveTextContent('proposal.finalCheck_pageNumber{"page":4}')
     expect(screen.getByTestId('final-check-part-shared')).toHaveTextContent('Project title')
-    // The question first, then its page in brackets: no line starts with a colon (Maria, 17 December 2026).
+    // The question first, then its page in brackets: no line starts with a colon (17 December 2026).
     expect(link.closest('li')!.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/^Project title \(.+\)$/)
 
     await fireEvent.click(link)
@@ -153,6 +153,8 @@ describe('FinalCheckPage.vue (FDPG-6)', () => {
     renderPage({ disabled: true, confirmation })
 
     expect(screen.getByTestId('final-check-confirmed')).toHaveTextContent('"version":"0.1"')
+    // TC-6.4: the date and the time of the confirmation (18 December 2026).
+    expect(screen.getByTestId('final-check-confirmed').textContent).toMatch(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/)
     expect(screen.getByTestId('final-check-confirmed-GEMTEX')).toHaveTextContent('Confirmed for GeMTeX.')
   })
 })

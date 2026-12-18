@@ -192,6 +192,8 @@ describe('PrintProposal', () => {
       const cardKeys = visible.map((card: any) => card.key)
       expect(cardKeys).not.toContain('plannedPublication')
       expect(cardKeys).not.toContain('ethicVote')
+      // 18 December 2026: an empty "6.3. Art der Nutzung"; the configured part holds the answer.
+      expect(cardKeys).not.toContain('typeOfUse')
       const details = userProject.mapping.find((card: any) => card.key === 'projectDetails')
       const shown = details.terms.filter((term: any) => !term.shouldHide).map((term: any) => term.label)
       expect(shown).not.toContain('proposal.biometric')
@@ -215,6 +217,7 @@ describe('PrintProposal', () => {
           .filter((card: any) => card.key === 'plannedPublication')
           .every((card: any) => !card.shouldHide),
       ).toBe(true)
+      expect(userProject.mapping.find((card: any) => card.key === 'typeOfUse').shouldHide).toBeFalsy()
       ;(window as any).dataSources = undefined
     })
 

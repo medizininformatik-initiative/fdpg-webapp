@@ -327,6 +327,7 @@ describe('AdminReleaseDetail.vue', () => {
         page: WizardPage.ProjectDetails,
         switch: BasicFieldSwitch.OnOff,
         required: BasicFieldRequired.Never,
+        researcherPage: WizardPage.DataSources,
       },
     ])
     await renderPage()
@@ -335,6 +336,11 @@ describe('AdminReleaseDetail.vue', () => {
     expect(abbreviation).toHaveTextContent('D2 1.2 proposal.projectAbbreviation')
     expect(abbreviation).toHaveTextContent('admin.releases_optional')
     expect(abbreviation).not.toHaveClass('not-asked')
+    // Researchers fill it in on page 1 (18 December 2026).
+    expect(abbreviation).toHaveTextContent('admin.basicField_filledOnPage')
+    expect(screen.getByTestId('release-field-list').querySelector('[data-basic="projectTitle"]')).not.toHaveTextContent(
+      'admin.basicField_filledOnPage',
+    )
   })
 
   it('opens on the changes and previews the version under review in a tab of its own', async () => {

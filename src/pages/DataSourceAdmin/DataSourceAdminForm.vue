@@ -429,7 +429,11 @@ const retiredElements = computed(() =>
 /** Basic fields asked as questions ("Type of use"): listed with the questions, not among the basic fields. */
 const asQuestions = computed(() => basicFieldsAsQuestions(editor.shownElements.value))
 const changes = computed(() =>
-  draftChanges({ basicFields: editor.basicRows.value, elements: editor.elements.value }, editor.live.value),
+  draftChanges(
+    { basicFields: editor.basicRows.value, elements: editor.elements.value },
+    editor.live.value,
+    editor.catalogue.value,
+  ),
 )
 const allProblems = computed(() => [
   ...(editor.problems.value?.errors ?? []).map((problem) => ({ level: 'error' as const, problem })),

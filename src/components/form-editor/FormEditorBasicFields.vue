@@ -31,6 +31,12 @@
           <small v-else-if="field.required === BasicFieldRequired.Never">
             {{ t('admin.formEditor_neverRequired') }}
           </small>
+          <small
+            v-if="field.researcherPage !== undefined && field.researcherPage !== field.page"
+            :data-testid="`form-editor-basic-filled-on-${field.key}`"
+          >
+            {{ t('admin.basicField_filledOnPage', { page: field.researcherPage }) }}
+          </small>
         </div>
         <el-checkbox
           v-if="field.required !== BasicFieldRequired.Never"

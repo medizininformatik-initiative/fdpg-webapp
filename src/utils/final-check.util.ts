@@ -39,3 +39,13 @@ export const plainTextOf = (html: string): string =>
     .parseFromString(html.replace(/<\/(p|li|h[1-3])>|<br\s*\/?>/gi, '$& '), 'text/html')
     .body.textContent?.replace(/\s+/g, ' ')
     .trim() ?? ''
+
+/**
+ * A label's text without what screen readers skip, such as the required marker "*": every answer page 9 lists is
+ * required, so basic fields show no "*" there, like the data source's own questions (18 December 2026).
+ */
+export const visibleLabelText = (label: Element): string => {
+  const copy = label.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove())
+  return copy.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+}

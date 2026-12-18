@@ -28,7 +28,7 @@
                     {{ t('proposal.finalCheck_answersMissing', { count: part.missing.length }) }}
                   </span>
                   <ul class="final-check__missing">
-                    <!-- The question first, then the page it is on (Maria, 17 December 2026: no leading colon). -->
+                    <!-- The question first, then the page it is on (17 December 2026: no leading colon). -->
                     <li v-for="answer in part.missing" :key="answer.prop">
                       <span>{{ answer.label }}</span
                       >{{ ' ('
@@ -55,7 +55,7 @@
             {{
               t('proposal.finalCheck_confirmedAt', {
                 version: handedInVersionLabel(confirmation.proposalVersion),
-                date: getLocaleDateString(confirmation.confirmedAt),
+                date: getLocaleDateTimeString(confirmation.confirmedAt),
               })
             }}
           </p>
@@ -146,7 +146,7 @@ import type {
 import { plainTextOf } from '@/utils/final-check.util'
 import { handedInVersionLabel } from '@/utils/hand-in-version.util'
 import { computed } from 'vue'
-import { getLocaleDateString } from '@/utils/date.util'
+import { getLocaleDateTimeString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
 import { CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'

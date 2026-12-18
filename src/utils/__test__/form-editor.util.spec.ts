@@ -387,5 +387,24 @@ describe('form-editor.util (FDPG-13)', () => {
       )
       expect(switchedOff.basicFields.map((row) => row.key)).toEqual(['projectAbbreviation'])
     })
+
+    it('does not report a field the catalogue always requires and added after the live version (18 December 2026)', () => {
+      const withUser: IBasicField[] = [
+        ...catalogue,
+        {
+          key: 'projectUser',
+          d2: '1.3',
+          page: 7,
+          switch: BasicFieldSwitch.AlwaysOn,
+          required: BasicFieldRequired.Always,
+        },
+      ]
+      const older = { basicFields: normalizeBasicRows(catalogue, []), elements: [] }
+      const draft = { basicFields: normalizeBasicRows(withUser, older.basicFields), elements: [] }
+
+      expect(draftChanges(draft, older, withUser).basicFields).toEqual([])
+      // Without the catalogue the row is read as not required, which reported "User: required".
+      expect(draftChanges(draft, older).basicFields.map((row) => row.key)).toEqual(['projectUser'])
+    })
   })
 })

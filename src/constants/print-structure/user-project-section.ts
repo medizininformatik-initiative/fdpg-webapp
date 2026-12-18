@@ -127,7 +127,7 @@ const projectDetailsCard = (
       label: 'proposal.biometric',
       size: 24,
       definitions: [[{ key: 'biometric' }]],
-      // Asked with MII only; a configured application's wizard never shows it (Maria, 17 December 2026).
+      // Asked with MII only; a configured application's wizard never shows it (17 December 2026).
       shouldHide: isConfiguredApplication,
     },
   ],
@@ -268,6 +268,8 @@ const typeOfUseCard = (
 ) => ({
   key: 'typeOfUse',
   cardLabel: 'proposal.typeOfUse',
+  // A configured application asks the type of use in its own part, so the card would only be an empty heading.
+  shouldHide: isConfiguredApplication,
   terms: [
     {
       label: 'proposal.MIItypeOfUse', // MII

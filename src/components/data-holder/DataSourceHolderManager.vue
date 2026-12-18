@@ -85,7 +85,9 @@
 
     <section v-if="page" class="changes">
       <h3>{{ t('admin.dsHolders_changes') }}</h3>
-      <p v-if="!page.changes.length" class="muted" data-testid="holders-no-changes">{{ t('admin.dsHolders_noChanges') }}</p>
+      <p v-if="!page.changes.length" class="muted" data-testid="holders-no-changes">
+        {{ t('admin.dsHolders_noChanges') }}
+      </p>
       <el-table v-else :data="page.changes" stripe data-testid="holders-changes">
         <el-table-column :label="t('admin.dsHolders_change_when')" width="170">
           <template #default="{ row }">{{ getLocaleDateTimeString(row.at) }}</template>
@@ -186,7 +188,7 @@
       append-to-body
       data-testid="holders-people-dialog"
     >
-      <p class="muted">{{ t('admin.dsHolders_peopleIntro', { key: dataSourceKey }) }}</p>
+      <p class="muted">{{ t('admin.dsHolders_peopleIntro') }}</p>
       <el-input
         v-if="peopleChoices.length > 8"
         v-model="people.query"
@@ -210,7 +212,9 @@
             <el-checkbox :value="person.id" :data-testid="`holders-people-pick-${person.id}`">
               {{ personName(person) }}
               <span v-if="person.email" class="muted small">{{ person.email }}</span>
-              <el-tag v-if="!person.hasAccess" size="small" type="warning">{{ t('admin.dsHolders_noLongerHasAccess') }}</el-tag>
+              <el-tag v-if="!person.hasAccess" size="small" type="warning">{{
+                t('admin.dsHolders_noLongerHasAccess')
+              }}</el-tag>
               <span v-if="otherHolders(person.id).length" class="muted small block-line">
                 {{ t('admin.dsHolders_alsoMappedTo', { names: otherHolders(person.id).join('; ') }) }}
               </span>
@@ -384,7 +388,9 @@ const doRemove = async () => {
     remove.open = false
   } catch (error) {
     console.warn(error)
-    showErrorMessage(t(httpStatus(error) === 409 ? 'admin.dsHolders_firstCannotBeRemoved' : 'admin.dsHolders_saveFailed'))
+    showErrorMessage(
+      t(httpStatus(error) === 409 ? 'admin.dsHolders_firstCannotBeRemoved' : 'admin.dsHolders_saveFailed'),
+    )
     await load()
   } finally {
     isSaving.value = false
@@ -487,8 +493,22 @@ watch(() => props.dataSourceKey, load, { immediate: true })
 
 .pick {
   margin-top: 12px;
-  max-height: 340px;
+  max-height: min(22rem, 55vh);
   min-height: 40px;
   overflow: auto;
+}
+
+/* A person's row holds a name, an email, a tag and an "Also mapped to" line: Element Plus's fixed 32px checkbox
+   height made each row spill over the next, so the list looked like two rows (18 December 2026). */
+.pick :deep(.el-checkbox) {
+  height: auto;
+  min-height: 32px;
+  align-items: flex-start;
+  padding: 4px 0;
+  white-space: normal;
+}
+
+.pick :deep(.el-checkbox__input) {
+  margin-top: 3px;
 }
 </style>

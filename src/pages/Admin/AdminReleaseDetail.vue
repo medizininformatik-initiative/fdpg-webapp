@@ -163,6 +163,9 @@
                       <template v-if="field.enabled && !field.required">
                         ({{ t('admin.releases_optional') }})
                       </template>
+                      <template v-if="field.filledOn">
+                        ({{ t('admin.basicField_filledOnPage', { page: field.filledOn }) }})
+                      </template>
                       <el-tag v-if="!field.enabled" size="small" data-testid="release-not-asked">
                         {{ t('admin.releases_notAsked') }}
                       </el-tag>
@@ -273,7 +276,7 @@
               {{ problemText(problem) }}
             </li>
           </ul>
-          <p v-else class="muted">{{ t('admin.releases_noProblems') }}</p>
+          <p v-else class="muted">{{ t('dataDictionary.noProblems') }}</p>
 
           <template v-if="request.waveFile.changes">
             <h4 class="block__subtitle">
@@ -592,6 +595,8 @@ const fieldList = computed(() => {
         d2: field.d2,
         enabled: settings.get(field.key)?.enabled ?? false,
         required: settings.get(field.key)?.required ?? false,
+        filledOn:
+          field.researcherPage !== undefined && field.researcherPage !== field.page ? field.researcherPage : undefined,
       })),
     // In the order researchers see them: the questions of a group (FDPG-10) right after it.
     own: questionsOfPage(form.elements, page).filter((element: IFormElement) => !element.basicField),

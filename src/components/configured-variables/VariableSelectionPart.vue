@@ -41,9 +41,10 @@
         <p class="lead">{{ t('proposal.variables_lead') }}</p>
         <div class="template">
           <div>
-            <strong>{{ t('proposal.variables_templateVersion', { version: selection.template.version }) }}</strong>
-            <span class="mono">{{ selection.template.fileName }}</span>
-            · {{ fileSize(selection.template.fileSize) }}
+            <!-- An explicit space: the compiler drops the line break between the two (18 December 2026). -->
+            <strong>{{ t('proposal.variables_templateVersion', { version: selection.template.version }) }}</strong
+            >{{ ' ' }}<span class="mono">{{ selection.template.fileName }}</span> ·
+            {{ fileSize(selection.template.fileSize) }}
           </div>
           <el-button type="primary" plain data-testid="variable-download-template" @click="downloadTemplate">
             {{ t('proposal.variables_download') }}
@@ -177,7 +178,9 @@ import FdpgTextImage from '@/components/text-image/FdpgTextImage.vue'
 import { TextImageService } from '@/services/text-image/text-image.service'
 import useNotifications from '@/composables/use-notifications'
 import { VariableSelectionService } from '@/services/config-template/variable-selection.service'
-import type { IVariableSelection } from '@/types/config-template.types'
+import { VARIABLE_FILE_LIMIT_BYTES, type IVariableSelection } from '@/types/config-template.types'
+import { BadRequestError } from '@/types/bad-request-error.enum'
+import { UploadError } from '@/types/upload-error.enum'
 import type { ITextImage } from '@/types/text-image.types'
 import { VariableMethod } from '@/types/data-source-config.types'
 import type { IVariablesSettings } from '@/types/form-definition.types'
@@ -283,18 +286,33 @@ const byStatus = (status: number | undefined): string => {
 const refuse = (fileName: string, error: unknown) => {
   const code = getUploadErrorCode(error)
   const ownTitle = getVariableFileRefusalTitleKey(code)
-  if (ownTitle && code) {
+  if (ownTitle && code && te(getUploadErrorMessageKey(code)!)) {
     refusal.value = { fileName, titleKey: ownTitle, messageKey: getUploadErrorMessageKey(code)!, reference: code }
     return
   }
   const status = statusOf(error)
-  const scanned = resolveUploadErrorMessageKey(code, (key) => te(key))
+  const tooLarge = status === 413 || code === UploadError.FileTooLarge
   refusal.value = {
     fileName,
-    titleKey: status === 413 ? 'proposal.variables_refusedSizeTitle' : 'proposal.variables_refusedTitle',
-    messageKey: scanned ?? byStatus(status),
-    reference: code ?? String(status ?? ''),
+    titleKey: tooLarge ? 'proposal.variables_refusedSizeTitle' : 'proposal.variables_refusedTitle',
+    messageKey: pageMessage(code, status, tooLarge),
+    // Without an answer (a proxy cut the request off, the network failed) the reference is axios's own code.
+    reference: code ?? (status ? String(status) : (axios.isAxiosError(error) && error.code) || 'ERR_NETWORK'),
   }
+}
+
+/**
+ * Page 3's own wording first: the size names the 10 MB limit, and an unsupported format says which formats to
+ * use (the shared "format not supported" text has no full stop and would run into the next sentence).
+ */
+const pageMessage = (code: string | undefined, status: number | undefined, tooLarge: boolean): string => {
+  if (tooLarge) {
+    return 'proposal.variables_tooLarge'
+  }
+  if (code === BadRequestError.UploadMimetypeNotSupported) {
+    return 'proposal.variables_uploadRefused'
+  }
+  return resolveUploadErrorMessageKey(code, (key) => te(key)) ?? byStatus(status)
 }
 
 /** A part that could not be read says so: "no template released yet" would be a statement about the data
@@ -344,6 +362,15 @@ const onFileChosen = async (uploadFile: UploadFile) => {
     return
   }
   refusal.value = undefined
+  if (uploadFile.raw.size > VARIABLE_FILE_LIMIT_BYTES) {
+    refusal.value = {
+      fileName: uploadFile.name || uploadFile.raw.name,
+      titleKey: 'proposal.variables_refusedSizeTitle',
+      messageKey: 'proposal.variables_tooLarge',
+      reference: UploadError.FileTooLarge,
+    }
+    return
+  }
   isUploading.value = true
   try {
     selection.value = await service.upload(props.proposalId, props.dataSourceKey, uploadFile.raw)

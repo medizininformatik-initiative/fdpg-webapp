@@ -42,6 +42,16 @@
             <span class="mono">{{ row.targetName }}</span>
           </template>
           <span v-else-if="row.targetMissing" class="muted">{{ t('admin.releases_targetReplaced') }}</span>
+          <span
+            v-else-if="row.kind === ConfigReleaseKind.FormVersion && formChangeCounts[row._id] !== undefined"
+            :data-testid="`release-change-count-${row._id}`"
+          >
+            {{
+              formChangeCounts[row._id] === FIRST_VERSION
+                ? t('admin.releases_firstVersion')
+                : t('admin.releases_changeCount', { n: formChangeCounts[row._id] }, formChangeCounts[row._id])
+            }}
+          </span>
           <span v-else class="muted">-</span>
         </template>
       </el-table-column>
@@ -106,11 +116,13 @@
 import useNotifications from '@/composables/use-notifications'
 import { ConfigReleaseService } from '@/services/config-release/config-release.service'
 import { DataSourceConfigService } from '@/services/data-source-config/data-source-config.service'
+import { FormDefinitionService } from '@/services/form-definition/form-definition.service'
 import { ConfigReleaseKind, ConfigReleaseStatus, type IConfigRelease } from '@/types/config-release.types'
 import { RouteName } from '@/types/route-name.enum'
 import { deciderOf, requesterOf } from '@/utils/config-release.util'
 import { getLocaleDateString, getLocaleDateTimeString } from '@/utils/date.util'
 import { localizedText } from '@/utils/localized-text.util'
+import { compareFormVersions } from '@/utils/form-version-changes'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -120,6 +132,7 @@ const router = useRouter()
 const { showErrorMessage } = useNotifications()
 const releaseService = new ConfigReleaseService()
 const configService = new DataSourceConfigService()
+const formDefinitionService = new FormDefinitionService()
 
 const requests = ref<IConfigRelease[]>([])
 const shortNames = ref<Record<string, string>>({})
@@ -165,6 +178,57 @@ const requestTitle = (request: IConfigRelease) => {
   return t(params.version === undefined ? 'admin.releases_titleNoVersion' : 'admin.releases_title', params)
 }
 
+/**
+ * The number of changes of each waiting form version, counted as its "Changes" tab counts them: the requested
+ * version against the one before it, with the basic-field catalogue (18 December 2026: the column showed
+ * "-"). A row that cannot be counted keeps "-"; the detail page still shows its changes.
+ */
+const FIRST_VERSION = -1
+const formChangeCounts = ref<Record<string, number>>({})
+
+const countFormChanges = async (rows: IConfigRelease[]) => {
+  const forms = rows.filter(
+    (row) =>
+      row.kind === ConfigReleaseKind.FormVersion &&
+      row.status === ConfigReleaseStatus.Pending &&
+      !row.targetMissing &&
+      row.nextVersion !== undefined,
+  )
+  if (!forms.length) {
+    return
+  }
+  try {
+    const catalogue = await formDefinitionService.getBasicFields()
+    await Promise.all(
+      forms.map(async (row) => {
+        const base = row.nextVersion! - 1
+        if (base < 1) {
+          formChangeCounts.value[row._id] = FIRST_VERSION
+          return
+        }
+        try {
+          const [detail, baseForm] = await Promise.all([
+            releaseService.getOne(row._id),
+            formDefinitionService.getVersion(row.dataSourceKey, base),
+          ])
+          if (detail.formVersion) {
+            formChangeCounts.value[row._id] = compareFormVersions(
+              baseForm,
+              detail.formVersion,
+              catalogue,
+              locale.value,
+            ).length
+          }
+        } catch {
+          // The row keeps "-".
+        }
+      }),
+    )
+  } catch {
+    // Without the catalogue no row is counted; every row keeps "-".
+  }
+}
+
 const open = (request: IConfigRelease) => {
   router.push({ name: RouteName.AdminReleaseDetail, params: { id: request._id } })
 }
@@ -174,6 +238,7 @@ onMounted(async () => {
   try {
     const [rows, dataSources] = await Promise.all([releaseService.getAll(), configService.getMine()])
     requests.value = rows
+    void countFormChanges(rows)
     shortNames.value = Object.fromEntries(
       dataSources.filter((source) => source.shortName).map((source) => [source.key, source.shortName as string]),
     )

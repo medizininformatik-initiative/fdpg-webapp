@@ -92,3 +92,10 @@ export interface IVariableSelection {
   /** The uploaded file was made from an older template version. A warning, never a refusal. */
   outdated: boolean
 }
+
+/**
+ * The largest marked file page 3 accepts: 10 MB, as `MAX_VARIABLE_FILE_BYTES` in fdpg-api. The browser checks it
+ * before sending, so a file over it is refused by name even where a proxy in front of the API would cut it off
+ * without an answer the page can read (17 December 2026).
+ */
+export const VARIABLE_FILE_LIMIT_BYTES = 10_000_000

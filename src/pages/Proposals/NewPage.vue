@@ -530,6 +530,7 @@ import { canHandIn, getFinalCheckBlockers } from '@/utils/final-check.util'
 import { nextHandInVersionLabel } from '@/utils/hand-in-version.util'
 import { loadReleasedForm } from '@/components/configured-form/released-forms'
 import { localizedText } from '@/utils/localized-text.util'
+import { visibleLabelText } from '@/utils/final-check.util'
 import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import { httpStatus } from '@/utils/data-source-key.util'
 import type { DeepPartial } from '@/types/deep-partial.type'
@@ -1100,7 +1101,7 @@ const questionOf = (field: FormField): string => {
     element?.querySelector?.('.fdpg-label') ??
     element?.previousElementSibling?.querySelector?.('.fdpg-label') ??
     (element?.previousElementSibling?.classList?.contains('fdpg-label') ? element.previousElementSibling : null)
-  return label?.textContent?.trim() || String(field.prop)
+  return (label && visibleLabelText(label)) || String(field.prop)
 }
 
 /** Page 9's status lines: the shared questions, then each configured data source's own part. */
@@ -1210,11 +1211,7 @@ const markNotesOpened = (key: string) => {
 
 /** FDPG-6: the version the hand-in creates: 0.1 the first time for a configured application, else as today. */
 const nextVersionLabel = computed(() =>
-  nextHandInVersionLabel(
-    proposalForm.value?.version,
-    !!proposalForm.value?.submittedAt,
-    isConfiguredApplication.value,
-  ),
+  nextHandInVersionLabel(proposalForm.value?.version, !!proposalForm.value?.submittedAt, isConfiguredApplication.value),
 )
 
 const refreshFinalCheck = async () => {
