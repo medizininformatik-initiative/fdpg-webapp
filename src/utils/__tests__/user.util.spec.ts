@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/stores/auth/auth.store'
-import { userHasPermission } from '../user.util'
+import { transformKeycloakAttributesToDataSource, userHasPermission } from '../user.util'
+import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { Role } from '@/types/oidc.types'
 
 vi.mock('@/stores/auth/auth.store', () => ({
@@ -18,5 +19,13 @@ describe('UserUtil', () => {
 
     expect(userHasPermission(permittedRolesSuccess)).toBeTruthy()
     expect(userHasPermission(permittedRolesFail)).toBeFalsy()
+  })
+
+  it('maps the stored values, so DIFE stays the retired built-in DIfE after the rename (FDPG-26)', () => {
+    expect(transformKeycloakAttributesToDataSource(' dife; MII;GEMTEX;', Role.DataSourceMember)).toEqual([
+      PlatformIdentifier.LegacyDife,
+      PlatformIdentifier.Mii,
+    ])
+    expect(transformKeycloakAttributesToDataSource('LegacyDife', Role.DataSourceMember)).toEqual([])
   })
 })

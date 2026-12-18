@@ -1,0 +1,22 @@
+@use 'variable' as *;
+
+/*
+  The frame of a one-line input on the Phase 1 Admin and DataSourceAdmin pages (test finding C3, 17 December 2026).
+  _override.scss removes Element Plus's frame from every one-line input, because today's MII forms use FdpgInput,
+  which draws its own. The Phase 1 pages use plain el-input, so their root elements and their dialogs carry this
+  class to get the frame back. The same frame as ConfiguredQuestion.vue. MII pages never carry the class.
+*/
+.fdpg-input-frame {
+  .el-input__wrapper {
+    padding: 0 12px !important;
+    box-shadow: 0 0 0 1px $gray-800 inset !important;
+  }
+
+  .el-input__wrapper.is-focus {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset !important;
+  }
+
+  .el-input.is-disabled .el-input__wrapper {
+    box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset !important;
+  }
+}

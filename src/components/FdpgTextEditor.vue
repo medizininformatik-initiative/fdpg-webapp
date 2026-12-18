@@ -45,6 +45,15 @@ const props = defineProps({
     required: false,
     default: undefined,
   },
+  /**
+   * The Quill formats the editor keeps; everything else, a pasted picture included, is dropped as it arrives.
+   * Empty keeps Quill's default (every format), as every editor had before.
+   */
+  formats: {
+    type: Array as PropType<readonly string[]>,
+    required: false,
+    default: undefined,
+  },
 })
 const emit = defineEmits(['update:modelValue', 'blur'])
 
@@ -94,6 +103,7 @@ onMounted(() => {
     modules: {
       toolbar: TOOLBAR,
     },
+    ...(props.formats ? { formats: [...props.formats] } : {}),
   })
 
   if (!isEffectivelyEmpty(props.modelValue)) {

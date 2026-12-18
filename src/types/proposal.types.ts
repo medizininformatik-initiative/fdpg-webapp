@@ -1,3 +1,4 @@
+import type { IWaveSelection } from './data-dictionary.types'
 import type { CardType } from '@/types/component.types'
 import type { Countries } from '@/types/location.enum'
 import type { Department } from './department.enum'
@@ -5,8 +6,10 @@ import type { Role } from './oidc.types'
 import type { PanelQuery } from './sort-filter.types'
 import type { UploadType } from './upload.types'
 import type { IVersion } from './version.interface'
+import type { ILocalizedText } from './data-source-config.types'
 import type { PublicationType } from './publication-type.enum'
 import type { Deadlines } from './due-date.enum'
+// Legacy DIfE display (PHASE1-RULES decision 2): the DIfE types below describe what old applications store.
 import type { DifeTypeOfUse } from './dife-type-of-use.enum'
 import type { PlatformIdentifier } from './platform-identifier.enum'
 import type { PseudonymizationInfoOptions } from './PseudonymizationInfo.enum'
@@ -200,6 +203,7 @@ export interface IResourceAndRecontact extends WithIdAndIsDone {
   urgentIncidentalReContactingText: string
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export interface IDifeSelectionOfCases {
   selectedCases: DifeSelectionOfCasesEntries[]
   otherExplanation?: string
@@ -227,12 +231,14 @@ export enum ProposalTypeOfUse {
   Biosample = 'BIOSAMPLE',
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export enum DIFEProposalTypeOfUse {
   DATA_SHIELD = 'DATA_SHIELD',
   EXTERNAL_SR = 'EXTERNAL_SR',
   INTERNAL_SR = 'INTERNAL_SR',
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export enum DifeSelectionOfCasesEntries {
   EPIC_Potsdam_Full_Cohort = 'EPIC_Potsdam_Full_Cohort',
   EPIC_Potsdam_Sub_Cohort = 'EPIC_Potsdam_Sub_Cohort',
@@ -293,6 +299,7 @@ export interface ITypeOfUse extends WithIdAndIsDone {
   dataPrivacyExtra?: string
   targetFormat: string
   targetFormatOther: string
+  // Legacy DIfE display (PHASE1-RULES decision 2)
   difeUsage: DIFEProposalTypeOfUse[]
   pseudonymizationInfo: PseudonymizationInfoOptions[]
   pseudonymizationInfoTexts: Record<PseudonymizationInfoOptions, string>
@@ -328,9 +335,11 @@ export interface IRequestedData extends WithIdAndIsDone {
 }
 
 export interface IVariableSelectionData extends WithIdAndIsDone {
+  // Legacy DIfE display (PHASE1-RULES decision 2)
   DIFE?: IDifeVariableSelectionData
 }
 
+// Legacy DIfE display (PHASE1-RULES decision 2): read-only answers of old DIfE applications.
 export interface IDifeVariableSelectionData {
   typeOfUse?: DifeTypeOfUse
   typeOfUseExplanation?: string
@@ -584,6 +593,40 @@ export interface IOwner {
 // Make sure to modify the transformForm method
 // src/utils/form-transform/index.ts
 // !!
+/** The part of an application that belongs to one configured data source (Phase 1, FDPG-7). */
+export interface IConfiguredDataSourcePart {
+  key: string
+  /** The released form version the application started with. */
+  formVersion: number
+  /** Answers by field id (`IFormElement.fieldId`). */
+  answers?: Record<string, unknown>
+  /** The free-text answer of page 3; every configured data source asks for it. Absent while nothing is written. */
+  variableText?: string
+  /** Method B only: the variables chosen per wave (FDPG-32). Absent on other data sources and on old applications. */
+  waveSelections?: IWaveSelection[]
+  /** FDPG-26: the data holders the researcher asks. Absent means "All data holders", the default. */
+  dataHolderIds?: string[]
+  /** True once the researcher has opened the data source's tab of notes on page 2 (FDPG-6). */
+  notesOpened?: boolean
+}
+
+/** The final-check statements confirmed at one hand-in (FDPG-6). Written by the API, never sent. */
+export interface IFinalCheckConfirmation {
+  /** The application version the hand-in created. */
+  proposalVersion: IVersion
+  /** The version of the shared guide page and statements shown on page 9; empty when none was released. */
+  guideVersion?: number
+  statements: { statementId: string; text: ILocalizedText }[]
+  /** The statements of each chosen data source, from its form version (FDPG-6). Absent on older entries. */
+  dataSources?: {
+    key: string
+    formVersion: number
+    statements: { statementId: string; text: ILocalizedText }[]
+  }[]
+  confirmedAt: string
+  confirmedBy: string
+}
+
 export interface IProposal {
   _id?: string
   applicant: IApplicant
@@ -618,6 +661,10 @@ export interface IProposal {
   isDoneOverview?: IIsDoneOverview
   openFdpgTasks: IOpenFdpgTask[]
   selectedDataSources: PlatformIdentifier[]
+  /** Parts of configured data sources (Phase 1). Absent on MII and DIfE applications. */
+  configuredDataSources?: IConfiguredDataSourcePart[]
+  /** Final-check statements confirmed at each hand-in (FDPG-6). Absent on MII and DIfE applications. */
+  finalCheckConfirmations?: IFinalCheckConfirmation[]
   registerInfo?: IRegisterInfo
   registerFormId?: string
   // The status FINISHED_PROJECT was entered from; sent to FDPG only.
@@ -770,6 +817,8 @@ export type IDataSource = {
   title: string
   description: string
   externalLink: string
+  /** False for the retired built-in DIfE: only old applications hold it (FDPG-26). */
+  offered?: boolean
 }
 export type IDataSourceDto = {
   [key in PlatformIdentifier]: IDataSource

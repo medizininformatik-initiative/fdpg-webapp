@@ -67,6 +67,7 @@ import FdpgUpload from '@/components/FdpgUpload.vue'
 import useNotifications from '@/composables/use-notifications'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import { DirectUpload } from '@/types/upload.types'
+import { getUploadErrorCode, resolveUploadErrorMessageKey, shouldDiscardFile } from '@/utils/upload-error.util'
 
 interface FileWithType {
   file: UploadFile
@@ -88,7 +89,7 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const proposalStore = useProposalStore()
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 
@@ -143,11 +144,20 @@ const handleUpload = async () => {
 
   isUploading.value = true
 
+  let uploadedAny = false
+
   try {
-    for (const fileItem of fileList.value) {
+    // Sequential so a rejected file can be identified and dropped from the pending list while the
+    // ones already accepted stay out of it.
+    while (fileList.value.length > 0) {
+      const fileItem = fileList.value[0]
+
       if (fileItem.file.raw && fileItem.type) {
         await proposalStore.uploadFile(props.proposalId, fileItem.file.raw, fileItem.type)
+        uploadedAny = true
       }
+
+      fileList.value.shift()
     }
 
     showSuccessMessage(t('general.submitted'))
@@ -156,7 +166,19 @@ const handleUpload = async () => {
     emit('success')
     handleCloseDialog()
   } catch (error) {
-    showErrorMessage()
+    const code = getUploadErrorCode(error)
+    const messageKey = resolveUploadErrorMessageKey(code, (key) => te(key))
+    showErrorMessage(messageKey ? t(messageKey) : undefined)
+
+    if (shouldDiscardFile(code)) {
+      fileList.value.shift()
+    }
+
+    // The files accepted before the refusal are already stored, so the proposal is refreshed to
+    // show them even though the batch as a whole failed.
+    if (uploadedAny) {
+      await proposalStore.setCurrentProposal(proposalStore.currentProposal?._id)
+    }
   } finally {
     isUploading.value = false
   }

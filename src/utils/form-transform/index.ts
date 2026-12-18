@@ -160,6 +160,8 @@ export const transformForm = (
     conditionalApprovalsCount: form?.conditionalApprovalsCount,
     uacApprovalsCount: form?.uacApprovalsCount,
     selectedDataSources: form?.selectedDataSources ?? [],
+    // Absent on MII and DIfE applications, so nothing is sent for them.
+    configuredDataSources: form?.configuredDataSources,
     dizDetails: form?.dizDetails ?? [],
     type: form?.type,
     registerInfo: transformRegisterInfo(form?.registerInfo),
@@ -167,6 +169,8 @@ export const transformForm = (
     statusBeforeFinish: form?.statusBeforeFinish,
     // Read-only here: only PUT /proposals/:id/project-components changes the list
     projectComponents: transformToApi ? undefined : form?.projectComponents,
+    // Read-only here: the API stores it at each hand-in of a configured application (FDPG-6)
+    finalCheckConfirmations: transformToApi ? undefined : form?.finalCheckConfirmations,
     dataDelivery: form?.dataDelivery,
     projectAssignee: form?.projectAssignee,
     contractingSkipped: form?.contractingSkipped,

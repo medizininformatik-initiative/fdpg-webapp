@@ -157,6 +157,7 @@ const PANEL_MAP: Record<Role, PanelType[] | Record<FdpgDashboardRoutes, PanelTyp
   [Role.UacMember]: UAC_PANELS,
   [Role.Admin]: [],
   [Role.DataManagementOffice]: DMS_PANELS,
+  [Role.DataSourceAdmin]: [],
 }
 
 export default (routeName: ComputedRef<RouteRecordName>) => {

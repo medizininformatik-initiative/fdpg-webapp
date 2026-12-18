@@ -1,5 +1,5 @@
 import type { IBreadcrumb } from '@/types/breadcrumb.interface'
-import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
+import { CONFIGURED_ONLY_STEPS, CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { RouteName } from '@/types/route-name.enum'
 import { defineStore } from 'pinia'
 
@@ -15,11 +15,20 @@ interface ILayoutStore {
   validatedFields: number
   formTouched: boolean
   isRegisteringForm: boolean
+  /** The application holds a configured data source; it then shows the guide and final-check pages. */
+  isConfiguredApplication: boolean
+  /** A guide page is released (FDPG-6); without one, a configured application skips page 2. */
+  hasReleasedGuide: boolean
 }
 export interface ICreateProposalStep {
   step: CreatPrposalSteps
   validation: boolean | null
 }
+
+/** How long `scrollToTop` waits for the new step to render before it scrolls. */
+export const SCROLL_TO_TOP_DELAY_MS = 100
+/** The scroll to the top that has not run yet; shared by every store instance, as there is one page. */
+let pendingScrollToTop: ReturnType<typeof setTimeout> | undefined
 
 export const useLayoutStore = defineStore('layout', {
   state: (): ILayoutStore => ({
@@ -28,12 +37,14 @@ export const useLayoutStore = defineStore('layout', {
     lastDashboard: RouteName.Dashboard,
     createProposalSteps: [
       { step: CreatPrposalSteps.DataSources, validation: null },
+      { step: CreatPrposalSteps.Guide, validation: null },
       { step: CreatPrposalSteps.Variables, validation: null },
       { step: CreatPrposalSteps.Casesohort, validation: null },
       { step: CreatPrposalSteps.DataUsage, validation: null },
       { step: CreatPrposalSteps.ProjectDetails, validation: null },
       { step: CreatPrposalSteps.ProjectParticipants, validation: null },
       { step: CreatPrposalSteps.ResearchProject, validation: null },
+      { step: CreatPrposalSteps.FinalCheck, validation: null },
     ],
     activeStep: CreatPrposalSteps.DataSources,
     isShoppingListOpen: false,
@@ -42,6 +53,8 @@ export const useLayoutStore = defineStore('layout', {
     validatedFields: 0,
     formTouched: false,
     isRegisteringForm: false,
+    isConfiguredApplication: false,
+    hasReleasedGuide: false,
   }),
 
   actions: {
@@ -121,13 +134,20 @@ export const useLayoutStore = defineStore('layout', {
     setValidatedFields(count: number) {
       this.validatedFields = count
     },
+    /**
+     * Scrolls the page to the top once the new step has rendered (100 ms). A newer call replaces a pending one,
+     * so only one timer is ever open. The timer may fire after the page, or a test's DOM, is gone: it then does
+     * nothing.
+     */
     scrollToTop() {
-      setTimeout(() => {
-        const mainWrapper = document.getElementById('main-scroll-top')
-        if (mainWrapper) {
-          mainWrapper.scrollTo(0, 0)
+      clearTimeout(pendingScrollToTop)
+      pendingScrollToTop = setTimeout(() => {
+        pendingScrollToTop = undefined
+        if (typeof document === 'undefined') {
+          return
         }
-      }, 100)
+        document.getElementById('main-scroll-top')?.scrollTo?.(0, 0)
+      }, SCROLL_TO_TOP_DELAY_MS)
     },
     setFormTouched(touched: boolean) {
       this.formTouched = touched
@@ -135,13 +155,23 @@ export const useLayoutStore = defineStore('layout', {
     setIsRegisteringForm(isRegistering: boolean) {
       this.isRegisteringForm = isRegistering
     },
+    setIsConfiguredApplication(isConfigured: boolean) {
+      this.isConfiguredApplication = isConfigured
+    },
+    setHasReleasedGuide(hasReleasedGuide: boolean) {
+      this.hasReleasedGuide = hasReleasedGuide
+    },
   },
   getters: {
     filteredSteps: (state) => {
+      // MII and DIfE applications keep today's seven steps.
+      const steps = state.isConfiguredApplication
+        ? state.createProposalSteps.filter((step) => step.step !== CreatPrposalSteps.Guide || state.hasReleasedGuide)
+        : state.createProposalSteps.filter((step) => !CONFIGURED_ONLY_STEPS.includes(step.step))
       if (state.isRegisteringForm) {
-        return state.createProposalSteps.filter((step) => step.step !== CreatPrposalSteps.Casesohort)
+        return steps.filter((step) => step.step !== CreatPrposalSteps.Casesohort)
       }
-      return state.createProposalSteps
+      return steps
     },
   },
 })

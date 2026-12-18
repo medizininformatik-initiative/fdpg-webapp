@@ -16,7 +16,7 @@
           <img src="@/assets/img/proposal/save.svg" alt="save btn" />
         </el-button>
         <el-button type="primary" link @click="toggleShoppingList" data-test-id="shoppingList">
-          <el-badge :value="proposalForm?.selectedDataSources.length" class="item">
+          <el-badge :value="chosenDataSourceCount" class="item">
             <i class="fa-solid fa-rectangle-list"></i>
           </el-badge>
         </el-button>
@@ -24,13 +24,26 @@
     </div>
 
     <div class="form-container">
-      <el-form v-if="proposalForm" ref="formRef" :model="proposalForm" :rules="rules" @validate="onValidate">
-        <div v-show="activeStep === CreatPrposalSteps.DataSources">
+      <!-- FDPG-7: a configured form's rules change when its version is loaded; that alone must not turn fields red. -->
+      <el-form
+        v-if="proposalForm"
+        ref="formRef"
+        :model="proposalForm"
+        :rules="rules"
+        :validate-on-rule-change="!isConfiguredApplication"
+        @validate="onValidate"
+      >
+        <div v-show="activeStep === CreatPrposalSteps.DataSources" :data-step="CreatPrposalSteps.DataSources">
           <div class="form-group">
             <el-row>
-              <el-col :sm="18" :md="12" :lg="6">
+              <!-- FDPG-7: a configured data source may switch the abbreviation off; for it, it is never required. -->
+              <el-col v-if="isBasicFieldAsked('projectAbbreviation')" :sm="18" :md="12" :lg="6">
                 <FdpgFormItem prop="projectAbbreviation">
-                  <FdpgLabel required info="proposal.projectAbbreviationInfo" html-for="proposal.projectAbbreviation" />
+                  <FdpgLabel
+                    :required="!isConfiguredApplication"
+                    info="proposal.projectAbbreviationInfo"
+                    html-for="proposal.projectAbbreviation"
+                  />
                   <FdpgInput
                     v-model="proposalForm.projectAbbreviation"
                     data-test-id="proposalForm.projectAbbreviation"
@@ -73,21 +86,16 @@
               <el-col :sm="24">
                 <DataSourceSelection
                   v-model="proposalForm.selectedDataSources"
+                  v-model:configured="proposalForm.configuredDataSources"
                   :proposal-id="proposalForm._id"
+                  :read-only="isReviewMode || !isProposalEditable()"
                 ></DataSourceSelection>
               </el-col>
             </el-row>
           </div>
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.Variables">
-          <DIFEVariableSelection
-            v-model="proposalForm.userProject.variableSelection"
-            :platform="platform"
-            :review-mode="isReviewMode"
-            :form-ref="formRef"
-            v-if="isDifeSelected && !isRegisteringForm"
-          />
+        <div v-show="activeStep === CreatPrposalSteps.Variables" :data-step="CreatPrposalSteps.Variables">
           <FdpgLabel html-for="proposal.MII" v-if="isMIISelected && !isRegisteringForm" size="large"></FdpgLabel>
 
           <RequestedData
@@ -103,6 +111,8 @@
           />
 
           <MiiVariableSelection v-if="isMIISelected && !isRegisteringForm" />
+
+          <!-- FDPG-32: a Method B data source's list of waves and variables is in its own part (ConfiguredStepPart). -->
 
           <TaskViewer :object-id="proposalForm.userProject?.variableSelection?._id" />
 
@@ -121,7 +131,6 @@
             v-model="proposalForm.registerInfo!"
             :review-mode="isReviewMode"
             :all-locations="allLocations"
-            :selected-data-sources="proposalForm.selectedDataSources"
           />
 
           <FdpgFormItem class="form-label-mb-3" v-if="isMIISelected || isRegisteringForm">
@@ -149,12 +158,11 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.Casesohort" v-if="!isRegisteringForm">
-          <DifeSelectionOfCases
-            v-if="isDifeSelected"
-            v-model="proposalForm.userProject.selectionOfCases.difeSelectionOfCases"
-            :review-mode="isReviewMode"
-          />
+        <div
+          v-show="activeStep === CreatPrposalSteps.Casesohort"
+          v-if="!isRegisteringForm"
+          :data-step="CreatPrposalSteps.Casesohort"
+        >
           <MiiCohortSelection
             v-if="isMIISelected"
             v-model="proposalForm.userProject.cohorts"
@@ -174,7 +182,7 @@
           <TaskViewer :object-id="proposalForm.userProject?.selectionOfCases?._id" />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.DataUsage">
+        <div v-show="activeStep === CreatPrposalSteps.DataUsage" :data-step="CreatPrposalSteps.DataUsage">
           <TypeOfUse
             v-model="proposalForm.userProject.typeOfUse"
             :review-mode="isReviewMode"
@@ -197,7 +205,7 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ProjectDetails">
+        <div v-show="activeStep === CreatPrposalSteps.ProjectDetails" :data-step="CreatPrposalSteps.ProjectDetails">
           <FdpgLabel html-for="proposal.informationAboutTheUserProject" size="large" />
           <UserProjectInformation
             v-model="proposalForm.userProject"
@@ -208,10 +216,14 @@
             :platform="platform"
             :is-registering-form="isRegisteringForm"
             :proposal-id="proposalId"
+            :basic-fields="configuredBasicFields"
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ProjectParticipants">
+        <div
+          v-show="activeStep === CreatPrposalSteps.ProjectParticipants"
+          :data-step="CreatPrposalSteps.ProjectParticipants"
+        >
           <FdpgLabel size="large" html-for="proposal.applicant" v-if="!isRegisteringForm" />
           <ProjectApplicant
             v-model="proposalForm.applicant"
@@ -220,19 +232,23 @@
             v-if="!isRegisteringForm"
           />
 
-          <FdpgLabel
-            required
-            size="large"
-            html-for="proposal.projectResponsible"
-            info="proposal.projectResponsibleInfo"
-          />
-          <ProjectResponsibility
-            v-model="proposalForm.projectResponsible"
-            :form-ref="formRef"
-            :review-mode="isReviewMode"
-            :is-registering-form="isRegisteringForm"
-            :locations="allLocations"
-          />
+          <!-- FDPG-7: a configured data source may switch the responsible person off; for it, it is never required. -->
+          <template v-if="isBasicFieldAsked('projectResponsible')">
+            <FdpgLabel
+              :required="!isConfiguredApplication"
+              size="large"
+              html-for="proposal.projectResponsible"
+              info="proposal.projectResponsibleInfo"
+            />
+            <ProjectResponsibility
+              v-model="proposalForm.projectResponsible"
+              :form-ref="formRef"
+              :review-mode="isReviewMode"
+              :is-registering-form="isRegisteringForm"
+              :locations="allLocations"
+              :optional="isConfiguredApplication"
+            />
+          </template>
           <ProjectUser
             v-model="proposalForm.projectUser"
             :form-ref="formRef"
@@ -254,7 +270,7 @@
           />
         </div>
 
-        <div v-show="activeStep === CreatPrposalSteps.ResearchProject">
+        <div v-show="activeStep === CreatPrposalSteps.ResearchProject" :data-step="CreatPrposalSteps.ResearchProject">
           <ProjectDetails
             v-model="proposalForm.userProject.projectDetails"
             :requestedData="proposalForm.requestedData"
@@ -307,6 +323,59 @@
             </FdpgUpload>
           </template>
         </div>
+        <!-- FDPG-6: page 2 (only while a guide is released or a chosen data source has notes) and page 9. Never shown
+             for MII or DIfE. -->
+        <template v-if="isConfiguredApplication">
+          <div
+            v-if="layoutStore.hasReleasedGuide"
+            v-show="activeStep === CreatPrposalSteps.Guide"
+            :data-step="CreatPrposalSteps.Guide"
+          >
+            <GuidePage
+              :guide="currentGuide"
+              :data-sources="dataSourceGuideTexts"
+              :opened-keys="openedNoteKeys"
+              :active="activeStep === CreatPrposalSteps.Guide"
+              @opened="markNotesOpened"
+            />
+          </div>
+          <div v-show="activeStep === CreatPrposalSteps.FinalCheck" :data-step="CreatPrposalSteps.FinalCheck">
+            <FinalCheckPage
+              v-model:confirmed-statement-ids="confirmedStatementIds"
+              :guide="currentGuide"
+              :parts="finalCheckParts"
+              :steps="configuredPartSteps"
+              :next-version="nextVersionLabel"
+              :data-sources="dataSourceGuideTexts"
+              :disabled="isReviewMode || !isProposalEditable()"
+              :confirmation="proposalForm.finalCheckConfirmations?.at(-1)"
+              :can-download="!!proposalId"
+              :is-download-loading="isDownloadLoading"
+              @go-to-answer="goToAnswer"
+              @export-pdf="handleExportProposalPdfClick"
+            />
+          </div>
+        </template>
+        <!-- Phase 1: the configured data source's part of each page. Never shown for MII or DIfE. -->
+        <template v-if="isConfiguredApplication">
+          <ConfiguredStepPart
+            v-for="step in configuredPartSteps"
+            v-show="activeStep === step"
+            :key="step"
+            v-model="proposalForm"
+            :step="step"
+            :review-mode="isReviewMode || !isProposalEditable()"
+            :show-missing="configuredCheck.wasChecked(step)"
+          />
+        </template>
+        <!-- FDPG-26: the data holders asked, per configured data source with several; MII keeps its locations. -->
+        <ConfiguredDataHolders
+          v-if="isConfiguredApplication"
+          v-show="activeStep === CreatPrposalSteps.Variables"
+          v-model="proposalForm.configuredDataSources"
+          :read-only="isReviewMode || !isProposalEditable()"
+        />
+        <!-- FDPG-27: today's drawer lists MII only; a configured data source shows in "Your selection" on page 1. -->
         <ShoppingList v-model="proposalForm.selectedDataSources" />
       </el-form>
     </div>
@@ -322,10 +391,24 @@
           type="primary"
           data-test-id="nextStep"
           @click="nextStep"
-          :disabled="!proposalForm?.selectedDataSources?.length || !proposalId"
-          v-if="activeStep !== CreatPrposalSteps.ResearchProject"
+          :disabled="!chosenDataSourceCount || !proposalId"
+          v-if="activeStep !== lastStep"
           >{{ t('proposal.nextStep') }}</el-button
         >
+        <!-- FDPG-6: a configured application is handed in on page 9, without today's terms dialog. -->
+        <template v-else-if="isConfiguredApplication">
+          <template v-if="!proposalStore.currentProposal || !isReviewMode">
+            <span v-if="handInReason" class="submit-why" data-testid="final-check-why">{{ handInReason }}</span>
+            <el-button
+              type="primary"
+              data-test-id="handleSubmit"
+              :disabled="!canHandInConfigured"
+              :loading="isHandingIn"
+              @click="handInConfiguredApplication"
+              >{{ t('proposal.submitApplication') }}</el-button
+            >
+          </template>
+        </template>
         <el-button
           type="primary"
           data-test-id="handleSubmit"
@@ -368,14 +451,17 @@ import type { IProposal, IUserProject } from '@/types/proposal.types'
 import { ProposalStatus, ProposalTypeOfUse } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { DirectUpload } from '@/types/upload.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import { transformForm } from '@/utils/form-transform'
+import { projectDisplayName } from '@/utils/project-name.util'
 import * as ProposalPermissions from '@/utils/proposal-permissions.util'
 import {
   maxLengthValidationFunc,
   numberValidationFunc,
   projectAbbreviationValidationFunc,
+  quietRules,
   requiredValidationFunc,
   specialCharactersValidationFunc,
   urlValidationFunc,
@@ -395,6 +481,8 @@ interface FormField {
   rules?: FormItemRule | FormItemRule[]
   validateState?: 'success' | 'error' | 'validating' | ''
   validateMessage?: string
+  /** The form item's element; page 9 reads the question from it (FDPG-6). */
+  $el?: HTMLElement
 }
 import ProjectApplicant from './ProjectApplicant.vue'
 import ProjectResponsibility from './ProjectResponsibility.vue'
@@ -408,9 +496,9 @@ import EthicVote from './ResearchProject/EthicVote.vue'
 import ProjectAddresses from './Variables/ProjectAddresses.vue'
 import RegisterProjectLocations from './Variables/RegisterProjectLocations.vue'
 import InformationOnBioSample from './Variables/InformationOnBioSample/InformationOnBioSample.vue'
-import DIFEVariableSelection from './Variables/DIFEVariableSelection.vue'
 import DataSourceSelection from './DataSources/DataSourceSelection.vue'
 import ShoppingList from './DataSources/ShoppingList.vue'
+import ConfiguredDataHolders from './Variables/ConfiguredDataHolders.vue'
 import TargetFormat from './DataUsage/TargetFormat.vue'
 import ProjectRecontact from './DataUsage/ProjectRecontact.vue'
 import SubmissionDialog from '@/components/SubmissionDialog.vue'
@@ -418,12 +506,35 @@ import TaskViewer from '@/components/TaskViewer/TaskViewer.vue'
 import useDraftDownload from '@/composables/use-draft-download'
 
 import MiiCohortSelection from './Casesohort/MiiCohortSelection.vue'
-import DifeSelectionOfCases from './Casesohort/DifeSelectionOfCases.vue'
 import MiiVariableSelection from './Variables/MiiVariableSelection.vue'
 import RegisterVariableSelection from './Variables/RegisterVariableSelection.vue'
 import { debounce } from 'lodash-es'
 
 import LeadHeader from '@/components/Shared/LeadHeader.vue'
+import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
+import type { IWaveSelection } from '@/types/data-dictionary.types'
+import { missingWaveSelection, waveAnchorId, wavesWithoutVariables } from '@/utils/wave-selection-check.util'
+import GuidePage from '@/components/guide/GuidePage.vue'
+import FinalCheckPage from '@/components/guide/FinalCheckPage.vue'
+import { GuideService } from '@/services/guide/guide.service'
+import type {
+  IDataSourceGuideTexts,
+  IFinalCheckHandIn,
+  IFinalCheckMissingAnswer,
+  IFinalCheckPart,
+  IFinalCheckStatement,
+  IGuideVersion,
+} from '@/types/guide.types'
+import { useConfiguredFormCheck } from '@/composables/use-configured-form-check'
+import { canHandIn, getFinalCheckBlockers } from '@/utils/final-check.util'
+import { nextHandInVersionLabel } from '@/utils/hand-in-version.util'
+import { loadReleasedForm } from '@/components/configured-form/released-forms'
+import { localizedText } from '@/utils/localized-text.util'
+import { visibleLabelText } from '@/utils/final-check.util'
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
+import { httpStatus } from '@/utils/data-source-key.util'
+import type { DeepPartial } from '@/types/deep-partial.type'
+import { ElMessageBox } from 'element-plus'
 import type { ILocation } from '@/types/location.types'
 import { useLocationStore } from '@/stores/locations/location.store'
 // Map each step to its corresponding form fields
@@ -431,26 +542,17 @@ const stepFieldsMap: Record<number, string[]> = {
   [CreatPrposalSteps.DataSources]: ['projectAbbreviation'],
   [CreatPrposalSteps.Variables]: [
     'requestedData.dataInfo',
-    'userProject.variableSelection.DIFE.typeOfUse',
-    'userProject.variableSelection.DIFE.typeOfUseExplanation',
     'userProject.informationOnRequestedBioSamples.laboratoryResources',
     'userProject.informationOnRequestedBioSamples.biosamples',
     'registerInfo.diagnoses',
     'registerInfo.procedures',
     'registerInfo.locations',
   ],
-  [CreatPrposalSteps.Casesohort]: [
-    'userProject.cohorts',
-    'userProject.selectionOfCases.difeSelectionOfCases',
-    'requestedData.patientInfo',
-    'userProject.selectionOfCases.difeSelectionOfCases.selectedCases',
-    'userProject.selectionOfCases.difeSelectionOfCases.otherExplanation',
-  ],
+  [CreatPrposalSteps.Casesohort]: ['userProject.cohorts', 'requestedData.patientInfo'],
   [CreatPrposalSteps.DataUsage]: [
     'userProject.typeOfUse.usage',
     'userProject.typeOfUse.dataPrivacyExtra',
     'userProject.resourceAndRecontact',
-    'userProject.typeOfUse.difeUsage',
     'userProject.typeOfUse.PseudonymizationInfo',
   ],
   [CreatPrposalSteps.ProjectDetails]: [
@@ -494,7 +596,7 @@ defineProps({
 
 // Currently only one platform supported
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const locationStore = useLocationStore()
 
@@ -504,6 +606,21 @@ const router = useRouter()
 const { params, query } = useRoute()
 
 const proposalForm = ref<IProposal>()
+/** FDPG-7: the check of a configured data source's part. Finds nothing for MII and DIfE. */
+const configuredCheck = useConfiguredFormCheck(proposalForm)
+/** The basic fields as the configured data source set them; undefined for MII and DIfE, which keep today's. */
+const configuredBasicFields = computed(() =>
+  isConfiguredApplication.value
+    ? { isAsked: configuredCheck.isBasicFieldAsked, isRequired: configuredCheck.isBasicFieldRequired }
+    : undefined,
+)
+/** Whether the application asks a basic field: always for MII and DIfE, as the configured data source set it otherwise. */
+const isBasicFieldAsked = (key: string) => configuredBasicFields.value?.isAsked(key) ?? true
+/** Today's "Required", or the configured data source's choice (W-4 decision 3). */
+const isBasicFieldRequired = (key: string, today: boolean) =>
+  configuredBasicFields.value ? configuredBasicFields.value.isRequired(key) : today
+const requiredIf = (isRequired: boolean, type: Parameters<typeof requiredValidationFunc>[0]) =>
+  isRequired ? [requiredValidationFunc(type)] : []
 const platform = computed(() => {
   return proposalForm.value?.selectedDataSources ?? [PlatformIdentifier.Mii]
 })
@@ -565,9 +682,10 @@ const { uploadsForType, handleUploadFile, handleRemoveFile, isAppendixLoading } 
   [DirectUpload.GeneralAppendix],
   showErrorMessage,
 )
-const rules = computed(() => ({
+const wizardRules = computed(() => ({
   projectAbbreviation: [
-    requiredValidationFunc('string'),
+    // FDPG-7: never required for a configured data source; when typed in, it is checked as today.
+    ...requiredIf(!isConfiguredApplication.value, 'string'),
     specialCharactersValidationFunc(),
     projectAbbreviationValidationFunc(proposalId, bypassDebounce, projectAbbreviationValidationStatus, (message) =>
       showErrorMessage(message),
@@ -608,11 +726,17 @@ const rules = computed(() => ({
           trigger: ['blur', 'change'],
         },
       ],
-      projectDuration: [requiredValidationFunc('number'), numberValidationFunc()],
-      projectFunding: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      fundingReferenceNumber: maxLengthValidationFunc(100),
-      desiredStartTimeType: [requiredValidationFunc('string')],
-      keywords: isRegisteringForm.value ? [requiredValidationFunc('array')] : [],
+      projectDuration: [...requiredIf(isBasicFieldRequired('projectDuration', true), 'number'), numberValidationFunc()],
+      projectFunding: [
+        ...requiredIf(isBasicFieldRequired('projectFunding', true), 'string'),
+        maxLengthValidationFunc(10000),
+      ],
+      fundingReferenceNumber: [
+        ...requiredIf(isBasicFieldRequired('fundingReferenceNumber', false), 'string'),
+        maxLengthValidationFunc(100),
+      ],
+      desiredStartTimeType: requiredIf(isBasicFieldRequired('desiredStartTime', true), 'string'),
+      keywords: requiredIf(isBasicFieldRequired('keywords', isRegisteringForm.value), 'array'),
     },
     feasibility: {
       details: [maxLengthValidationFunc(10000)],
@@ -650,23 +774,10 @@ const rules = computed(() => ({
     typeOfUse: {
       usage: requiredValidationFunc('array'),
       dataPrivacyExtra: [maxLengthValidationFunc(10000)],
-      difeUsage: requiredValidationFunc('array'),
     },
     informationOnRequestedBioSamples: {
       laboratoryResources: [requiredValidationFunc('string'), maxLengthValidationFunc(1000)],
       //rest Handled in component
-    },
-    variableSelection: {
-      DIFE: {
-        typeOfUse: requiredValidationFunc('string'),
-        typeOfUseExplanation: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      },
-    },
-    selectionOfCases: {
-      difeSelectionOfCases: {
-        selectedCases: requiredValidationFunc('array'),
-        otherExplanation: [requiredValidationFunc('string'), maxLengthValidationFunc(10000)],
-      },
     },
     cohorts: {
       selectedCohorts: [],
@@ -689,6 +800,25 @@ const rules = computed(() => ({
   },
   status: null,
 }))
+
+/** The wizard page a field belongs to, by its dotted path; undefined for a field no page lists. */
+const stepOfFieldPath = (path: string): number | undefined =>
+  Object.entries(stepFieldsMap)
+    .filter(([, paths]) => paths.some((field) => path.startsWith(field) || field.startsWith(path)))
+    .map(([step]) => Number(step))[0]
+
+/**
+ * S4 (TMF row Z-3): a configured application shows a page's red hints only after its first "Next Step"; until
+ * then typing and leaving a field check nothing. An application only to MII or DIfE keeps today's rules.
+ */
+const rules = computed(() =>
+  isConfiguredApplication.value
+    ? quietRules(
+        wizardRules.value,
+        (path) => !configuredCheck.wasChecked((stepOfFieldPath(path) ?? activeStep.value) as CreatPrposalSteps),
+      )
+    : wizardRules.value,
+)
 
 // Helper function to check if proposal is in editable status
 const isProposalEditable = () => {
@@ -737,9 +867,80 @@ const hasBiosamples = computed(() => {
 const isMIISelected = computed(() => {
   return platform?.value?.includes(PlatformIdentifier.Mii)
 })
-const isDifeSelected = computed(() => {
-  return platform?.value?.includes(PlatformIdentifier.DIFE)
+
+// Phase 1: an application to a configured data source. MII and DIfE applications never have one.
+// A registering form takes no configured data source in delivery A (FDPG-26): it keeps today's steps and dialog.
+const isConfiguredApplication = computed(
+  () => !isRegisteringForm.value && (proposalForm.value?.configuredDataSources?.length ?? 0) > 0,
+)
+/** Built-in and configured data sources the application holds (FDPG-26: never both). */
+const chosenDataSourceCount = computed(
+  () =>
+    (proposalForm.value?.selectedDataSources?.length ?? 0) + (proposalForm.value?.configuredDataSources?.length ?? 0),
+)
+const configuredPartSteps = computed(() => layoutStore.filteredSteps.map((item) => item.step))
+watch(isConfiguredApplication, (isConfigured) => layoutStore.setIsConfiguredApplication(isConfigured), {
+  immediate: true,
 })
+
+// FDPG-6: the guide page (page 2) and the final check (page 9) of a configured application.
+const guideService = new GuideService()
+const offeredDataSourcesStore = useOfferedDataSourcesStore()
+/** The released guide page and statements; empty while none is released. */
+const currentGuide = ref<IGuideVersion>()
+/** The statements ticked on page 9. Not saved: each hand-in confirms them again. */
+const confirmedStatementIds = ref<string[]>([])
+const finalCheckParts = ref<IFinalCheckPart[]>([])
+const isHandingIn = ref(false)
+/** The last step: page 9 for a configured application, today's step 7 for MII and DIfE. */
+const lastStep = computed(() =>
+  isConfiguredApplication.value ? CreatPrposalSteps.FinalCheck : CreatPrposalSteps.ResearchProject,
+)
+
+/** A statement's id with both its texts: a tick stays only while all three are unchanged. */
+const statementFingerprint = (statement: IFinalCheckStatement) =>
+  JSON.stringify([statement.statementId, statement.text?.de ?? '', statement.text?.en ?? ''])
+
+const loadGuide = async () => {
+  const shownBefore = new Set((currentGuide.value?.statements ?? []).map(statementFingerprint))
+  try {
+    currentGuide.value = await guideService.getCurrent()
+  } catch (error) {
+    // Page 2 is skipped and page 9 shows no statements; the hand-in then fails with 409 if some are released.
+    console.warn(error)
+    currentGuide.value = undefined
+  }
+  // A reworded statement keeps its id (FDPG-6): the researcher ticks it again after reading the new wording.
+  const unchangedIds = (currentGuide.value?.statements ?? [])
+    .filter((statement) => shownBefore.has(statementFingerprint(statement)))
+    .map((statement) => statement.statementId)
+  // A data source's statements come with the application's form version, which never changes (FDPG-6).
+  const dataSourceIds = dataSourceGuideTexts.value.flatMap((source) => source.statements.map((s) => s.statementId))
+  confirmedStatementIds.value = confirmedStatementIds.value.filter(
+    (id) => unchangedIds.includes(id) || dataSourceIds.includes(id),
+  )
+  updateHasGuidePage()
+}
+
+/** FDPG-6: page 2 shows while a shared guide is released or a chosen data source has notes. */
+function updateHasGuidePage() {
+  layoutStore.setHasReleasedGuide(
+    !!currentGuide.value?.blocks.length || dataSourceGuideForms.value.some((source) => source.notes.length > 0),
+  )
+}
+watch(
+  isConfiguredApplication,
+  async (isConfigured) => {
+    if (isConfigured) {
+      await loadGuide()
+    } else {
+      currentGuide.value = undefined
+      confirmedStatementIds.value = []
+      layoutStore.setHasReleasedGuide(false)
+    }
+  },
+  { immediate: true },
+)
 
 // Keep biosamples state stable: clear/init only on BIOSAMPLE toggle to avoid empty autosaves
 watch(hasBiosamples, async (enabled) => {
@@ -802,17 +1003,6 @@ const getFormValues = () => {
     delete formData.userProject?.projectDetails?.executiveSummaryUac
   }
 
-  // If DIFE is not selected, remove DIFE-specific fields
-  if (!isDifeSelected.value) {
-    // Remove DIFE-specific fields
-    if (formData.userProject?.variableSelection) {
-      delete formData.userProject.variableSelection.DIFE
-    }
-    if (formData.userProject?.selectionOfCases) {
-      delete formData.userProject.selectionOfCases.difeSelectionOfCases
-    }
-  }
-
   return formData
 }
 
@@ -848,7 +1038,25 @@ const translateValidationError = ({ constraint, property }: IValidationErrorInfo
 }
 
 // Handles both backend field validation errors (400 with { errors }) and generic failures
+/**
+ * FDPG-32: the API refuses a wave file that is no longer the current release, for example when Admin released a new
+ * version after page 3 was opened. Only a reload shows the new release.
+ */
+const isWaveFileReplaced = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.data?.code === 'WAVE_FILE_NOT_RELEASED'
+/** Autosave says it once, not on every attempt, until a save goes through again. */
+const hasToldWaveFileReplaced = ref(false)
+
 const handleSaveError = (error: unknown) => {
+  if (isWaveFileReplaced(error)) {
+    showErrorMessage(t('proposal.variableSelection_fileReplaced'))
+    return
+  }
+  const refusalReasons = configuredCheck.refusalReasons(error)
+  if (refusalReasons.length > 0) {
+    showErrorMessage(refusalReasons)
+    return
+  }
   const validationErrors = axios.isAxiosError(error) ? error.response?.data?.errors : undefined
   if (Array.isArray(validationErrors) && validationErrors.length > 0) {
     showErrorMessage(validationErrors.map(translateValidationError))
@@ -883,6 +1091,220 @@ const handleTermsConfirm = async () => {
     router.push({ name: RouteName.Dashboard })
   } catch (error: unknown) {
     handleSaveError(error)
+  }
+}
+
+// FDPG-6: the question a form item asks, as its page shows it.
+const questionOf = (field: FormField): string => {
+  const element = field.$el
+  const label =
+    element?.querySelector?.('.fdpg-label') ??
+    element?.previousElementSibling?.querySelector?.('.fdpg-label') ??
+    (element?.previousElementSibling?.classList?.contains('fdpg-label') ? element.previousElementSibling : null)
+  return (label && visibleLabelText(label)) || String(field.prop)
+}
+
+/** Page 9's status lines: the shared questions, then each configured data source's own part. */
+const buildFinalCheckParts = (): IFinalCheckPart[] => {
+  const allFields = formRef.value?.fields || []
+  const missing: IFinalCheckMissingAnswer[] = []
+  if (isProposalEditable()) {
+    for (const step of configuredPartSteps.value) {
+      const stepFields = getStepFields(allFields, stepFieldsMap[step] || []).filter(fieldHasRules)
+      for (const field of stepFields) {
+        const isMissing =
+          field.validateState === 'error' || (field.validateState !== 'success' && !isFieldValidByValue(field))
+        if (isMissing && !missing.some((answer) => answer.prop === String(field.prop))) {
+          missing.push({ step, prop: String(field.prop), label: questionOf(field) })
+        }
+      }
+    }
+  }
+  return [
+    { key: 'shared', label: t('proposal.finalCheck_sharedPart'), missing },
+    // A data source's part lists the variables of a Method B data dictionary (FDPG-32) and its own questions (FDPG-7);
+    // the server checks both at hand-in.
+    ...(proposalForm.value?.configuredDataSources ?? []).map((part) => ({
+      key: part.key,
+      label: dataSourceName(part.key),
+      missing: isProposalEditable()
+        ? [
+            ...(missingWaveSelection(part, offeredDataSourcesStore.configuredByKey[part.key]?.variableMethod)
+              ? missingVariablesOf(part)
+              : []),
+            ...configuredCheck.missingOfPart(part.key),
+          ]
+        : [],
+    })),
+  ]
+}
+
+/**
+ * Page 9's lines for the variables of a Method B data source (FDPG-32): one for no wave chosen, else one per chosen
+ * wave without a variable, named by its wave. Each link scrolls to that wave's list on page 3.
+ */
+const missingVariablesOf = (part: { key: string; waveSelections?: IWaveSelection[] }): IFinalCheckMissingAnswer[] => {
+  const waves = part.waveSelections?.length ? wavesWithoutVariables(part) : [undefined]
+  return waves.map((wave) => ({
+    step: CreatPrposalSteps.Variables,
+    prop: `waveSelections.${part.key}`,
+    anchorId: waveAnchorId(wave),
+    label: wave ? t('proposal.variableSelection_missingInWave', { wave }) : t('proposal.variableSelection_missing'),
+  }))
+}
+
+/** The data source's name, as on page 1 (decision 9); its short name or key while the record is not loaded. */
+const dataSourceName = (key: string): string => {
+  const dataSource = offeredDataSourcesStore.configuredByKey[key]
+  return localizedText(dataSource?.name, locale?.value ?? 'de') || dataSource?.shortName || key
+}
+
+/**
+ * FDPG-6: each chosen data source's notes (page 2) and statements (page 9), from the released form version the
+ * application holds. That version never changes, so they are read again only when the data source changes.
+ */
+const dataSourceGuideForms = ref<Omit<IDataSourceGuideTexts, 'label'>[]>([])
+const dataSourceGuideTexts = computed<IDataSourceGuideTexts[]>(() =>
+  dataSourceGuideForms.value.map((source) => ({ ...source, label: dataSourceName(source.key) })),
+)
+const loadDataSourceGuideTexts = async () => {
+  const parts = proposalForm.value?.configuredDataSources ?? []
+  try {
+    const forms = await Promise.all(parts.map((part) => loadReleasedForm(part.key, part.formVersion)))
+    dataSourceGuideForms.value = parts.map((part, index) => ({
+      key: part.key,
+      formVersion: part.formVersion,
+      notes: forms[index].notes ?? [],
+      statements: forms[index].statements ?? [],
+    }))
+  } catch (error) {
+    // Page 9 then shows no statement of the data source; the hand-in is refused (400) and the page can be reloaded.
+    console.warn(error)
+    dataSourceGuideForms.value = []
+  }
+  updateHasGuidePage()
+}
+watch(
+  () =>
+    (proposalForm.value?.configuredDataSources ?? [])
+      .filter((part) => part.formVersion)
+      .map((part) => `${part.key}@${part.formVersion}`)
+      .join(','),
+  loadDataSourceGuideTexts,
+  { immediate: true },
+)
+
+/** FDPG-6: the data sources whose notes tab the researcher has opened, stored with the application. */
+const openedNoteKeys = computed(() =>
+  (proposalForm.value?.configuredDataSources ?? []).filter((part) => part.notesOpened).map((part) => part.key),
+)
+const markNotesOpened = (key: string) => {
+  if (isReviewMode.value || !isProposalEditable()) {
+    return
+  }
+  const part = proposalForm.value?.configuredDataSources?.find((candidate) => candidate.key === key)
+  if (part && !part.notesOpened) {
+    // The autosave stores it with the application.
+    part.notesOpened = true
+  }
+}
+
+/** FDPG-6: the version the hand-in creates: 0.1 the first time for a configured application, else as today. */
+const nextVersionLabel = computed(() =>
+  nextHandInVersionLabel(proposalForm.value?.version, !!proposalForm.value?.submittedAt, isConfiguredApplication.value),
+)
+
+const refreshFinalCheck = async () => {
+  if (!formRef.value) {
+    return
+  }
+  if (isProposalEditable()) {
+    await configuredCheck.checkAll()
+    await formRef.value.validate(() => {})
+    await waitForValidation()
+    await updateStepStatus()
+  }
+  await Promise.all(
+    (proposalForm.value?.configuredDataSources ?? []).map((part) => offeredDataSourcesStore.loadOne(part.key)),
+  )
+  finalCheckParts.value = buildFinalCheckParts()
+}
+
+const goToAnswer = (answer: IFinalCheckMissingAnswer) => {
+  layoutStore.setActiveStep(answer.step as CreatPrposalSteps)
+  // After the page's own scroll to the top (layout store, 100 ms).
+  setTimeout(() => {
+    if (answer.anchorId) {
+      document.getElementById(answer.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      formRef.value?.scrollToField(answer.prop)
+    }
+  }, 200)
+}
+
+const finalCheckBlockers = computed(() =>
+  getFinalCheckBlockers({
+    parts: finalCheckParts.value,
+    guide: currentGuide.value,
+    confirmedStatementIds: confirmedStatementIds.value,
+    dataSources: dataSourceGuideTexts.value,
+    hasOpenTasks: hasOpenReworkTasks(),
+    isSaved: !!proposalId.value,
+  }),
+)
+const canHandInConfigured = computed(() => canHandIn(finalCheckBlockers.value) && !isHandingIn.value)
+/** Why "Submit application" is not possible yet; empty when it is. */
+const handInReason = computed(() => {
+  const blockers = finalCheckBlockers.value
+  const reasons = [
+    blockers.notSaved ? t('proposal.finalCheck_whyNotSaved') : '',
+    blockers.missingAnswers ? t('proposal.finalCheck_whyAnswers', { count: blockers.missingAnswers }) : '',
+    blockers.openStatements ? t('proposal.finalCheck_whyStatements', { count: blockers.openStatements }) : '',
+    blockers.openTasks ? t('proposal.finalCheck_whyTasks') : '',
+  ].filter(Boolean)
+  return reasons.length ? t('proposal.finalCheck_notPossibleYet', { reasons: reasons.join('; ') }) : ''
+})
+
+const handInConfiguredApplication = async () => {
+  if (!proposalId.value || !canHandInConfigured.value) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      t('proposal.finalCheck_confirmHandIn', {
+        version: nextVersionLabel.value,
+        abbreviation: projectDisplayName(proposalForm.value),
+      }),
+      t('proposal.submitApplication'),
+      { confirmButtonText: t('general.confirm'), cancelButtonText: t('general.cancel') },
+    )
+  } catch {
+    return
+  }
+  isHandingIn.value = true
+  try {
+    const finalCheck: IFinalCheckHandIn = {
+      guideVersion: currentGuide.value?.version,
+      confirmedStatementIds: [...confirmedStatementIds.value],
+    }
+    const handIn: DeepPartial<IProposal> & { finalCheck: IFinalCheckHandIn } = {
+      ...getFormValues(),
+      status: ProposalStatus.FdpgCheck,
+      finalCheck,
+    }
+    await proposalStore.updateProposal(proposalId.value, handIn)
+    showSuccessMessage(t('general.submitted'))
+    router.push({ name: RouteName.Dashboard })
+  } catch (error: unknown) {
+    if (httpStatus(error) === 409) {
+      // Admin released new statements since page 9 was opened: show them, to be ticked again.
+      await loadGuide()
+      showErrorMessage(t('proposal.finalCheck_statementsChanged'))
+    } else {
+      handleSaveError(error)
+    }
+  } finally {
+    isHandingIn.value = false
   }
 }
 
@@ -933,6 +1355,10 @@ const validateStepFields = async (stepFields: FormField[]): Promise<boolean> => 
 
 // Helper function to get step progression order
 const getStepProgressionOrder = () => {
+  // FDPG-6: a configured application goes by page order, so "Next Step" on page 2 checks page 1 only.
+  if (isConfiguredApplication.value) {
+    return configuredPartSteps.value
+  }
   return Object.keys(CreatPrposalSteps).map((key) => CreatPrposalSteps[key as keyof typeof CreatPrposalSteps])
 }
 
@@ -949,6 +1375,10 @@ const nextStep = async () => {
 
   // Validate all steps up to current step
   const hasValidationErrors = await validateSteps(stepsToValidate, allFields)
+  // FDPG-7: the data source's own questions, checked like the page's fields
+  const missingOwnAnswers = isProposalEditable()
+    ? (await Promise.all(stepsToValidate.map((step) => configuredCheck.checkStep(step)))).flat()
+    : []
 
   // Ensure validation states have settled before computing step status
   await waitForValidation()
@@ -957,7 +1387,11 @@ const nextStep = async () => {
   await updateValidatedStepsStatus(stepsToValidate)
 
   // Don't proceed if there are validation errors
-  if (hasValidationErrors) {
+  if (hasValidationErrors || missingOwnAnswers.length > 0) {
+    const firstHere = missingOwnAnswers.find((answer) => answer.step === activeStep.value)
+    if (!hasValidationErrors && firstHere?.anchorId) {
+      document.getElementById(firstHere.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
     return
   }
 
@@ -1020,11 +1454,40 @@ const getStepKey = (stepValue: number) => {
   return CreatPrposalSteps[stepValue] as keyof typeof CreatPrposalSteps
 }
 
+/**
+ * FDPG-6: pages 2 and 9 have no fields of their own. Page 2 never blocks and is never "finished"; page 9 is finished
+ * by the hand-in only. `undefined` for every other page, whose status comes from its fields.
+ */
+const finalCheckPageStatusOf = (stepValue: number): boolean | null | undefined => {
+  if (stepValue === CreatPrposalSteps.Guide) {
+    return null
+  }
+  if (stepValue === CreatPrposalSteps.FinalCheck) {
+    const status = proposalForm.value?.status
+    return status && status !== ProposalStatus.Draft && status !== ProposalStatus.Rework ? true : null
+  }
+  return undefined
+}
+watch(
+  [isConfiguredApplication, () => proposalForm.value?.status],
+  ([isConfigured]) => {
+    if (isConfigured) {
+      layoutStore.updateStepStatus('FinalCheck', finalCheckPageStatusOf(CreatPrposalSteps.FinalCheck) ?? null)
+    }
+  },
+  { flush: 'post' },
+)
+
 // Helper function to update a single step status
 const updateSingleStepStatus = (stepValue: number, allFields: FormField[]) => {
+  const fixedStatus = finalCheckPageStatusOf(stepValue)
+  if (fixedStatus !== undefined) {
+    layoutStore.updateStepStatus(getStepKey(stepValue), fixedStatus)
+    return
+  }
   const stepFieldPaths = stepFieldsMap[stepValue] || []
   const stepFields = getStepFields(allFields, stepFieldPaths)
-  const isStepValid = isStepValidByFieldStates(stepFields)
+  const isStepValid = isStepValidByFieldStates(stepFields) && !configuredCheck.missingOnStep(stepValue).length
   const stepKey = getStepKey(stepValue)
 
   layoutStore.updateStepStatus(stepKey, isStepValid)
@@ -1089,8 +1552,9 @@ const shouldSkipAutoSave = () => {
     return true
   }
 
-  // Skip for new proposals without project abbreviation
-  if (!proposalId.value && !proposalForm.value?.projectAbbreviation?.trim()) {
+  // Skip for new proposals without project abbreviation. A configured data source needs none (FDPG-7): adding one
+  // creates the application.
+  if (!proposalId.value && !proposalForm.value?.projectAbbreviation?.trim() && !isConfiguredApplication.value) {
     return true
   }
 
@@ -1129,7 +1593,7 @@ const saveExistingProposal = async () => {
 
 // Helper function to create new proposal
 const createNewProposal = async () => {
-  if (!proposalForm.value?.projectAbbreviation?.trim()) {
+  if (!proposalForm.value?.projectAbbreviation?.trim() && !isConfiguredApplication.value) {
     return
   }
 
@@ -1162,8 +1626,13 @@ const autoSaveDraft = async () => {
       await createNewProposal()
     }
     hasFormChanged.value = false
+    hasToldWaveFileReplaced.value = false
   } catch (error: unknown) {
-    // Silently fail for auto-save to avoid disrupting user experience
+    // Silently fail for auto-save to avoid disrupting user experience, except when only a reload helps (FDPG-32).
+    if (isWaveFileReplaced(error) && !hasToldWaveFileReplaced.value) {
+      hasToldWaveFileReplaced.value = true
+      handleSaveError(error)
+    }
   } finally {
     isAutoSaving.value = false
   }
@@ -1316,13 +1785,14 @@ const validateFormSilently = async () => {
   }
   // Do not run silent validation when proposal is not editable
   if (!isProposalEditable()) return
+  await configuredCheck.ready()
 
   const allFields = formRef.value.fields || []
 
   // Validate each step silently
   Object.keys(stepFieldsMap).forEach((step) => {
     const stepNumber = parseInt(step)
-    const isStepValid = validateStepSilently(stepNumber, allFields)
+    const isStepValid = validateStepSilently(stepNumber, allFields) && !configuredCheck.missingOnStep(stepNumber).length
     if (isStepValid) {
       const stepKey = getStepKeyFromNumber(stepNumber)
       layoutStore.updateStepStatus(stepKey, isStepValid)
@@ -1341,9 +1811,7 @@ const setupBreadcrumbs = () => {
     {
       name: RouteName.ProposalDetails,
       params: proposalForm.value?._id ? { id: proposalForm.value._id } : undefined,
-      displayName: proposalForm.value?.projectAbbreviation
-        ? proposalForm.value.projectAbbreviation
-        : 'proposal.mIIUsageApplicationForm',
+      displayName: projectDisplayName(proposalForm.value) || 'proposal.mIIUsageApplicationForm',
     },
   ])
 }
@@ -1383,6 +1851,16 @@ const scrollToAnchor = async () => {
     await nextTick()
     const element = document.getElementById(query.anchor as string)
     if (element) {
+      // The wizard only renders the active step's content (others are v-show hidden), so
+      // the anchor's step must become active before scrollIntoView can have any visible effect.
+      const stepWrapper = typeof element.closest === 'function' ? element.closest('[data-step]') : null
+      if (stepWrapper instanceof HTMLElement) {
+        const step = Number(stepWrapper.dataset.step) as CreatPrposalSteps
+        if (step && step !== layoutStore.activeStep) {
+          layoutStore.activeStep = step
+          await nextTick()
+        }
+      }
       element.scrollIntoView({ block: 'start', behavior: 'smooth' })
     }
   }
@@ -1585,6 +2063,11 @@ const getFormRuleArrayFromPath = (obj: Record<string, any>, path?: string) => {
 }
 
 const toggleShoppingList = () => {
+  // FDPG-27: a configured data source shows in "Your selection" on page 1 only, so its list icon goes there.
+  if (isConfiguredApplication.value) {
+    layoutStore.goToStep(CreatPrposalSteps.DataSources)
+    return
+  }
   layoutStore.toggleShoppingList()
 }
 
@@ -1607,34 +2090,20 @@ watch(
   { deep: true, immediate: true },
 )
 watch(
-  () => proposalForm.value?.selectedDataSources,
-  (newSelectedDataSources) => {
-    layoutStore.setDatasourceSelected(!!newSelectedDataSources?.length)
+  chosenDataSourceCount,
+  (count) => {
+    layoutStore.setDatasourceSelected(count > 0)
   },
-  { immediate: true, deep: true },
+  { immediate: true },
 )
 
 watch(
-  () => proposalForm.value?.selectedDataSources,
-  (newSelectedDataSources) => {
-    if (newSelectedDataSources?.includes(PlatformIdentifier.DIFE) && isRegisteringForm.value) {
-      const hasDifeLocation = allLocations.value.some((loc) => loc._id === 'DIFE')
-
-      if (!hasDifeLocation) {
-        const difeLocation: ILocation = {
-          _id: 'DIFE',
-          externalCode: 'DIFE',
-          display: 'DIFE',
-          consortium: 'DIFE',
-          dataIntegrationCenter: false,
-          dataManagementCenter: false,
-          deprecated: false,
-        }
-        allLocations.value.push(difeLocation)
-      }
+  () => activeStep.value,
+  async (step) => {
+    if (step === CreatPrposalSteps.FinalCheck && isConfiguredApplication.value) {
+      await refreshFinalCheck()
     }
   },
-  { immediate: true, deep: true },
 )
 
 watch(
@@ -1646,6 +2115,9 @@ watch(
       const stepFieldPaths = stepFieldsMap[oldStep] || []
       const oldStepFields = getStepFields(allFields, stepFieldPaths)
       await validateStepFields(oldStepFields)
+      if (isProposalEditable()) {
+        await configuredCheck.checkStep(oldStep)
+      }
       // Wait for validation to settle before updating status
       await waitForValidation()
       // Update step statuses
@@ -1668,6 +2140,11 @@ onMounted(async () => {
 
   try {
     await proposalStore.setCurrentProposal(params.id as string)
+    // An old DIfE application opens read-only on the review page, for every role (FDPG-26).
+    if (params.id && holdsLegacyDife(proposalStore.currentProposal)) {
+      await router.replace({ name: RouteName.ReviewProposal, params: { id: params.id as string } })
+      return
+    }
     await setUpPage()
   } catch (error) {
     showErrorMessage(t('general.failedToLoadData'))
@@ -1835,6 +2312,11 @@ onMounted(async () => {
 
     .text-right {
       text-align: right;
+    }
+
+    .submit-why {
+      margin-right: 12px;
+      color: $gray-900;
     }
 
     @media (max-width: $sm) {

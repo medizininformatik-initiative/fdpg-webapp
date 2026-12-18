@@ -26,10 +26,8 @@ import LocationSelect from '@/components/LocationSelect.vue'
 import TaskViewer from '@/components/TaskViewer/TaskViewer.vue'
 import type { ILocation } from '@/types/location.types'
 import type { IRegisterInfo } from '@/types/proposal.types'
-import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { useVModel } from '@vueuse/core'
 import type { PropType } from 'vue'
-import { watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -44,10 +42,6 @@ const props = defineProps({
     type: Array as PropType<ILocation[]>,
     required: true,
   },
-  selectedDataSources: {
-    type: Array as PropType<PlatformIdentifier[]>,
-    default: () => [],
-  },
 })
 
 const minimumSelection: string[] = []
@@ -55,25 +49,4 @@ const minimumSelection: string[] = []
 const emit = defineEmits(['update:modelValue'])
 
 const registerInfoForm = useVModel(props, 'modelValue', emit)
-
-watch(
-  () => props.selectedDataSources,
-  (newDataSources) => {
-    if (newDataSources?.includes(PlatformIdentifier.DIFE)) {
-      const difeLocation = props.allLocations.find((loc) => loc._id === 'DIFE')
-
-      if (difeLocation && !registerInfoForm.value.locations?.includes('DIFE')) {
-        if (!registerInfoForm.value.locations) {
-          registerInfoForm.value.locations = []
-        }
-        registerInfoForm.value.locations.push('DIFE')
-      }
-    } else {
-      if (registerInfoForm.value.locations) {
-        registerInfoForm.value.locations = registerInfoForm.value.locations.filter((locId) => locId !== 'DIFE')
-      }
-    }
-  },
-  { immediate: true, deep: true },
-)
 </script>

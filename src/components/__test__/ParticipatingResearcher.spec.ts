@@ -2,7 +2,9 @@ import { useAuthStore } from '@/stores/auth/auth.store'
 import ParticipatingResearcher from '../ParticipatingResearcher.vue'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { ParticipantType, type IResearcherIdentity } from '@/types/proposal.types'
+import { ParticipantType, ProposalStatus, type IResearcherIdentity } from '@/types/proposal.types'
+import FdpgDropdown from '../FdpgDropdown.vue'
+import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { MockedObject } from 'vitest'
 import { Role } from '@/types/oidc.types'
@@ -143,6 +145,30 @@ describe('ParticipatingResearcher.vue', () => {
       userStore.resendInvitation.mockRejectedValueOnce(new Error('error'))
       wrapper.findAllComponents(ElButton)[1].trigger('click')
       expect(userStore.resendInvitation).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('the researcher on an old DIfE application (FDPG-26)', () => {
+    const mountForResearcher = async (selectedDataSources: PlatformIdentifier[]) => {
+      authStore.singleKnownRole = Role.Researcher
+      proposalStore.currentProposal = { ...mockProposal, status: ProposalStatus.Draft, selectedDataSources }
+      const researcherView = mount(ParticipatingResearcher, { global: { plugins: [], stubs: [] } })
+      await flushPromises()
+      return researcherView.findAllComponents(FdpgDropdown).map((dropdown) => dropdown.props('button').disabled)
+    }
+
+    it('disables the participant category and role dropdowns', async () => {
+      const disabled = await mountForResearcher([PlatformIdentifier.LegacyDife])
+
+      expect(disabled.length).toBeGreaterThan(0)
+      expect(disabled.every(Boolean)).toBe(true)
+    })
+
+    it('keeps them enabled on an MII draft', async () => {
+      const disabled = await mountForResearcher([PlatformIdentifier.Mii])
+
+      expect(disabled.length).toBeGreaterThan(0)
+      expect(disabled.some(Boolean)).toBe(false)
     })
   })
 })

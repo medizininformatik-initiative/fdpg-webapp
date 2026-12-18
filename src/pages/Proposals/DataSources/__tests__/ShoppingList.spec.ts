@@ -13,6 +13,7 @@ import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 vi.mock('vue-i18n', () => ({
   useI18n: vi.fn().mockImplementation(() => ({
     t: vi.fn().mockImplementation((key: string) => key),
+    locale: { value: 'en' },
   })),
 }))
 
@@ -30,7 +31,7 @@ describe('ShoppingList.vue', () => {
 
     wrapper = mount(ShoppingList, {
       props: {
-        modelValue: [PlatformIdentifier.DIFE],
+        modelValue: [PlatformIdentifier.LegacyDife],
       },
       global: {
         plugins: [
@@ -57,5 +58,25 @@ describe('ShoppingList.vue', () => {
   it('displays data sources when provided', () => {
     expect(wrapper.find('el-collapse-stub').exists()).toBe(true)
     expect(wrapper.find('.empty-state').exists()).toBe(false)
+  })
+
+  it('never lists a configured data source: it shows in "Your selection" only (FDPG-27)', () => {
+    const configuredWrapper = mount(ShoppingList, {
+      props: { modelValue: [], configured: [{ key: 'DIFE', formVersion: 1 }] } as any,
+      global: {
+        plugins: [
+          createTestingPinia({
+            createSpy: vi.fn,
+            initialState: { layout: layoutStore, config: { dataSources: mockDataSources } },
+          }),
+        ],
+        stubs: { 'el-collapse': true, 'el-collapse-item': true, 'el-button': ElButton, FdpgLabel: true },
+      },
+    })
+
+    expect(configuredWrapper.find('el-collapse-stub').exists()).toBe(false)
+    expect(configuredWrapper.find('.empty-state').exists()).toBe(true)
+    const next = configuredWrapper.findAll('button').find((button) => button.text() === 'proposal.nextStep')
+    expect(next?.attributes('disabled')).toBeDefined()
   })
 })

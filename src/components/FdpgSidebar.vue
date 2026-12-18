@@ -45,7 +45,11 @@ const mainMenu: ComputedRef<SidebarMenu[]> = computed(() => {
   const baseMenu = [...(mainMenuMap[authStore.singleKnownRole] || [])]
 
   // Add published page to base menu if user has RegisteringMember role (but not for RegisteringMember themselves)
-  if (authStore.singleKnownRole !== Role.FdpgMember && authStore.singleKnownRole !== Role.RegisteringMember) {
+  if (
+    authStore.singleKnownRole !== Role.FdpgMember &&
+    authStore.singleKnownRole !== Role.RegisteringMember &&
+    authStore.singleKnownRole !== Role.DataSourceAdmin
+  ) {
     const hasRegisteringMemberRole = authStore.isRegisteringMember
     if (hasRegisteringMemberRole) {
       const publishedMenuItem: SidebarRouteMenu = {
@@ -107,14 +111,41 @@ const fdpgRoleSidebar: SidebarMenu[] = [
     to: RouteName.Locations,
     title: 'general.locations',
   },
-  {
-    kind: MenuType.Route,
-    to: RouteName.DataSources,
-    title: 'general.dataSources',
-  },
 ]
 
 const mainMenuMap: Menu = {
+  [Role.DataSourceAdmin]: [
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminHome,
+      title: 'sidebar.myDataSource',
+      icon: 'bi bi-house-fill',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminForm,
+      title: 'sidebar.formEditor',
+      icon: 'bi bi-ui-checks',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminVariables,
+      title: 'sidebar.variables',
+      icon: 'bi bi-table',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminHolders,
+      title: 'sidebar.dataHolders',
+      icon: 'bi bi-building',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminPreview,
+      title: 'admin.formPreview_title',
+      icon: 'bi bi-eye-fill',
+    },
+  ],
   [Role.Admin]: [
     {
       kind: MenuType.Route,
@@ -128,8 +159,46 @@ const mainMenuMap: Menu = {
       title: 'general.archive',
       icon: 'bi bi-archive-fill',
     },
+    // Phase 1 (delivery A)
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminRecords,
+      title: 'sidebar.records',
+      icon: 'bi bi-cloud-download',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminDataHolders,
+      title: 'sidebar.dataHolders',
+      icon: 'bi bi-building',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminRegistry,
+      title: 'sidebar.registry',
+      icon: 'bi bi-database',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminReleases,
+      title: 'sidebar.releases',
+      icon: 'bi bi-check2-square',
+    },
+    {
+      kind: MenuType.Route,
+      to: RouteName.AdminGuide,
+      title: 'sidebar.guidePage',
+      icon: 'bi bi-signpost',
+    },
   ],
-  [Role.FdpgMember]: [...fdpgRoleSidebar],
+  [Role.FdpgMember]: [
+    ...fdpgRoleSidebar,
+    {
+      kind: MenuType.Route,
+      to: RouteName.DataSourceAdminPreview,
+      title: 'admin.formPreview_title',
+    },
+  ],
   [Role.DataSourceMember]: [...fdpgRoleSidebar],
   [Role.Researcher]: [
     {
@@ -220,7 +289,8 @@ const secondaryMenu: SidebarMenu[] = [
 watch(
   () => authStore.singleKnownRole,
   (newRole, oldRole) => {
-    if (newRole !== oldRole) {
+    // A DataSourceAdmin never reads applications, and the API refuses the role on both calls (FA-36).
+    if (newRole !== oldRole && newRole !== Role.DataSourceAdmin) {
       proposalStore.getStatistics()
       configStore.getAlertConfig()
     }

@@ -39,7 +39,7 @@
         >
         <template v-if="column.type === ColumnType.Tag" #default="scope">
           <el-tag tabindex="0" @keydown.self.enter="handleRowClick(scope.row, $event)" @focus="handleFocus($event)">{{
-            getNestedProperty(scope.row, column.prop)
+            tagText(scope.row, column.prop)
           }}</el-tag>
         </template>
         <template v-else-if="column.type === ColumnType.Date" #default="scope">
@@ -70,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
 import type { Role } from '@/types/oidc.types'
 import { type PanelType } from '@/types/proposal.types'
@@ -185,6 +186,12 @@ const getNestedProperty = (obj: Record<string, unknown>, path: string) => {
     return undefined
   }, obj)
 }
+
+/** A tag cell's text. The project abbreviation column names an application without one by its title (FDPG-7). */
+const tagText = (row: Record<string, unknown>, path: string) =>
+  path === 'projectAbbreviation'
+    ? projectDisplayName(row as Parameters<typeof projectDisplayName>[0])
+    : getNestedProperty(row, path)
 
 const proposals = computed(() => proposalStore.filteredProposal[props.panel.query] || [])
 

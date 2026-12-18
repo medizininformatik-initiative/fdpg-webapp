@@ -55,7 +55,7 @@ describe('Config Store', () => {
       expect(configService.getDataSources).toHaveBeenCalled()
       expect(store.dataSources).toEqual(mockDataSources)
       expect(Object.keys(store.dataSources)).toHaveLength(2)
-      expect(store.dataSources[PlatformIdentifier.DIFE]).toBeDefined()
+      expect(store.dataSources[PlatformIdentifier.LegacyDife]).toBeDefined()
       expect(store.dataSources[PlatformIdentifier.Mii]).toBeDefined()
     })
   })

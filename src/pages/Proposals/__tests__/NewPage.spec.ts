@@ -6,11 +6,14 @@ import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import NewPage from '../NewPage.vue'
 import { useProposalStore } from '@/stores/proposal/proposal.store'
+import { useI18n } from 'vue-i18n'
+import { requiredValidationFunc } from '@/validations'
 import { useCommentStore } from '@/stores/comment/comment.store'
 import type { MockedObject } from 'vitest'
 import { mockProposal } from '@/mocks/proposal.mock'
 import { ProposalStatus, ProposalTypeOfUse, type IProposal } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
+import { useOfferedDataSourcesStore } from '@/stores/offered-data-sources/offered-data-sources.store'
 import useNotifications from '@/composables/use-notifications'
 import { useRouter } from 'vue-router'
 import { RouteName } from '@/types/route-name.enum'
@@ -22,8 +25,12 @@ import { useLayoutStore } from '@/stores/layout.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { useMockLocationStore } from '@/stores/locations/__mocks__/location.store'
+import { VariableMethod } from '@/types/data-source-config.types'
+import ConfiguredStepPart from '@/components/configured-form/ConfiguredStepPart.vue'
 
-vi.mock('@/validations', () => ({
+vi.mock('@/validations', async (importOriginal) => ({
+  // S4: the real helper that keeps a configured application's checks quiet until its first "Next Step".
+  quietRules: (await importOriginal<typeof import('@/validations')>()).quietRules,
   checkValueShouldBeTrue: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
   maxLengthValidationFunc: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
   numberValidationFunc: vi.fn().mockReturnValue({ validator: (_rule: any, _value: any, cb: any) => cb() }),
@@ -59,6 +66,7 @@ vi.mock('@/plugins/i18n', () => ({
 
 vi.mock('vue-router', () => {
   const pushMock = vi.fn()
+  const replaceMock = vi.fn()
   const MOCK_ID = 'proposalId'
   const mockRoute = { query: { anchor: 'anchorId' }, params: { id: MOCK_ID }, name: 'NewProposal' }
   return {
@@ -67,6 +75,7 @@ vi.mock('vue-router', () => {
     useRoute: vi.fn().mockReturnValue(mockRoute),
     useRouter: vi.fn(() => ({
       push: pushMock,
+      replace: replaceMock,
       currentRoute: { value: mockRoute },
     })),
   }
@@ -1020,6 +1029,458 @@ describe('Newpage.vue', () => {
           proposalStore.currentProposal?.userProject?.informationOnRequestedBioSamples?.laboratoryResources,
         ).toBeDefined()
       })
+    })
+  })
+})
+
+describe('Newpage.vue with an old DIfE application (FDPG-26)', () => {
+  const mountWith = (selectedDataSources: string[], configuredDataSources?: IProposal['configuredDataSources']) =>
+    shallowMount(NewPage, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            createSpy: vi.fn,
+            initialState: {
+              Proposal: {
+                currentProposal: {
+                  ...JSON.parse(JSON.stringify(mockProposal)),
+                  selectedDataSources,
+                  configuredDataSources,
+                },
+              },
+            },
+          }),
+        ],
+        mocks: { params: MOCK_PARAMS },
+      },
+      props: { userRole: Role.Researcher },
+    })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([[['DIFE']], [['MII', 'DIFE']]])('opens %j read-only on the review page', async (selectedDataSources) => {
+    mountWith(selectedDataSources)
+    await flushPromises()
+
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      name: RouteName.ReviewProposal,
+      params: { id: MOCK_PROPOSAL_ID },
+    })
+  })
+
+  it('opens an application to the configured DIfE in the form', async () => {
+    mountWith([], [{ key: 'DIFE', formVersion: 1 }])
+    await flushPromises()
+
+    expect(useRouter().replace).not.toHaveBeenCalled()
+  })
+})
+
+const getCurrentGuide = vi.hoisted(() => vi.fn())
+// FDPG-7: the released form of a configured data source, without own questions. The data source FDPG7_OFF switches
+// the project abbreviation and the project responsible off.
+vi.mock('@/services/form-definition/form-definition.service', () => ({
+  FormDefinitionService: vi.fn().mockImplementation(() => ({
+    getVersion: vi.fn().mockImplementation((key: string) =>
+      Promise.resolve({
+        basicFields:
+          key === 'FDPG7_OFF'
+            ? [
+                { key: 'projectAbbreviation', enabled: false, required: false },
+                { key: 'projectResponsible', enabled: false, required: false },
+              ]
+            : [],
+        elements: [],
+      }),
+    ),
+  })),
+}))
+vi.mock('@/services/guide/guide.service', () => ({
+  GuideService: vi.fn().mockImplementation(() => ({ getCurrent: getCurrentGuide })),
+}))
+
+describe('Newpage.vue with a configured application: pages 2 and 9 (FDPG-6)', () => {
+  const releasedGuide = {
+    state: 'RELEASED',
+    version: 3,
+    blocks: [{ type: 'HEADING', text: { en: 'Before you start' } }],
+    statements: [
+      { statementId: 's1', text: { en: '<p>One</p>' } },
+      { statementId: 's2', text: { en: '<p>Two</p>' } },
+    ],
+  }
+
+  const mountWith = (proposal: Partial<IProposal>, stubs: Record<string, boolean> = {}) => {
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      initialState: {
+        Proposal: { currentProposal: { ...JSON.parse(JSON.stringify(mockProposal)), ...proposal } },
+      },
+    })
+    const authStore = vi.mocked(useAuthStore(pinia))
+    authStore.profile = {
+      sub: 'a7fb1f28-8680-4453-92d8-ff5b153911c8',
+      email: 'lars.schaefer@appsfactory.de',
+    } as any
+    return shallowMount(NewPage, {
+      global: { plugins: [pinia], mocks: { params: MOCK_PARAMS }, stubs },
+      props: { userRole: Role.Researcher },
+    }) as any
+  }
+  const configured = {
+    selectedDataSources: [],
+    configuredDataSources: [{ key: 'GEMTEX', formVersion: 1 }],
+    status: ProposalStatus.Draft,
+  } as Partial<IProposal>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getCurrentGuide.mockResolvedValue(JSON.parse(JSON.stringify(releasedGuide)))
+  })
+
+  it('loads the released guide, so the wizard shows page 2', async () => {
+    mountWith(configured)
+    await flushPromises()
+
+    expect(getCurrentGuide).toHaveBeenCalledTimes(1)
+    expect(useLayoutStore().setHasReleasedGuide).toHaveBeenCalledWith(true)
+  })
+
+  it('skips page 2 while no guide is released', async () => {
+    getCurrentGuide.mockResolvedValue(undefined)
+    mountWith(configured)
+    await flushPromises()
+
+    expect(useLayoutStore().setHasReleasedGuide).toHaveBeenLastCalledWith(false)
+  })
+
+  it('never asks for the guide for an MII application', async () => {
+    mountWith({ selectedDataSources: ['MII'] } as Partial<IProposal>)
+    await flushPromises()
+
+    expect(getCurrentGuide).not.toHaveBeenCalled()
+  })
+
+  it("keeps today's steps and dialog for a registering form, even one that holds a configured data source", async () => {
+    const wrapper = mountWith({ ...configured, type: ProposalType.RegisteringForm })
+    await flushPromises()
+
+    expect(wrapper.vm.isConfiguredApplication).toBe(false)
+    expect(wrapper.vm.lastStep).toBe(CreatPrposalSteps.ResearchProject)
+    expect(useLayoutStore().setIsConfiguredApplication).not.toHaveBeenCalledWith(true)
+    expect(getCurrentGuide).not.toHaveBeenCalled()
+  })
+
+  it('never marks page 2 or an open page 9 as finished in the sidebar', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    vi.mocked(useLayoutStore().updateStepStatus).mockClear()
+
+    wrapper.vm.updateSingleStepStatus(CreatPrposalSteps.Guide, [])
+    wrapper.vm.updateSingleStepStatus(CreatPrposalSteps.FinalCheck, [])
+
+    expect(vi.mocked(useLayoutStore().updateStepStatus).mock.calls).toEqual([
+      ['Guide', null],
+      ['FinalCheck', null],
+    ])
+  })
+
+  it('marks page 9 as finished once the application is handed in', async () => {
+    mountWith({ ...configured, status: ProposalStatus.FdpgCheck })
+    await flushPromises()
+
+    expect(useLayoutStore().updateStepStatus).toHaveBeenCalledWith('FinalCheck', true)
+    expect(useLayoutStore().updateStepStatus).not.toHaveBeenCalledWith('Guide', true)
+  })
+
+  it("names the data source's part on page 9 by its name, not its key", async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', name: { en: 'GeMTeX cohort', de: 'GeMTeX-Kohorte' } },
+    } as never
+
+    const parts = wrapper.vm.buildFinalCheckParts()
+
+    expect(parts.map((part: { key: string; label: string }) => [part.key, part.label])).toEqual([
+      ['shared', 'proposal.finalCheck_sharedPart'],
+      ['GEMTEX', 'GeMTeX-Kohorte'],
+    ])
+  })
+
+  it('names each chosen wave without a variable on page 9, with a link to its list on page 3 (FDPG-32)', async () => {
+    const wrapper = mountWith({
+      ...configured,
+      configuredDataSources: [
+        {
+          key: 'GEMTEX',
+          formVersion: 1,
+          waveSelections: [
+            { fileId: 'f24', wave: '2024', version: '1.0', variables: ['age'] },
+            { fileId: 'f25', wave: '2025', version: '1.0', variables: [] },
+          ],
+        },
+      ],
+    })
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.B },
+    } as never
+
+    const [, part] = wrapper.vm.buildFinalCheckParts()
+
+    expect(part.missing).toEqual([
+      {
+        step: CreatPrposalSteps.Variables,
+        prop: 'waveSelections.GEMTEX',
+        anchorId: 'wave-variables-2025',
+        label: 'proposal.variableSelection_missingInWave',
+      },
+    ])
+  })
+
+  // Decision 16: the list of waves and variables lives in the data source's own part on page 3 (ConfiguredStepPart),
+  // which gets the same read-only rule the list had here.
+  it.each([
+    ['while the application is a draft', ProposalStatus.Draft, false],
+    ['once it is handed in', ProposalStatus.FdpgCheck, true],
+  ])(
+    "leaves Method B's list to the data source's part on page 3, read-only by the same rule, %s (FDPG-32)",
+    async (_case, status, reviewMode) => {
+      // The page and its form render their content, so the parts inside them can be found.
+      const wrapper = mountWith({ ...configured, status }, { 'el-container': false, 'el-form': false })
+      await flushPromises()
+
+      expect(wrapper.findComponent({ name: 'WaveVariableSelection' }).exists()).toBe(false)
+      const variablesPart = wrapper
+        .findAllComponents(ConfiguredStepPart)
+        .find((part: { props: (name: string) => unknown }) => part.props('step') === CreatPrposalSteps.Variables)
+      expect(variablesPart?.props('reviewMode')).toBe(reviewMode)
+      expect(variablesPart?.props('modelValue').configuredDataSources).toEqual([
+        expect.objectContaining({ key: 'GEMTEX' }),
+      ])
+    },
+  )
+
+  it('links the line for no wave chosen to the part as a whole (FDPG-32)', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    useOfferedDataSourcesStore().configuredByKey = {
+      GEMTEX: { key: 'GEMTEX', shortName: 'GeMTeX', variableMethod: VariableMethod.B },
+    } as never
+
+    const [, part] = wrapper.vm.buildFinalCheckParts()
+
+    expect(part.missing).toEqual([
+      expect.objectContaining({ anchorId: 'wave-variables', label: 'proposal.variableSelection_missing' }),
+    ])
+  })
+
+  it('tells the researcher to reload when a newer dictionary release refuses the save, once per autosave run (FDPG-32)', async () => {
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    const replaced = () =>
+      new AxiosError('Bad Request', '400', undefined, undefined, {
+        status: 400,
+        statusText: '',
+        data: { code: 'WAVE_FILE_NOT_RELEASED' },
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      })
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    vi.mocked(useNotifications().showErrorMessage).mockClear()
+    // Autosave runs only for an application the signed-in researcher may edit.
+    ;(useAuthStore() as { singleKnownRole?: Role }).singleKnownRole = Role.Researcher
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(replaced()).mockRejectedValueOnce(replaced())
+
+    // The stabilisation after mounting is over.
+    wrapper.vm.isBiosampleToggleInProgress = false
+    wrapper.vm.hasFormChanged = true
+    await wrapper.vm.autoSaveDraft()
+    wrapper.vm.hasFormChanged = true
+    await wrapper.vm.autoSaveDraft()
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledTimes(1)
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.variableSelection_fileReplaced')
+
+    wrapper.vm.handleSaveError(replaced())
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses the hand-in and says why while a statement is not ticked', async () => {
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1']
+    await flushPromises()
+
+    expect(wrapper.vm.canHandInConfigured).toBe(false)
+    expect(wrapper.vm.finalCheckBlockers).toEqual({
+      missingAnswers: 0,
+      openStatements: 1,
+      openTasks: false,
+      notSaved: false,
+    })
+    expect(wrapper.vm.handInReason).toBe('proposal.finalCheck_notPossibleYet')
+    await wrapper.vm.handInConfiguredApplication()
+    expect(useProposalStore().updateProposal).not.toHaveBeenCalled()
+  })
+
+  it('hands in with the content and every ticked statement once the researcher confirms', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s2', 's1']
+    await flushPromises()
+
+    expect(wrapper.vm.handInReason).toBe('')
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(useProposalStore().updateProposal).toHaveBeenCalledWith(
+      mockProposal._id,
+      expect.objectContaining({
+        status: ProposalStatus.FdpgCheck,
+        configuredDataSources: [expect.objectContaining({ key: 'GEMTEX' })],
+        finalCheck: { guideVersion: 3, confirmedStatementIds: ['s2', 's1'] },
+      }),
+    )
+    expect(useRouter().push).toHaveBeenCalledWith({ name: RouteName.Dashboard })
+  })
+
+  it('shows the new statements when Admin released some since page 9 was opened (409)', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1', 's2']
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(
+      new AxiosError('Conflict', '409', undefined, undefined, {
+        status: 409,
+        statusText: '',
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    )
+    getCurrentGuide.mockResolvedValueOnce({
+      ...releasedGuide,
+      version: 4,
+      statements: [
+        { statementId: 's1', text: { en: '<p>One</p>' } },
+        { statementId: 's3', text: { en: '<p>New</p>' } },
+      ],
+    })
+
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(useNotifications().showErrorMessage).toHaveBeenCalledWith('proposal.finalCheck_statementsChanged')
+    expect(wrapper.vm.currentGuide.version).toBe(4)
+    expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
+    expect(useRouter().push).not.toHaveBeenCalled()
+  })
+
+  it('clears the tick of a statement reworded under the same id (409)', async () => {
+    const { ElMessageBox } = await import('element-plus')
+    const { AxiosError, AxiosHeaders } = await import('axios')
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mountWith(configured)
+    await flushPromises()
+    wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+    wrapper.vm.confirmedStatementIds = ['s1', 's2']
+    vi.mocked(useProposalStore().updateProposal).mockRejectedValueOnce(
+      new AxiosError('Conflict', '409', undefined, undefined, {
+        status: 409,
+        statusText: '',
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    )
+    getCurrentGuide.mockResolvedValueOnce({
+      ...releasedGuide,
+      version: 4,
+      statements: [
+        { statementId: 's1', text: { en: '<p>One</p>' } },
+        { statementId: 's2', text: { en: '<p>Two</p>', de: '<p>Zwei, neu</p>' } },
+      ],
+    })
+
+    await wrapper.vm.handInConfiguredApplication()
+    await flushPromises()
+
+    expect(wrapper.vm.confirmedStatementIds).toEqual(['s1'])
+    expect(wrapper.vm.canHandInConfigured).toBe(false)
+  })
+
+  describe('project abbreviation and project responsible (FDPG-7)', () => {
+    it('asks both and requires neither for a configured data source that keeps them', async () => {
+      const wrapper = mountWith(configured)
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(true)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(true)
+      // The other checks stay; the "required" rule goes.
+      expect(wrapper.vm.rules.projectAbbreviation).not.toContain(requiredValidationFunc('string'))
+    })
+
+    it('leaves out both when the configured data source switched them off', async () => {
+      const wrapper = mountWith({ ...configured, configuredDataSources: [{ key: 'FDPG7_OFF', formVersion: 1 }] })
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(false)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(false)
+    })
+
+    it('keeps both asked and the abbreviation required for an MII application', async () => {
+      const wrapper = mountWith({ status: ProposalStatus.Draft })
+      await flushPromises()
+      expect(wrapper.vm.isBasicFieldAsked('projectAbbreviation')).toBe(true)
+      expect(wrapper.vm.isBasicFieldAsked('projectResponsible')).toBe(true)
+      expect(wrapper.vm.rules.projectAbbreviation).toContain(requiredValidationFunc('string'))
+    })
+
+    it('creates a configured application without an abbreviation, but not an MII one', async () => {
+      let wrapper = mountWith({ ...configured, _id: undefined, projectAbbreviation: '' })
+      await flushPromises()
+      const store = vi.mocked(useProposalStore())
+      vi.mocked(store.createProposal).mockResolvedValueOnce({ ...mockProposal, ...configured, projectAbbreviation: '' })
+      wrapper.vm.hasFormChanged = true
+      // The page holds autosave back for a moment after it opens.
+      wrapper.vm.isBiosampleToggleInProgress = false
+      expect(wrapper.vm.shouldSkipAutoSave()).toBe(false)
+      await wrapper.vm.createNewProposal()
+      expect(store.createProposal).toHaveBeenCalledTimes(1)
+
+      wrapper = mountWith({ status: ProposalStatus.Draft, _id: undefined, projectAbbreviation: '' })
+      await flushPromises()
+      wrapper.vm.hasFormChanged = true
+      wrapper.vm.isBiosampleToggleInProgress = false
+      expect(wrapper.vm.shouldSkipAutoSave()).toBe(true)
+      await wrapper.vm.createNewProposal()
+      expect(useProposalStore().createProposal).not.toHaveBeenCalled()
+    })
+
+    it('names an application without an abbreviation by its title in the hand-in question', async () => {
+      const { ElMessageBox } = await import('element-plus')
+      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel' as never)
+      const wrapper = mountWith({ ...configured, projectAbbreviation: '' })
+      await flushPromises()
+      wrapper.vm.finalCheckParts = [{ key: 'shared', label: 'Shared', missing: [] }]
+      wrapper.vm.confirmedStatementIds = ['s1', 's2']
+      await wrapper.vm.handInConfiguredApplication()
+      expect(confirm).toHaveBeenCalled()
+      const handInTexts = vi
+        .mocked(useI18n)
+        .mock.results.flatMap((result) => (result.value as { t: Mock }).t.mock.calls)
+        .filter(([key]) => key === 'proposal.finalCheck_confirmHandIn')
+      expect(handInTexts.at(-1)?.[1]).toEqual(
+        expect.objectContaining({ abbreviation: mockProposal.userProject.generalProjectInformation.projectTitle }),
+      )
     })
   })
 })

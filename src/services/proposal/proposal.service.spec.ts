@@ -74,7 +74,7 @@ describe('ProposalService', () => {
     const selectedDataSources: IDataSource[] = [
       {
         _id: 'source1',
-        tag: PlatformIdentifier.DIFE,
+        tag: PlatformIdentifier.LegacyDife,
         title: 'proposal.dife_title',
         description: 'proposal.dife_description',
         externalLink: 'proposal.dife_link',
@@ -105,7 +105,7 @@ describe('ProposalService', () => {
     const selectedDataSources: IDataSource[] = [
       {
         _id: 'source1',
-        tag: PlatformIdentifier.DIFE,
+        tag: PlatformIdentifier.LegacyDife,
         title: 'proposal.dife_title',
         description: 'proposal.dife_description',
         externalLink: 'proposal.dife_link',

@@ -39,13 +39,131 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: '/data-sources',
-        name: RouteName.DataSources,
-        component: () => import('@/components/DataSource/DataSourceOverview.vue'),
+        path: '/ds',
+        name: RouteName.DataSourceAdminHome,
+        component: () => import('@/components/DataSourceAdmin/DataSourceAdminHome.vue'),
         meta: {
           resetBreadcrumbs: true,
-          setLastDashboard: true,
-          roles: [Role.FdpgMember],
+          roles: [Role.DataSourceAdmin],
+        },
+      },
+      // Phase 1 (delivery A): DataSourceAdmin
+      {
+        path: '/ds/form',
+        name: RouteName.DataSourceAdminForm,
+        component: () => import('@/pages/DataSourceAdmin/DataSourceAdminForm.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin],
+        },
+      },
+      {
+        // FDPG-17: "Preview as researcher" of the open draft. Admin and the FDPG office choose the data source here.
+        path: '/ds/preview',
+        name: RouteName.DataSourceAdminPreview,
+        component: () => import('@/components/configured-form/ConfiguredFormPreviewPage.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin, Role.Admin, Role.FdpgMember],
+        },
+      },
+      {
+        path: '/ds/variables',
+        name: RouteName.DataSourceAdminVariables,
+        component: () => import('@/pages/DataSourceAdmin/DataSourceAdminVariables.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin],
+        },
+      },
+      {
+        // FDPG-57: the data holders of the data source and the people of each.
+        path: '/ds/holders',
+        name: RouteName.DataSourceAdminHolders,
+        component: () => import('@/pages/DataSourceAdmin/DataSourceAdminHolders.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.DataSourceAdmin],
+        },
+      },
+      // Phase 1 (delivery A): Admin
+      {
+        path: '/admin/hub',
+        name: RouteName.AdminRecords,
+        component: () => import('@/pages/Admin/AdminRecords.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/holders',
+        name: RouteName.AdminDataHolders,
+        component: () => import('@/pages/Admin/AdminDataHolders.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/registry',
+        name: RouteName.AdminRegistry,
+        component: () => import('@/pages/Admin/AdminRegistry.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/registry/new',
+        name: RouteName.AdminRegistryNew,
+        component: () => import('@/pages/Admin/AdminRegistryNew.vue'),
+        meta: {
+          roles: [Role.Admin],
+        },
+      },
+      {
+        // FDPG-57: "Change data holders and people" of one data source.
+        path: '/admin/registry/:key/holders',
+        name: RouteName.AdminRegistryHolders,
+        component: () => import('@/pages/Admin/AdminRegistryHolders.vue'),
+        meta: {
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/registry/:key',
+        name: RouteName.AdminRegistryDetail,
+        component: () => import('@/pages/Admin/AdminRegistryDetail.vue'),
+        meta: {
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/releases',
+        name: RouteName.AdminReleases,
+        component: () => import('@/pages/Admin/AdminReleases.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/releases/:id',
+        name: RouteName.AdminReleaseDetail,
+        component: () => import('@/pages/Admin/AdminReleaseDetail.vue'),
+        props: true,
+        meta: {
+          roles: [Role.Admin],
+        },
+      },
+      {
+        path: '/admin/guide',
+        name: RouteName.AdminGuide,
+        component: () => import('@/pages/Admin/AdminGuide.vue'),
+        meta: {
+          resetBreadcrumbs: true,
+          roles: [Role.Admin],
         },
       },
       {

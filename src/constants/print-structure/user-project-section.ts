@@ -6,7 +6,7 @@ import type {
 import type { ILocation, ILocationKeyLabel } from '@/types/location.types'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import type { IUserProject, IProposal } from '@/types/proposal.types'
-import { shouldHideForPlatform } from '@/utils/shouldHideForPlatform.util'
+import { shouldHideForPlatform, shouldHideLegacyDife } from '@/utils/shouldHideForPlatform.util'
 
 const generalProjectInformationCard: IDefinitionCard<IUserProject, 'generalProjectInformation'> = {
   key: 'generalProjectInformation',
@@ -80,6 +80,7 @@ const cohortsCard = (
 const projectDetailsCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'projectDetails',
   cardLabel: 'proposal.projectDetails',
@@ -126,6 +127,8 @@ const projectDetailsCard = (
       label: 'proposal.biometric',
       size: 24,
       definitions: [[{ key: 'biometric' }]],
+      // Asked with MII only; a configured application's wizard never shows it (17 December 2026).
+      shouldHide: isConfiguredApplication,
     },
   ],
 })
@@ -261,9 +264,12 @@ const addresseesCard = (
 const typeOfUseCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'typeOfUse',
   cardLabel: 'proposal.typeOfUse',
+  // A configured application asks the type of use in its own part, so the card would only be an empty heading.
+  shouldHide: isConfiguredApplication,
   terms: [
     {
       label: 'proposal.MIItypeOfUse', // MII
@@ -325,9 +331,10 @@ const typeOfUseCard = (
       definitions: [[{ key: 'targetFormatOther' }]],
     },
     {
-      label: 'proposal.DIFEtypeOfUse', // DIFE
+      // Legacy DIfE display (PHASE1-RULES decision 2)
+      label: 'proposal.DIFEtypeOfUse',
       size: 24,
-      shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+      shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
       definitions: [[{ key: 'difeUsage', isList: true, prefix: 'proposal.typeOfUse_', kind: 'translatable' }]],
     },
     {
@@ -340,13 +347,15 @@ const typeOfUseCard = (
   ],
 })
 
+// Legacy DIfE display (PHASE1-RULES decision 2)
 const variableSelectionCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'variableSelection',
   cardLabel: 'proposal.selectionOfVariablesHeader',
-  shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+  shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
   terms: [
     {
       label: 'proposal.typeOfUse', // DIFE
@@ -361,13 +370,15 @@ const variableSelectionCard = (
   ],
 })
 
+// Legacy DIfE display (PHASE1-RULES decision 2)
 const selectionOfCasesCard = (
   assignedDataSources: PlatformIdentifier[] = [],
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) => ({
   key: 'selectionOfCases',
   cardLabel: 'proposal.selectionOfCases',
-  shouldHide: shouldHideForPlatform(assignedDataSources, PlatformIdentifier.DIFE, selectedDataSources),
+  shouldHide: shouldHideLegacyDife(assignedDataSources, selectedDataSources, isConfiguredApplication),
   terms: [
     {
       label: 'proposal.difeSelectionOfCasesHeader',
@@ -403,31 +414,40 @@ const userProjectCards = (
   assignedDataSources: PlatformIdentifier[] = [],
   locationMap: Record<string, ILocationKeyLabel>,
   selectedDataSources: PlatformIdentifier[] = [],
+  isConfiguredApplication = false,
 ) =>
   [
     generalProjectInformationCard,
-    projectDetailsCard(assignedDataSources, selectedDataSources),
+    projectDetailsCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
     ethicVoteCard(assignedDataSources, selectedDataSources),
     recontactCard(assignedDataSources, selectedDataSources),
     propertyRightsCard(assignedDataSources, selectedDataSources),
-    plannedPublicationCardEmpty,
-    plannedPublicationCard,
+    // MII asks for planned publications; a configured application's wizard does not (FDPG-26).
+    { ...plannedPublicationCardEmpty, shouldHide: isConfiguredApplication },
+    { ...plannedPublicationCard, shouldHide: isConfiguredApplication },
     addresseesCard(assignedDataSources, locationMap, selectedDataSources),
-    typeOfUseCard(assignedDataSources, selectedDataSources),
+    typeOfUseCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
     cohortsCard(assignedDataSources, selectedDataSources),
-    variableSelectionCard(assignedDataSources, selectedDataSources),
-    selectionOfCasesCard(assignedDataSources, selectedDataSources),
+    variableSelectionCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
+    selectionOfCasesCard(assignedDataSources, selectedDataSources, isConfiguredApplication),
   ] as any
 
+/** `isConfiguredApplication`: the application holds a configured data source (FDPG-26); it hides the old DIfE parts. */
 export const userProjectSection = (
   assignedDataSources: PlatformIdentifier[] = [],
   locationMap: Record<string, ILocationKeyLabel>,
   selectedDataSources?: PlatformIdentifier[],
+  isConfiguredApplication = false,
 ): DefinitionSection<IProposal, 'userProject'> => {
   return {
     sectionLabel: 'proposal.informationAboutTheUserProject',
     kind: 'object',
     key: 'userProject',
-    mapping: userProjectCards(assignedDataSources, locationMap, selectedDataSources || [PlatformIdentifier.Mii]),
+    mapping: userProjectCards(
+      assignedDataSources,
+      locationMap,
+      selectedDataSources || [PlatformIdentifier.Mii],
+      isConfiguredApplication,
+    ),
   }
 }

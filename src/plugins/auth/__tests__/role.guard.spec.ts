@@ -1,9 +1,10 @@
 import type { Router } from 'vue-router'
 import { addRoleGuard } from '../role.guard'
-import { userHasPermission } from '@/utils/user.util'
+import { isDataSourceAdminSelected, userHasPermission } from '@/utils/user.util'
 
 vi.mock('@/utils/user.util', () => ({
   userHasPermission: vi.fn(),
+  isDataSourceAdminSelected: vi.fn().mockReturnValue(false),
 }))
 
 describe('RoleGuard', () => {
@@ -46,6 +47,28 @@ describe('RoleGuard', () => {
       expect(nextMock).toBeCalledWith()
     } else {
       expect(nextMock).toBeCalledWith({ name: 'NoPermission' })
+    }
+  })
+
+  test.each([
+    ['Dashboard', true, { name: 'DataSourceAdminHome' }],
+    ['Dashboard', false, undefined],
+    ['UserProfile', true, undefined],
+  ])('sends a DataSourceAdmin from %s to My data source (DataSourceAdmin: %s)', (routeName, isDsAdmin, target) => {
+    vi.mocked(isDataSourceAdminSelected).mockReturnValueOnce(isDsAdmin)
+    userHasPermissionMock.mockReturnValueOnce(true)
+    let beforeEachCallback = (to: any, from: any, next: any) => {}
+    const router = { beforeEach: vi.fn().mockImplementation((cb) => (beforeEachCallback = cb)) } as any as Router
+    addRoleGuard(router)
+
+    const nextMock = vi.fn()
+    beforeEachCallback({ name: routeName, meta: {} }, {}, nextMock)
+
+    expect(nextMock).toBeCalledTimes(1)
+    if (target) {
+      expect(nextMock).toBeCalledWith(target)
+    } else {
+      expect(nextMock).toBeCalledWith()
     }
   })
 })

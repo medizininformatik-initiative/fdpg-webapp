@@ -24,7 +24,7 @@ describe('DataSourceItem', () => {
       props: {
         dataSource: mockDataSource,
         isSelected: false,
-        platformIdentifier: PlatformIdentifier.DIFE,
+        platformIdentifier: PlatformIdentifier.LegacyDife,
       },
       global: {
         mocks: {
@@ -35,7 +35,7 @@ describe('DataSourceItem', () => {
 
     expect(wrapper.exists()).toBe(true)
     expect(wrapper.find('.data-source-card').exists()).toBe(true)
-    expect(wrapper.find('.identifier').text()).toBe(PlatformIdentifier.DIFE)
+    expect(wrapper.find('.identifier').text()).toBe(PlatformIdentifier.LegacyDife)
     expect(wrapper.find('.mock-fdpg-label').exists()).toBe(true)
     expect(wrapper.find('p').text()).toBe(mockDataSource.description)
     expect(wrapper.find('.info-link').attributes('href')).toBe(mockDataSource.externalLink)
@@ -63,7 +63,7 @@ describe('DataSourceItem', () => {
       props: {
         dataSource: mockDataSource,
         isSelected: false,
-        platformIdentifier: PlatformIdentifier.DIFE,
+        platformIdentifier: PlatformIdentifier.LegacyDife,
         proposalId: 'id',
       },
       global: {
@@ -76,6 +76,6 @@ describe('DataSourceItem', () => {
     await wrapper.find('.action-button').trigger('click')
 
     expect(wrapper.emitted('change')).toBeTruthy()
-    expect(wrapper.emitted('change')![0][0]).toEqual(PlatformIdentifier.DIFE)
+    expect(wrapper.emitted('change')![0][0]).toEqual(PlatformIdentifier.LegacyDife)
   })
 })

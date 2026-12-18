@@ -32,5 +32,16 @@ components.d.ts
 .yarnrc.yml
 /.yarn/install-state.gz
 
-# TypeScript build info
+# TypeScript build caches (composite projects)
 *.tsbuildinfo
+
+# Compiled output of the root config files (tsconfig.node.json is a composite project, so a build
+# emits a .js and a .d.ts next to each .ts config). Only the .ts sources belong in the repository.
+/playwright.config*.js
+/playwright.config*.d.ts
+/vite.config*.js
+/vite.config*.d.ts
+/vitest.config*.js
+/vitest.config*.d.ts
+/cypress.config*.js
+/cypress.config*.d.ts

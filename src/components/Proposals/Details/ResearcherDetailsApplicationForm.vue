@@ -3,6 +3,7 @@
     <DetailTopBar :buttons="topBarButtons"></DetailTopBar>
     <QuickInfo :items="quickInfo"></QuickInfo>
     <ProjectComponents />
+    <ConfiguredPartsDetails />
     <AppendixInfo></AppendixInfo>
     <ProjectStatus :proposal-status="status"></ProjectStatus>
     <ProjectTodos
@@ -19,12 +20,12 @@
 
     <ProjectPublications
       v-if="showPublicationsAndReports"
-      :is-disabled="proposalStore.currentProposal?.isLocked"
+      :is-disabled="proposalStore.currentProposal?.isLocked || isLegacyDife"
       access-for-maintenance
     ></ProjectPublications>
     <ProjectReports
       v-if="showPublicationsAndReports"
-      :is-disabled="proposalStore.currentProposal?.isLocked"
+      :is-disabled="proposalStore.currentProposal?.isLocked || isLegacyDife"
       access-for-maintenance
     ></ProjectReports>
     <ProjectHistory />
@@ -42,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import DeclineDialog from '@/components/DeclineDialog.vue'
 import DetailTopBar from '@/components/DetailTopBar.vue'
 import MessageCenter from '@/components/MessageCenter.vue'
@@ -65,6 +67,7 @@ import type { IProjectTodo } from '@/types/project-todo.interface'
 import { ProposalStatus } from '@/types/proposal.types'
 import type { IQuickInfo } from '@/types/quick-info.interface'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import type { ContractDecision } from '@/types/sign-contract.types'
 import { getLastDashboardTitle } from '@/utils/breadcrumbs.util'
 import type { UploadFile } from 'element-plus'
@@ -73,6 +76,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppendixInfo from '../../AppendixInfo.vue'
 import ProjectComponents from '@/components/ProjectComponents.vue'
+import ConfiguredPartsDetails from '@/components/Proposals/Details/ConfiguredPartsDetails.vue'
 import { useMessageBoxStore, type DecisionType } from '@/stores/messageBox.store'
 import useDraftDownload from '@/composables/use-draft-download'
 import { useLocationStore } from '@/stores/locations/location.store'
@@ -100,6 +104,8 @@ const currentProposalStatus = [
 const dataDeliveryStatuses = [...currentProposalStatus, ProposalStatus.Archived]
 
 const status = computed(() => proposalStore.currentProposal?.status as ProposalStatus)
+// Legacy DIfE display (PHASE1-RULES decision 2): the researcher can no longer change an old DIfE application.
+const isLegacyDife = computed(() => holdsLegacyDife(proposalStore.currentProposal))
 
 const layoutStore = useLayoutStore()
 const proposalStore = useProposalStore()
@@ -143,7 +149,10 @@ const showLocationVotePanel = computed(() => {
 const { showErrorMessage, showSuccessMessage } = useNotifications()
 
 const openProposal = (anchor?: string) => {
-  if (anchor) {
+  // An old DIfE application opens read-only (FDPG-26).
+  if (holdsLegacyDife(proposalStore.currentProposal)) {
+    router.push({ name: RouteName.ReviewProposal, params: { id: proposalId.value } })
+  } else if (anchor) {
     router.push({ name: RouteName.EditProposal, params: { id: proposalId.value }, query: { anchor } })
   } else {
     router.push({ name: RouteName.EditProposal, params: { id: proposalId.value } })
@@ -290,7 +299,9 @@ const topBarButtons = computed<IButtonConfig[]>(() => [
     label: 'proposal.archiveProject',
     testId: 'button__archiveProposal',
     action: handleArchiveProjectClick,
-    isHidden: !(status.value === ProposalStatus.Rejected || status.value === ProposalStatus.ReadyToArchive),
+    isHidden:
+      isLegacyDife.value ||
+      !(status.value === ProposalStatus.Rejected || status.value === ProposalStatus.ReadyToArchive),
     isDisabled: proposalStore.currentProposal?.isLocked,
   },
 ])
@@ -331,7 +342,7 @@ const getContractSignTodo = (): IProjectTodo[] => {
         action: (decision: boolean) => handleSignContract(decision),
         type: 'decision',
         testId: 'todo__button__signContract',
-        readonly: false,
+        readonly: isLegacyDife.value,
       },
     ]
   } else {
@@ -350,7 +361,7 @@ const getFinishProjectTodo = (hasDeclined: boolean): IProjectTodo[] => {
         action: (decision: boolean) => handleFinishProject(decision),
         type: 'decision',
         testId: 'todo__button__finishProject',
-        readonly: false,
+        readonly: isLegacyDife.value,
       },
     ]
   } else {
@@ -388,7 +399,7 @@ const fetchProposal = async () => {
       {
         name: RouteName.ProposalDetails,
         params: data._id ? { id: data._id } : undefined,
-        displayName: data.projectAbbreviation,
+        displayName: projectDisplayName(data),
       },
     ])
   } catch (error) {

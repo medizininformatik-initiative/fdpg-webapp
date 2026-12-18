@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import AppendixInfo from '@/components/AppendixInfo.vue'
 import ProjectComponents from '@/components/ProjectComponents.vue'
 import DeclineDialog from '@/components/DeclineDialog.vue'
@@ -279,7 +280,7 @@ const fetchProposal = async () => {
       {
         name: RouteName.ProposalDetails,
         params: data._id ? { id: data._id } : undefined,
-        displayName: data.projectAbbreviation,
+        displayName: projectDisplayName(data),
       },
     ])
   } catch (error) {

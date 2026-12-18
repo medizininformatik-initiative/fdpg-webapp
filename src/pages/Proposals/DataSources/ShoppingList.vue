@@ -88,13 +88,17 @@
 import FdpgLabel from '@/components/FdpgLabel.vue'
 import { useLayoutStore } from '@/stores/layout.store'
 import { CreatPrposalSteps } from '@/types/create-proposal-steps.enum'
-import type { IDataSource } from '@/types/proposal.types'
 import { useVModel } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import type { PlatformIdentifier } from '@/types/platform-identifier.enum'
 import { useConfigStore } from '@/stores/config/config.store'
 const { t } = useI18n()
+
+/**
+ * Today's drawer behind the list icon, for MII as today. A configured data source is never listed here: it shows
+ * in "Your selection" on page 1 only (FDPG-27, MC-11), and the list icon of such an application goes to page 1.
+ */
 
 const props = defineProps({
   modelValue: {

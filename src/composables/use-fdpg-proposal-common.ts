@@ -1,3 +1,4 @@
+import { projectDisplayName } from '@/utils/project-name.util'
 import { computed, ref, watch, onMounted, type Ref, markRaw, defineComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -17,6 +18,7 @@ import {
 } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { DirectUpload, UseCaseUpload } from '@/types/upload.types'
 import { CommentType } from '@/types/comment.interface'
 import { PlatformIdentifier } from '@/types/platform-identifier.enum'
@@ -262,7 +264,7 @@ export function useFdpgProposalCommon() {
         {
           name: RouteName.ReviewProposal,
           params: data._id ? { id: data._id } : undefined,
-          displayName: data.projectAbbreviation,
+          displayName: projectDisplayName(data),
         },
       ])
     } catch (error) {
@@ -272,7 +274,8 @@ export function useFdpgProposalCommon() {
   }
 
   const openReviewPage = () => {
-    if (isRegisteringForm.value) {
+    // An old DIfE registration opens read-only on the review page (FDPG-26).
+    if (isRegisteringForm.value && !holdsLegacyDife(proposalStore.currentProposal)) {
       router.push({ name: RouteName.EditRegisteredProject, params: { id: params.id } })
     } else {
       router.push({ name: RouteName.ReviewProposal, params: { id: params.id } })

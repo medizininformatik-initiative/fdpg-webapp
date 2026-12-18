@@ -13,7 +13,7 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24" :md="12" v-if="!isRegisteringForm">
+      <el-col :sm="24" :md="12" v-if="!isRegisteringForm && isAsked('desiredStartTime')">
         <FdpgFormItem
           prop="userProject.generalProjectInformation.desiredStartTimeType"
           data-testId="generalProjectInformationForm.desiredStartTimeType"
@@ -34,7 +34,7 @@
           </el-radio-group>
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24" :md="12" v-if="!isRegisteringForm">
+      <el-col :sm="24" :md="12" v-if="!isRegisteringForm && isAsked('desiredStartTime')">
         <FdpgFormItem
           v-if="generalProjectInformationForm.desiredStartTimeType === 'later'"
           prop="userProject.generalProjectInformation.desiredStartTime"
@@ -63,9 +63,9 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24" :md="12">
+      <el-col :sm="24" :md="12" v-if="isAsked('keywords')">
         <FdpgFormItem prop="userProject.generalProjectInformation.keywords">
-          <FdpgLabel html-for="proposal.keywords" :required="isRegisteringForm" />
+          <FdpgLabel html-for="proposal.keywords" :required="isRequired('keywords', isRegisteringForm)" />
           <el-input-tag
             v-model="generalProjectInformationForm.keywords"
             class="fdpg-input__tag"
@@ -77,9 +77,13 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24" :md="12">
+      <el-col :sm="24" :md="12" v-if="isAsked('projectDuration')">
         <FdpgFormItem prop="userProject.generalProjectInformation.projectDuration">
-          <FdpgLabel required info="proposal.projectDurationInfo" html-for="proposal.projectDuration" />
+          <FdpgLabel
+            :required="isRequired('projectDuration', true)"
+            info="proposal.projectDurationInfo"
+            html-for="proposal.projectDuration"
+          />
           <FdpgNumberInput
             v-model="generalProjectInformationForm.projectDuration"
             data-testId="generalProjectInformationForm.projectDuration"
@@ -88,9 +92,9 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24">
+      <el-col :sm="24" v-if="isAsked('projectFunding')">
         <FdpgFormItem prop="userProject.generalProjectInformation.projectFunding">
-          <FdpgLabel required html-for="proposal.projectFunding" />
+          <FdpgLabel :required="isRequired('projectFunding', true)" html-for="proposal.projectFunding" />
 
           <FdpgTextEditor
             ref="projectFundingEditor"
@@ -103,9 +107,12 @@
           />
         </FdpgFormItem>
       </el-col>
-      <el-col :sm="24">
+      <el-col :sm="24" v-if="isAsked('fundingReferenceNumber')">
         <FdpgFormItem prop="userProject.generalProjectInformation.fundingReferenceNumber">
-          <FdpgLabel html-for="proposal.fundingReferenceNumber" />
+          <FdpgLabel
+            html-for="proposal.fundingReferenceNumber"
+            :required="isRequired('fundingReferenceNumber', false)"
+          />
           <FdpgInput
             v-model="generalProjectInformationForm.fundingReferenceNumber"
             data-testId="generalProjectInformationForm.fundingReferenceNumber"
@@ -236,7 +243,16 @@ const props = defineProps({
     required: false,
     default: undefined,
   },
+  /** FDPG-7: the configured data source's basic-field settings. Absent for MII and DIfE: today's fields and rules. */
+  basicFields: {
+    type: Object as PropType<{ isAsked: (key: string) => boolean; isRequired: (key: string) => boolean } | undefined>,
+    required: false,
+    default: undefined,
+  },
 })
+
+const isAsked = (key: string) => props.basicFields?.isAsked(key) ?? true
+const isRequired = (key: string, today: boolean) => props.basicFields?.isRequired(key) ?? today
 
 const { showInfoMessage } = useNotifications()
 const { t } = useI18n()

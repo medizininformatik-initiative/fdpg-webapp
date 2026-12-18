@@ -14,8 +14,23 @@ export enum RouteName {
   EditRegisteredProject = 'EditRegisteredProject',
   RegisterNewProject = 'RegisterNewProject',
   Locations = 'Locations',
-  DataSources = 'DataSources',
   Overview = 'Overview',
+  DataSourceAdminHome = 'DataSourceAdminHome',
+  // Phase 1 (delivery A): Admin
+  AdminRecords = 'AdminRecords',
+  AdminDataHolders = 'AdminDataHolders',
+  AdminRegistry = 'AdminRegistry',
+  AdminRegistryNew = 'AdminRegistryNew',
+  AdminRegistryDetail = 'AdminRegistryDetail',
+  AdminRegistryHolders = 'AdminRegistryHolders',
+  AdminReleases = 'AdminReleases',
+  AdminReleaseDetail = 'AdminReleaseDetail',
+  AdminGuide = 'AdminGuide',
+  // Phase 1 (delivery A): DataSourceAdmin
+  DataSourceAdminForm = 'DataSourceAdminForm',
+  DataSourceAdminVariables = 'DataSourceAdminVariables',
+  DataSourceAdminPreview = 'DataSourceAdminPreview',
+  DataSourceAdminHolders = 'DataSourceAdminHolders',
 }
 
 export type FdpgDashboardRoutes =

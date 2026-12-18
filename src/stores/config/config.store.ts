@@ -24,10 +24,12 @@ export const useConfigStore = defineStore('Config', {
         description: '',
         externalLink: '',
       },
-      [PlatformIdentifier.DIFE]: {
+      // Legacy DIfE display (PHASE1-RULES decision 2): kept for the names of old applications, never offered.
+      [PlatformIdentifier.LegacyDife]: {
         title: '',
         description: '',
         externalLink: '',
+        offered: false,
       },
     },
     alertConfig: {

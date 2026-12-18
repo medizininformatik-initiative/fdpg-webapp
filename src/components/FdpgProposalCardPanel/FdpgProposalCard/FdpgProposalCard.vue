@@ -9,7 +9,7 @@
   >
     <div class="header" :class="{ warn: dueDate !== undefined && dueDate < 0 }">
       <h5 class="title">
-        {{ proposal.projectAbbreviation }}
+        {{ projectDisplayName(proposal) }}
       </h5>
       <span
         v-if="type === CardType.Draft"
@@ -20,8 +20,10 @@
         @focus="handleFocus($event)"
       >
         <span
+          v-if="!isLegacyDife"
           class="action-item"
           role="button"
+          data-testid="card__duplicate"
           @click="duplicateProposal"
           @keyup.enter="duplicateProposal"
           @focus="handleFocus($event)"
@@ -31,6 +33,7 @@
         <span
           class="action-item"
           role="button"
+          data-testid="card__delete"
           @click="handleDeleteProposalModal"
           @keyup.enter="handleDeleteProposalModal"
           @focus="handleFocus($event)"
@@ -48,7 +51,8 @@
       </span>
     </div>
     <div class="content">
-      <p v-if="proposal.projectTitle && !showLocationVoting" class="description">
+      <!-- FDPG-7: without an abbreviation the title is already the heading. -->
+      <p v-if="proposal.projectTitle && proposal.projectAbbreviation && !showLocationVoting" class="description">
         {{ proposal.projectTitle }}
       </p>
       <p class="applicant">
@@ -88,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { projectDisplayName } from '@/utils/project-name.util'
 import useCardPanelAccessibility from '@/composables/use-card-panel-accessibility'
 import { useAuthStore } from '@/stores/auth/auth.store'
 import { type DecisionType, useMessageBoxStore } from '@/stores/messageBox.store'
@@ -98,6 +103,7 @@ import { FdpgTaskType, ProposalStatus } from '@/types/proposal.types'
 import { ProposalType } from '@/types/proposal-type.enum'
 import { RouteName } from '@/types/route-name.enum'
 import { getDateDiff } from '@/utils/date.util'
+import { holdsLegacyDife } from '@/utils/legacy-dife.util'
 import { isFinishedBeforeLocationSigned } from '@/utils/project-status-handling/finished-before-signature.util'
 import type { PropType } from 'vue'
 import { computed, defineAsyncComponent, ref } from 'vue'
@@ -129,6 +135,9 @@ const props = defineProps({
 })
 
 const emits = defineEmits(['delete', 'duplicate'])
+
+// Legacy DIfE display (PHASE1-RULES decision 2): an old DIfE draft cannot be copied; deleting it stays allowed.
+const isLegacyDife = computed(() => holdsLegacyDife(props.proposal))
 
 const submittedAgo = computed(() => Math.abs(getDateDiff(props.proposal.submittedAt, 0)))
 const editedAgo = computed(() => Math.abs(getDateDiff(props.proposal.updatedAt, 0)))
