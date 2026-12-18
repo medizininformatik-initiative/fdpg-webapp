@@ -12,6 +12,7 @@ import {
   startDateInPastValidationFunc,
 } from '.'
 import { ref } from 'vue'
+import Schema, { type Rules } from 'async-validator'
 import { setImmediate } from 'timers'
 import type { IUpload } from '@/types/proposal.types'
 import { AsyncValidationState } from '@/types/component.types'
@@ -132,6 +133,51 @@ describe('Validations', () => {
         expect(callbackResult).toBeUndefined()
       },
     )
+
+    // An optional field (a configured data source's project abbreviation) has no `required` rule in front of this one.
+    test.each([undefined, null, ''])('passes an empty value without an error (value: %s)', (value) => {
+      const result = specialCharactersValidationFunc()
+      const callback = vi.fn()
+
+      expect(() => result.validator({}, value as unknown as string, callback)).not.toThrow()
+      expect(callback).toHaveBeenCalledTimes(1)
+      expect(callback).toHaveBeenCalledWith()
+    })
+
+    test.each(['  ', '   '])('still refuses two spaces in a row (value: "%s")', (value) => {
+      const result = specialCharactersValidationFunc()
+      const callback = vi.fn()
+
+      result.validator({}, value, callback)
+      expect(callback).toHaveBeenCalledWith(new Error('general.invalidField'))
+    })
+
+    // The form validates a field the way Element Plus does: async-validator with firstFields, so the first failing
+    // rule decides. These are the project abbreviation's synchronous rules on page 1.
+    const validateAbbreviation = (required: boolean, value: unknown) =>
+      new Schema({
+        projectAbbreviation: [
+          ...(required ? [requiredValidationFunc('string')] : []),
+          specialCharactersValidationFunc(),
+          maxLengthValidationFunc(25),
+        ],
+      } as Rules).validate({ projectAbbreviation: value }, { firstFields: true })
+
+    test.each([undefined, ''])('lets an optional abbreviation stay empty (value: %s)', async (value) => {
+      await expect(validateAbbreviation(false, value)).resolves.toBeDefined()
+    })
+
+    test.each([undefined, ''])('still asks for a required abbreviation (value: %s)', async (value) => {
+      await expect(validateAbbreviation(true, value)).rejects.toMatchObject({
+        errors: [{ message: 'general.requiredField' }],
+      })
+    })
+
+    it('still checks an optional abbreviation once it is typed in', async () => {
+      await expect(validateAbbreviation(false, '!Test')).rejects.toMatchObject({
+        errors: [{ message: 'general.invalidField' }],
+      })
+    })
   })
 
   describe('checkValueShouldBeTrue', () => {
